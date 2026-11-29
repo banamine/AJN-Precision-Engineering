@@ -29,3 +29,21 @@ export function deckStep(programId: string | undefined, dir: 1 | -1): DeckProgra
   const i = list.findIndex((p) => p.id === programId);
   return list[(i + 1) % list.length] ?? null;
 }
+
+/** A pool song (channel `music-pool-<genre>`) is playing but the Music deck has not published its order (deck closed, page reloaded, song picked from a list):
+ *  build the order from the pool itself (this song, the rest of its chunk, then the following chunks), publish it and return it. Null when it is not a pool song. */
+export async function ensureDeckQueue(programId: string | undefined, channelId: string | undefined): Promise<DeckProgram[] | null> {
+  const ch = String(channelId ?? '');
+  if (!programId || !ch.startsWith('music-pool-')) return null;
+  const have = deckQueueFor(programId); if (have) return have;
+  const { loadMusicPools } = await import('./musicGenrePools');
+  const pools = await loadMusicPools();
+  const pool = pools.find((p) => p.id === `music-genre-${ch.slice('music-pool-'.length)}`);
+  if (!pool) return null;
+  const at = pool.items.findIndex((it) => it.tracks.some((t) => t.programId === programId));
+  if (at < 0) return null;
+  const tracks = [...pool.items.slice(at), ...pool.items.slice(0, at)].flatMap((it) => it.tracks);
+  const from = tracks.findIndex((t) => t.programId === programId);
+  publishDeckQueue(tracks.slice(from));
+  return deckQueueFor(programId);
+}

@@ -39,6 +39,8 @@ function plan(id: string, files: { path: string; title: string; item: string }[]
 
 interface AudioChannel { id: string; name: string; group: string; itemId: string }
 interface SnapshotFile { file: string; format?: string }
+import { isSacredFile, ITEM_GENRE_OVERRIDE } from './sacredMusic.ts';
+import { dropEditionDuplicates } from './editionDedupe.ts';
 const AUDIO_EXT = /\.(mp3|ogg|m4a|flac|wav|opus)$/i;
 
 export interface MusicCatalog { items: ListenItem[]; withoutFiles: string[] }
@@ -48,10 +50,10 @@ export function buildMusicItems(): MusicCatalog {
   const withoutFiles: string[] = [];
   for (const ch of archiveAudioChannels as AudioChannel[]) {
     if (ch.group !== 'Music') continue;
-    const files = (snap[ch.itemId]?.files ?? []).filter((f) => AUDIO_EXT.test(f.file));
+    const files = dropEditionDuplicates((snap[ch.itemId]?.files ?? []).filter((f) => AUDIO_EXT.test(f.file) && !isSacredFile(f.file)));   // choral music hidden inside an unrelated item is not a pop/dance channel's music
     if (!files.length) { withoutFiles.push(ch.name); continue; }
     const list = files.map((f) => ({ path: f.file, title: baseName(f.file), item: ch.itemId }));
-    items.push({ id: ch.id, bank: 'music', title: ch.name, subtitle: `${files.length} track${files.length === 1 ? '' : 's'}`, genre: genreForName(ch.name), channelId: ch.id, guideId: 'audio-podcasts', trackCount: Math.min(files.length, MAX_TRACKS), tracks: () => plan(ch.id, list) });
+    items.push({ id: ch.id, bank: 'music', title: ch.name, subtitle: `${files.length} track${files.length === 1 ? '' : 's'}`, genre: ITEM_GENRE_OVERRIDE[ch.itemId] ? genreForName(ITEM_GENRE_OVERRIDE[ch.itemId]) : genreForName(ch.name), channelId: ch.id, guideId: 'audio-podcasts', trackCount: Math.min(files.length, MAX_TRACKS), tracks: () => plan(ch.id, list) });
   }
   return { items: items.sort((a, b) => a.title.localeCompare(b.title)), withoutFiles };
 }

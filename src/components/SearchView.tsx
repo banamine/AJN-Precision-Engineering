@@ -16,6 +16,7 @@ import type { TVNewsItem } from '../../channels';
 import { PlayProgramCallback } from '../types';
 import { useSharedSearch, readSharedQuery } from '../hooks/useSharedSearch';
 import { SearchScopeStrip } from './SearchScopeStrip';
+import { QuickFinder } from './QuickFinder';
 import { highlightParts, nextActiveIndex, SUGGEST_MIN_CHARS, suggest, type SuggestCandidate } from '../utils/suggest';
 import { buildEmptySearchSuggestionGroups } from '../utils/searchSuggestions';
 import { searchScrollBehavior, shouldScrollResults } from '../utils/searchScroll';
@@ -264,6 +265,8 @@ const [query, setQuery] = useSharedSearch();
           Query thousands of broadcast news segments across major national television networks with closed-caption indexing.
         </p>
       </div>
+
+      <QuickFinder onPlayProgram={onPlayProgram} />
 
       {/* ── Search Input & Network Filters ───────────────────────────────── */}
       <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 backdrop-blur space-y-4">

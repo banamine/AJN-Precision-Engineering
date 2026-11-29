@@ -72,6 +72,18 @@
   }
 }
 
+/* Bottom player dock: a longer, softer slide-in (rise + fade + a touch of scale) than the generic 250 ms entrance. Reduced-motion users get none (block above). */
+@keyframes dockSlideIn {
+  0% { opacity: 0; transform: translateY(36px) scale(0.97); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#persistent-mini-player,
+.mini-player-dock {
+  animation: dockSlideIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 50% 100%;
+}
+
 /* Continuously pulsing glowing red ring for muted playback indicator */
 @keyframes muteRingPulse {
   0%, 100% {

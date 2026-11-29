@@ -16,12 +16,13 @@ interface AudioChannel { id: string; name: string; group: string; itemId: string
 interface SnapFile { file: string; durationSeconds?: number }
 
 /** One pool per Archive Music channel (an album/collection). */
+import { dropEditionDuplicates } from './editionDedupe.ts';
 export function buildMusicPools(): SchedPool[] {
   const snap = (audioItemSnapshot as unknown as { items: Record<string, { files?: SnapFile[] }> }).items;
   const pools: SchedPool[] = [];
   for (const ch of archiveAudioChannels as AudioChannel[]) {
     if (ch.group !== 'Music') continue;
-    const files = (snap[ch.itemId]?.files ?? []).filter((f) => AUDIO_EXT.test(f.file)).slice(0, MAX_TRACKS);
+    const files = dropEditionDuplicates((snap[ch.itemId]?.files ?? []).filter((f) => AUDIO_EXT.test(f.file))).slice(0, MAX_TRACKS);   // one pressing per album, not six back to back
     if (!files.length) continue;
     const tracks: SchedTrack[] = files.map((f, i) => ({ programId: `${ch.itemId}::${i + 1}`, archiveId: ch.itemId, partNo: i + 1, bank: 'music', poolId: ch.id, channelId: ch.id, guideId: 'audio-podcasts',
       title: baseName(f.file), subtitle: ch.name, src: dl(ch.itemId, f.file), durationSeconds: realDuration(f.durationSeconds) }));

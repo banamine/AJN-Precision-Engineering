@@ -7,7 +7,7 @@ import { findPersistentMedia, usePersistentMedia } from '../hooks/usePersistentM
 import { useStationTheme } from '../utils/stationArt';
 import { StationIcon } from './StationBanner';
 import { listRadioPresets, pickAdjacentStation, presetProgramId } from '../utils/radioPresets';
-import { deckQueueFor, deckStep } from '../utils/deckQueue';
+import { deckQueueFor, deckStep, ensureDeckQueue } from '../utils/deckQueue';
 import { isArchiveMusicPlayback } from '../utils/isArchiveMusicPlayback';
 import { registerLiveRadioMeter } from '../utils/mediaRoute';
 import { requestRadioDock } from '../utils/radioDock';
@@ -43,7 +43,7 @@ const formatDockTime = (seconds: number) => {
     : `${minutes}:${String(remainder).padStart(2, '0')}`;
 };
 
-const DOCK_SHELL = "ajn-redesign-surface ajn-dock !h-auto fixed box-border bottom-[calc(var(--ajn-bottom-h,0px)+0.5rem)] right-2 left-2 sm:left-auto sm:right-4 sm:w-[380px] z-50 flex flex-col items-stretch gap-1 rounded-xl border bg-neutral-900/95 p-1 shadow-2xl backdrop-blur-md mini-player-dock duration-200";
+const DOCK_SHELL = "ajn-redesign-surface ajn-dock !h-auto fixed box-border bottom-[calc(var(--ajn-bottom-h,0px)+0.5rem)] right-2 left-2 sm:left-auto sm:right-4 sm:w-[380px] md:w-[min(560px,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] z-50 flex flex-col items-stretch gap-1 rounded-xl border bg-neutral-900/95 p-1 shadow-2xl backdrop-blur-md mini-player-dock duration-200";
 
 /** The same bottom bar when nothing is playing, so the Radio button always lives in the dock. Play starts the first saved preset; with no presets it opens Radio. */
 export function IdleDock({ onPlayProgram }: { onPlayProgram?: PlayProgramCallback }) {
@@ -114,6 +114,9 @@ export function MiniPlayerDock({
       const media = findPersistentMedia(nowPlaying.mediaType);
       const song = deckStep(nowPlaying.programId, dir);
       if (dir === 1 && song && onPlayProgram) onPlayProgram(song.archivePath, song.title, song.description, 'audio', song.channelId, song.guideId, song.id);
+      else if (dir === 1 && !song && onPlayProgram) {                       // no published order yet (deck closed / page reloaded): build it from the pool, then go
+        void ensureDeckQueue(nowPlaying.programId, nowPlaying.channelId).then(() => { const s2 = deckStep(nowPlaying.programId, 1); if (s2) onPlayProgram(s2.archivePath, s2.title, s2.description, 'audio', s2.channelId, s2.guideId, s2.id); }).catch(() => undefined);
+      }
       else if (dir === -1 && media) media.currentTime = 0;
       return;                                  // no pool list yet: do nothing rather than jump to another kind of playback
     }
@@ -178,7 +181,7 @@ export function MiniPlayerDock({
       aria-label="Active Broadcast Mini Player"
       className={DOCK_SHELL}
     >
-      <div className="flex w-full min-w-0 flex-nowrap items-center gap-0 sm:gap-2 md:gap-3">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-x-0 gap-y-1 sm:gap-x-2 md:gap-x-2">
       {/* Icon / Thumbnail */}
       <button
         type="button"
@@ -190,7 +193,7 @@ export function MiniPlayerDock({
         {theme ? <StationIcon theme={theme} size={44} className="!rounded-lg" /> : isAudio ? <Radio className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
       </button>
 
-      <div className="relative flex min-h-12 min-w-0 flex-1 flex-col justify-center px-0.5 py-0.5 md:w-64 md:flex-none">
+      <div className="relative flex min-h-12 min-w-0 flex-1 flex-col justify-center px-0.5 py-0.5 md:min-w-[9rem] md:flex-1">
         <span title={nowPlaying.title} className="truncate text-[11px] font-semibold leading-tight text-neutral-100 md:text-sm">
           {nowPlaying.title}
         </span>
@@ -243,7 +246,7 @@ export function MiniPlayerDock({
       </span>
 
       {/* Transport: Prev / Play / Next sit in the middle of the bar on desktop; on a phone only Play shows here and Prev / Next are the row below */}
-      <div className="flex shrink-0 items-center gap-0.5 md:flex-1 md:justify-center md:gap-3">
+      <div className="flex shrink-0 items-center gap-0.5 md:justify-center md:gap-3">
         {isRadio && (
           <button type="button" data-testid="dock-prev-round" aria-label="Previous station" title="Previous station" onClick={() => stepStation(-1)} style={{ minWidth: '48px', minHeight: '48px' }} className="ajn-dock-control hidden h-12 w-12 !min-h-[48px] !min-w-[48px] shrink-0 items-center justify-center rounded-full border border-[var(--ajn-line)] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 cursor-pointer md:flex">
             <ChevronsLeft className="h-5 w-5" aria-hidden="true" />
@@ -346,14 +349,14 @@ export function MiniPlayerDock({
           title={isRadio ? 'Open Radio' : 'Open Full Player'}
           className={`ajn-dock-expand flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg ${isRadio ? 'md:w-auto md:gap-2 md:border md:border-[var(--ajn-line)] md:px-3' : 'sm:w-auto sm:gap-2 sm:border sm:border-[var(--ajn-line)] sm:px-3'} transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 cursor-pointer touch-manipulation`}
         >
-          {isRadio && <span className="hidden text-xs font-semibold md:inline">Expand Deck</span>}
+          {isRadio && <span className="hidden text-xs font-semibold 2xl:inline">Expand Deck</span>}
           {!isRadio && <span className="hidden text-xs font-semibold sm:inline">Full player</span>}
           <Maximize2 className="h-4 w-4" />
         </button>
         {isRadio && (
           <button type="button" data-testid="dock-full-player" onClick={onOpenFullPlayer} aria-label="Open Full Player" title="Open Full Player"
             className="ajn-dock-expand flex h-12 !min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--ajn-line)] px-2 text-xs font-semibold cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2">
-            <Tv className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Full player</span>
+            <Tv className="h-4 w-4" aria-hidden="true" /><span className="hidden 2xl:inline">Full player</span>
           </button>
         )}
         <div id="radio-dock-slot" data-testid="dock-radio-slot" className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center" />

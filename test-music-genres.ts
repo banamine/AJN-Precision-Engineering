@@ -11,8 +11,13 @@ const channels = buildMusicPools().length;
 const { djLucasGenreItems } = await import('./src/utils/djLucasPools.ts');
 const dj = djLucasGenreItems(JSON.parse((await import('node:fs')).readFileSync('src/data/djLucasAlbumsManifest.json', 'utf8')), Date.now(), JSON.parse((await import('node:fs')).readFileSync('src/data/musicDedupe.json', 'utf8')).skip);
 const djAll = dj.filter((x) => !x.seasonal).length;
-assert.equal(pools[0].items.length, channels + 301 + djAll, 'all channels + 301 albums + DJ Lucas songs (seasonal ones excluded)');
-assert.equal(genres.reduce((n, p) => n + p.items.length, 0), pools[0].items.length + dj.filter((x) => x.seasonal).length, 'every item is in exactly one genre');
+const { onAirSongGenreItems } = await import('./src/utils/onAirSongPools.ts');
+const onAir = onAirSongGenreItems(JSON.parse((await import('node:fs')).readFileSync('src/data/onAirSongs.json', 'utf8'))).length;
+const sacredItems = (genres.find((p) => p.label === 'Russian Orthodox & Sacred')?.items ?? []).length;
+// +1: the Tallis-named item that is really dance music is split (its 10 choral files leave, the rest stays); the sacred items themselves are kept out of All music
+assert.equal(pools[0].items.length, channels + 301 + djAll + onAir + 1 - 2, 'all channels + 301 albums + DJ Lucas songs (seasonal ones excluded) + the On Air song chunks, without the sacred-music items');
+assert.equal(sacredItems, 2, 'Russian Orthodox & Sacred: the Doja-named item (all choral) + the choral files found inside the Tallis-named item');
+assert.equal(genres.reduce((n, p) => n + p.items.length, 0), pools[0].items.length + dj.filter((x) => x.seasonal).length + sacredItems, 'every item is in exactly one genre');
 let tracks = 0, real = 0;
 for (const it of pools[0].items) for (const t of it.tracks) {
   tracks++; if (t.durationSeconds) real++;

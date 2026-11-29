@@ -31,7 +31,7 @@ import { RadioCaptionPanel } from "../news/captions/RadioCaptionPanel";
 import { useStationTheme } from "../utils/stationArt";
 import { StationBanner } from "./StationBanner";
 import { isArchiveMusicPlayback } from "../utils/isArchiveMusicPlayback";
-import { deckQueueFor } from "../utils/deckQueue";
+import { deckQueueFor, ensureDeckQueue } from "../utils/deckQueue";
 import type { Program, RecentlyPlayedItem } from "../types";
 
 /** Readable, stable id for a show title: "<channelId>/<title-slug>". Used in logs
@@ -186,6 +186,8 @@ export function PlayerView({ nowPlaying, onSelectProgram, onProgress, onNavigate
     const fromDeck = deckQueueFor(instance.programId);                 // a song played from a Music deck pool: the deck's own upcoming order
     if (fromDeck) { const ready = Promise.resolve<any[]>(fromDeck); scheduleRef.current = { instance, promise: ready }; return ready; }
     const promise = (async () => {
+      const poolQueue = await ensureDeckQueue(instance.programId, instance.channelId).catch(() => null);   // a pool song the deck did not publish: build its order from the pool
+      if (poolQueue) return poolQueue as any[];
       // Ask for this channel only: the whole guide can be tens of MB and must never be what stops the next item from playing.
       const chan = instance.channelId ? `&channel=${encodeURIComponent(instance.channelId)}` : "";
       const res = await fetch(`/api/schedule?guide=${encodeURIComponent(guideId)}${chan}`);
@@ -200,6 +202,11 @@ export function PlayerView({ nowPlaying, onSelectProgram, onProgress, onNavigate
     scheduleRef.current = { instance, promise };
     return promise;
   }, []);
+  // The dock's Next/Prev read the published deck order: make sure one exists whenever a pool song plays.
+  useEffect(() => {
+    if (!nowPlaying) return;
+    void ensureDeckQueue(nowPlaying.programId, nowPlaying.channelId).catch(() => null);
+  }, [nowPlaying]);
   useEffect(() => {
     if (!archiveMusicOn || !nowPlaying) {
       setArchiveMusicUpcoming((current) => current.length ? [] : current);
