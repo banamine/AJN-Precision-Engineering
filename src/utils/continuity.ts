@@ -10,7 +10,7 @@ export interface PlayTarget {
   src: string; title: string; description: string; mediaType: string;
   channelId?: string; guideId?: string; programId?: string; sourceId?: string; assetId?: string;
 }
-export interface Playing { src?: string; archivePath?: string; programId?: string; assetId?: string }
+export interface Playing { src?: string; archivePath?: string; programId?: string; assetId?: string; mediaType?: string }
 
 /** Smallest guides first: the answer should come back quickly even on a slow link. */
 export const GUIDE_FALLBACK_ORDER = ['movies-classics-vault', 'old-british-tv', 'cable-tv', 'science-documentaries', 'audio-podcasts', 'classic-tv'] as const;
@@ -35,7 +35,9 @@ export function pickAnotherItem(
   current: Playing, failed: ReadonlySet<string>, nowMs: number,
 ): PlayTarget | null {
   const curKey = targetKey(current);
-  const ok = (t: PlayTarget | null): t is PlayTarget => !!t && targetKey(t) !== curKey && t.src !== current.src && !failed.has(targetKey(t));
+  // Audio never falls through to video: music/podcast playback stays audio when the list runs out (video-to-video is unchanged).
+  const audioOnly = current.mediaType === 'audio';
+  const ok = (t: PlayTarget | null): t is PlayTarget => !!t && targetKey(t) !== curKey && t.src !== current.src && !failed.has(targetKey(t)) && (!audioOnly || t.mediaType === 'audio');
   for (const s of schedules) {
     let firstOk: PlayTarget | null = null;
     for (const ch of s.channels ?? []) {

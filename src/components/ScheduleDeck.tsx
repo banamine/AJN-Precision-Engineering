@@ -3,6 +3,7 @@ import type { NowPlayingMedia, PlayProgramCallback } from '../types';
 import { RadioSpectrum } from './RadioSpectrum';
 import { useScheduleController } from '../hooks/useScheduleController';
 import { buildMusicPools, loadConcertPools, loadFmPools, loadPodcastPools } from '../utils/scheduleCatalog';
+import { loadMusicPools } from '../utils/musicGenrePools';
 import { markRows, DAYPART_SPAN } from '../utils/listenDayparts';
 import { DeckMiniPanels } from './DeckMiniPanels';
 import { formatClock, formatDuration, formatRepeat, loopSeconds, DAY_MS, type SchedPool, type ScheduleBank } from '../utils/roundRobinSchedule';
@@ -18,13 +19,14 @@ export function ScheduleDeck({ bank, onPlayProgram, nowPlaying, playingNow, onOp
   const [loaded, setLoaded] = useState<Partial<Record<ScheduleBank, SchedPool[]>>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
   useEffect(() => {
-    if (bank === 'music' || loaded[bank]) return;
+    if (loaded[bank]) return;
     let alive = true; setLoadError(null);
-    (bank === 'concerts' ? loadConcertPools() : bank === 'podcasts' ? loadPodcastPools() : loadFmPools()).then((p) => { if (alive) setLoaded((l) => ({ ...l, [bank]: p })); })
+    (bank === 'music' ? loadMusicPools() : bank === 'concerts' ? loadConcertPools() : bank === 'podcasts' ? loadPodcastPools() : loadFmPools()).then((p) => { if (alive) setLoaded((l) => ({ ...l, [bank]: p })); })
       .catch((e: unknown) => { if (alive) setLoadError(e instanceof Error ? e.message : 'could not load the list'); });
     return () => { alive = false; };
   }, [bank, loaded]);
-  const pools: SchedPool[] | null = bank === 'music' ? musicPools : loaded[bank] ?? null;
+  // Music: genre pools (All music + one per genre, deduped) once loaded; the plain channel list stays as the instant fallback, never a silent one: see the error line below.
+  const pools: SchedPool[] | null = bank === 'music' ? (loaded.music ?? musicPools) : loaded[bank] ?? null;
 
   const [chosen, setChosen] = useState<Partial<Record<ScheduleBank, string>>>({});
   const pool = useMemo(() => {
@@ -67,8 +69,8 @@ export function ScheduleDeck({ bank, onPlayProgram, nowPlaying, playingNow, onOp
       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300">
         <span className="sr-only">Spectrum · 24h schedule</span>
         {pools && pools.length > 1 ? (
-          <select aria-label={`${BANK_LABEL[bank]} pool`} data-testid="schedule-pool" value={pool?.id ?? ''} onChange={(e) => { const id = e.currentTarget.value; setChosen((s) => ({ ...s, [bank]: id })); }}
-            className="min-h-[40px] min-w-0 max-w-full flex-1 rounded-md border border-white/15 bg-black/40 px-2 text-xs text-white focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]">
+          <select aria-label={`${BANK_LABEL[bank]} pool`} data-testid="schedule-pool" value={pool?.id ?? ''} onChange={(e) => directTune(e.currentTarget.value)}   /* picking from the list tunes and plays straight away, same as the direct-tune keys */
+            className="ajn-select min-h-[40px] min-w-0 max-w-full flex-1 rounded-md border border-white/15 bg-black/40 px-2 text-xs text-white focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]">
             {pools.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         ) : <span className="min-w-0 flex-1 truncate">{pool?.label ?? BANK_LABEL[bank]}</span>}
@@ -82,9 +84,10 @@ export function ScheduleDeck({ bank, onPlayProgram, nowPlaying, playingNow, onOp
         {!c.tuned && pool && <button type="button" data-testid="schedule-tune" onClick={() => { beginLoading(pool.label); c.tune(); }} className="ck-key ck-key--sm">{c.mode === 'shuffle' ? 'Play shuffle' : 'Tune live'}</button>}
       </div>
       {pools && pools.length > 1 && bank !== 'podcasts' && (   /* podcasts: the pool dropdown above already lists every show and group, so no second row of buttons */
-        <div role="group" aria-label={`${BANK_LABEL[bank]} direct tune`} data-testid="schedule-genre-keys" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-          {pools.slice(0, GENRE_KEYS_MAX).map((p) => (
-            <button key={p.id} type="button" data-testid="schedule-genre-key" aria-pressed={pool?.id === p.id && c.tuned} title={`Tune ${p.label}`} onClick={() => directTune(p.id)} className="ck-key ck-key--sm h-auto min-w-0 w-full justify-center whitespace-normal text-center text-[11px] leading-tight [overflow-wrap:anywhere]">{p.label}</button>
+        <div role="group" aria-label={`${BANK_LABEL[bank]} direct tune`} data-testid="schedule-genre-keys" className="flex flex-wrap gap-1">
+          {(bank === 'music' ? pools : pools.slice(0, GENRE_KEYS_MAX)).map((p) => (   /* Music: every genre, as small keys; other banks keep their first few */
+            <button key={p.id} type="button" data-testid="schedule-genre-key" aria-pressed={pool?.id === p.id && c.tuned} title={`Play ${p.label}`} onClick={() => directTune(p.id)}
+              className="ck-key ck-key--sm !h-auto !min-h-[28px] min-w-0 justify-center whitespace-normal !px-2 !py-1 text-center !text-[10px] leading-tight [overflow-wrap:anywhere]">{p.label}</button>
           ))}
         </div>
       )}
@@ -95,7 +98,7 @@ export function ScheduleDeck({ bank, onPlayProgram, nowPlaying, playingNow, onOp
         </p>
       )}
       {!pool && <p role="status" className="text-xs text-slate-300">{loadError ? `${BANK_LABEL[bank]} unavailable: ${loadError}` : pools ? `${BANK_LABEL[bank]}: nothing to schedule yet.` : `Loading ${BANK_LABEL[bank].toLowerCase()}…`}</p>}
-      {pool && !c.clockEligible && <p className="text-[11px] text-amber-300">Shuffle only · durations not in {bank === 'music' ? 'snapshot' : 'manifest'}</p>}
+      {pool && !c.clockEligible && <p className="text-[11px] text-amber-300">{bank === 'music' ? 'Shuffle only · some songs here have no exact length yet, so a 24h clock would drift' : 'Shuffle only · durations not in manifest'}</p>}
       {repeat && <p className="text-[11px] tabular-nums text-slate-300">{repeat}</p>}
 
       <div className="relative overflow-hidden rounded-xl">
@@ -113,6 +116,7 @@ export function ScheduleDeck({ bank, onPlayProgram, nowPlaying, playingNow, onOp
           </>) : <div className="text-xs text-slate-200">{pool ? 'Nothing scheduled.' : ''}</div>}
         </div>
       </div>
+      {bank === 'music' && loadError && <p role="status" data-testid="schedule-genre-error" className="text-[11px] text-amber-300">Genre pools unavailable ({loadError}); showing the channel list.</p>}
       {c.note && <p role="status" data-testid="schedule-note" className="text-[11px] text-amber-300">{c.note}</p>}
 
       <DeckMiniPanels c={c} nowPlaying={nowPlaying} onOpenPlayer={onOpenPlayer} />

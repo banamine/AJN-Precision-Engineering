@@ -7,6 +7,8 @@ import { findPersistentMedia, usePersistentMedia } from '../hooks/usePersistentM
 import { useStationTheme } from '../utils/stationArt';
 import { StationIcon } from './StationBanner';
 import { listRadioPresets, pickAdjacentStation, presetProgramId } from '../utils/radioPresets';
+import { deckQueueFor, deckStep } from '../utils/deckQueue';
+import { isArchiveMusicPlayback } from '../utils/isArchiveMusicPlayback';
 import { registerLiveRadioMeter } from '../utils/mediaRoute';
 import { requestRadioDock } from '../utils/radioDock';
 import { bufferAheadSeconds, dockStatusLabel, isReconnecting } from '../utils/bufferAhead';
@@ -41,7 +43,7 @@ const formatDockTime = (seconds: number) => {
     : `${minutes}:${String(remainder).padStart(2, '0')}`;
 };
 
-const DOCK_SHELL = "ajn-redesign-surface ajn-dock !h-auto fixed box-border top-[3.75rem] right-2 left-2 sm:left-auto sm:right-4 sm:w-[420px] z-50 flex flex-col items-stretch gap-1 rounded-xl border bg-neutral-900/95 p-2 shadow-2xl backdrop-blur-md mini-player-dock duration-200";
+const DOCK_SHELL = "ajn-redesign-surface ajn-dock !h-auto fixed box-border bottom-[calc(var(--ajn-bottom-h,0px)+0.5rem)] right-2 left-2 sm:left-auto sm:right-4 sm:w-[380px] z-50 flex flex-col items-stretch gap-1 rounded-xl border bg-neutral-900/95 p-1 shadow-2xl backdrop-blur-md mini-player-dock duration-200";
 
 /** The same bottom bar when nothing is playing, so the Radio button always lives in the dock. Play starts the first saved preset; with no presets it opens Radio. */
 export function IdleDock({ onPlayProgram }: { onPlayProgram?: PlayProgramCallback }) {
@@ -107,6 +109,14 @@ export function MiniPlayerDock({
   const isRadio = String(nowPlaying.channelId ?? '').startsWith('radio:');
   // Prev / Next walk the saved radio presets with the same helper the tuning knob uses.
   const stepStation = (dir: 1 | -1) => {
+    // A song from a Music deck pool: Next is the next song of that pool, never a radio station. Prev restarts the song.
+    if (deckQueueFor(nowPlaying.programId) || isArchiveMusicPlayback(nowPlaying.mediaType, nowPlaying.channelId)) {
+      const media = findPersistentMedia(nowPlaying.mediaType);
+      const song = deckStep(nowPlaying.programId, dir);
+      if (dir === 1 && song && onPlayProgram) onPlayProgram(song.archivePath, song.title, song.description, 'audio', song.channelId, song.guideId, song.id);
+      else if (dir === -1 && media) media.currentTime = 0;
+      return;                                  // no pool list yet: do nothing rather than jump to another kind of playback
+    }
     const next = pickAdjacentStation(listRadioPresets(), nowPlaying.channelId, dir);
     if (!next || !onPlayProgram) return;
     if (next.corsVerified) registerLiveRadioMeter(next.channelId);
@@ -217,7 +227,7 @@ export function MiniPlayerDock({
         data-testid="dock-status"
         data-status={playbackStatus}
         role="status"
-        className={`shrink-0 rounded-full border px-1.5 py-1 font-mono text-[8px] font-bold uppercase leading-none tracking-wide ${
+        className={`shrink-0 max-sm:sr-only rounded-full border px-1.5 py-1 font-mono text-[8px] font-bold uppercase leading-none tracking-wide ${
           isReconnecting(playbackStatus, reconnectAttempt)
             ? 'border-amber-700/60 bg-amber-950/50 text-amber-200'
             : isLive && playbackStatus === 'playing'

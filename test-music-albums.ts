@@ -13,7 +13,7 @@ for (const r of recs) {
   for (const p of r.parts!) { assert.ok(p.path.startsWith('/download/') && p.durationSeconds > 0 && p.file.endsWith('.opus'), p.id); tracks++; }
 }
 assert.equal(tracks, 19567);
-assert.ok(recs.some((r) => r.durEst), 'estimates are flagged');
+assert.ok(!recs.some((r) => r.durEst), 'no estimated lengths remain');
 L.setLibraryIndexForTests([]);
 const song = L.queryLibrary({ q: 'chasing cars', limit: 48, page: 1 }) as any;
 assert.ok(song.items.some((i: any) => /^VA - /.test(i.title)), 'a song name finds its album');

@@ -31,6 +31,7 @@ import { RadioCaptionPanel } from "../news/captions/RadioCaptionPanel";
 import { useStationTheme } from "../utils/stationArt";
 import { StationBanner } from "./StationBanner";
 import { isArchiveMusicPlayback } from "../utils/isArchiveMusicPlayback";
+import { deckQueueFor } from "../utils/deckQueue";
 import type { Program, RecentlyPlayedItem } from "../types";
 
 /** Readable, stable id for a show title: "<channelId>/<title-slug>". Used in logs
@@ -182,6 +183,8 @@ export function PlayerView({ nowPlaying, onSelectProgram, onProgress, onNavigate
     const cur = scheduleRef.current;
     if (cur && cur.instance === instance) return cur.promise;
     const guideId = instance.guideId || "cable-tv";
+    const fromDeck = deckQueueFor(instance.programId);                 // a song played from a Music deck pool: the deck's own upcoming order
+    if (fromDeck) { const ready = Promise.resolve<any[]>(fromDeck); scheduleRef.current = { instance, promise: ready }; return ready; }
     const promise = (async () => {
       // Ask for this channel only: the whole guide can be tens of MB and must never be what stops the next item from playing.
       const chan = instance.channelId ? `&channel=${encodeURIComponent(instance.channelId)}` : "";
@@ -347,6 +350,8 @@ export function PlayerView({ nowPlaying, onSelectProgram, onProgress, onNavigate
   /** Tiers 2-4. Returns true when something was started (or the instance was superseded). */
   const continueElsewhere = useCallback(async (instance: any, stale: () => boolean): Promise<boolean> => {
     const failed = failedRef.current; const curKey = targetKey(instance);
+    // Whatever the listener chose keeps playing until they choose something else: a music pool never wanders off to another item or the AJN Radio loop.
+    if (isArchiveMusicPlayback(instance.mediaType, instance.channelId)) return false;
     // Already inside the Full Shows loop: stay in it (and wrap around).
     const loop0 = fallbackLoopRef.current;
     if (loop0?.some((t) => targetKey(t) === curKey)) {

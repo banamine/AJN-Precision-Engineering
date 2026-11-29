@@ -1,0 +1,2648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AJN Precision Engineering — Complete Audio UX &amp; Navigation Markup</title>
+<style>
+  :root {
+    --bg: #0b0e18;
+    --surface: #121728;
+    --surface-2: #181f36;
+    --surface-3: #202946;
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(243, 193, 90, 0.45);
+    --text: #eef2ff;
+    --text-muted: #a6b0cf;
+    --gold: #f3c15a;
+    --gold-dim: rgba(243, 193, 90, 0.16);
+    --rose: #ea6079;
+    --rose-text: #f38296;
+    --teal: #2dd4bf;
+    --teal-dim: rgba(45, 212, 191, 0.16);
+    --blue: #38bdf8;
+    --blue-dim: rgba(56, 189, 248, 0.16);
+    --danger: #f87171;
+    --danger-dim: rgba(248, 113, 113, 0.16);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --player-h: 72px;
+    --topbar-h: 56px;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button, input, select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  /* Top Navigation Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: var(--topbar-h);
+    background: rgba(11, 14, 24, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px;
+    flex-wrap: wrap;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--gold), #c8861b);
+    color: #0b0e18;
+    font-weight: 800;
+    font-size: 13px;
+    display: grid;
+    place-items: center;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .demo-pill {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--gold-dim);
+    color: var(--gold);
+    border: 1px solid var(--border-strong);
+    white-space: nowrap;
+  }
+
+  .primary-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  .tab-btn[aria-selected="true"] {
+    background: var(--gold);
+    color: #0b0e18;
+    font-weight: 700;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  .util-btn {
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+  }
+
+  .util-btn:hover {
+    background: var(--surface-2);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .util-btn.accent {
+    border-color: var(--border-strong);
+    color: var(--gold);
+  }
+
+  /* Opaque Pop-out Menus (Zero Bleed-Through) */
+  .popover-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 260px;
+    background: #0b0e18;
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: var(--radius-md);
+    padding: 8px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+    z-index: 80;
+  }
+
+  .popover-menu[hidden] {
+    display: none;
+  }
+
+  .popover-header {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 6px 10px 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .popover-item {
+    width: 100%;
+    text-align: left;
+    padding: 9px 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--text);
+  }
+
+  .popover-item:hover {
+    background: var(--surface-2);
+  }
+
+  .popover-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 6px 0;
+  }
+
+  /* Main Stage */
+  .app-shell {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 18px 18px calc(var(--player-h) + 32px);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Non-blocking Status / Error Banners */
+  .status-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: rgba(243, 193, 90, 0.1);
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+
+  .status-banner.error {
+    border-color: rgba(248, 113, 113, 0.5);
+    background: var(--danger-dim);
+  }
+
+  .status-banner[hidden] {
+    display: none;
+  }
+
+  .status-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn-sm {
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+
+  .btn-sm:hover {
+    background: var(--surface-3);
+  }
+
+  .btn-primary {
+    padding: 8px 15px;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--gold);
+    color: #0b0e18;
+    border-radius: 8px;
+    border: 1px solid var(--gold);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.06);
+  }
+
+  .btn-teal {
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--teal-dim);
+    color: var(--teal);
+    border: 1px solid rgba(45, 212, 191, 0.45);
+    border-radius: 8px;
+  }
+
+  .btn-teal:hover {
+    background: rgba(45, 212, 191, 0.25);
+  }
+
+  /* Zone Header */
+  .zone-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .zone-title {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .zone-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* Listen Now Split: On Air Hero + Now Playing Vinyl/Visualizer */
+  .listen-top-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  @media (max-width: 900px) {
+    .listen-top-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .on-air-hero {
+    background: linear-gradient(135deg, #161d34 0%, #101526 100%);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .now-playing-stage {
+    background: linear-gradient(150deg, rgba(24, 31, 54, 0.92), rgba(11, 14, 24, 0.96));
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .vinyl-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .vinyl-disc {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, var(--gold) 0 13px, #0b0e18 14px 18px, #1e2742 19px 32px, #0e1324 33px 100%);
+    border: 2px solid var(--border-strong);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    color: #0b0e18;
+    flex-shrink: 0;
+  }
+
+  .vinyl-disc.spinning {
+    animation: ajn-spin 8s linear infinite;
+  }
+
+  @keyframes ajn-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .spectrum-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 36px;
+    padding: 6px 8px;
+    background: rgba(11, 14, 24, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .spec-bar {
+    flex: 1;
+    background: linear-gradient(180deg, var(--teal), var(--blue));
+    border-radius: 3px 3px 0 0;
+    height: 28%;
+    transition: height 0.2s ease;
+  }
+
+  .spectrum-bars.active .spec-bar:nth-child(1) { height: 55%; animation: ajn-bar 0.9s ease-in-out infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(2) { height: 85%; animation: ajn-bar 0.7s ease-in-out 0.1s infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(3) { height: 42%; animation: ajn-bar 1.1s ease-in-out 0.2s infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(4) { height: 92%; animation: ajn-bar 0.8s ease-in-out 0.15s infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(5) { height: 68%; animation: ajn-bar 1.0s ease-in-out 0.25s infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(6) { height: 76%; animation: ajn-bar 0.75s ease-in-out 0.05s infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(7) { height: 50%; animation: ajn-bar 0.95s ease-in-out 0.3s infinite alternate; }
+  .spectrum-bars.active .spec-bar:nth-child(8) { height: 82%; animation: ajn-bar 0.85s ease-in-out 0.12s infinite alternate; }
+
+  @keyframes ajn-bar {
+    0% { transform: scaleY(0.4); }
+    100% { transform: scaleY(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vinyl-disc.spinning { animation: none; }
+    .spectrum-bars.active .spec-bar { animation: none; }
+  }
+
+  .on-air-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .live-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .badge.live {
+    background: rgba(234, 96, 121, 0.16);
+    border-color: rgba(234, 96, 121, 0.45);
+    color: var(--rose-text);
+  }
+
+  .badge.block-cue {
+    background: var(--blue-dim);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: var(--blue);
+  }
+
+  .badge.sample {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-muted);
+  }
+
+  .on-air-title {
+    margin: 8px 0 4px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 21px;
+    font-weight: 700;
+  }
+
+  .on-air-meta {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .block-switcher {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .chip-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .chip-btn:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  .chip-btn[aria-pressed="true"] {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* #on-air 4 Side Panels (P-A to P-D) */
+  .side-panels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+  }
+
+  .side-panel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .side-panel-slot {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+    letter-spacing: 0.04em;
+  }
+
+  /* Marquee Ticker */
+  .ticker-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(11, 14, 24, 0.72);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    overflow: hidden;
+  }
+
+  .ticker-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .marquee-viewport {
+    position: relative;
+    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .marquee-track {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--text);
+    padding-left: 100%;
+    animation: ajn-marquee 24s linear infinite;
+  }
+
+  .marquee-viewport:hover .marquee-track,
+  .marquee-viewport:focus-within .marquee-track {
+    animation-play-state: paused;
+  }
+
+  @keyframes ajn-marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track {
+      animation: none;
+      padding-left: 0;
+      white-space: normal;
+    }
+  }
+
+  /* Starter Stations */
+  .section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .section-heading {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .starter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+
+  .starter-pill {
+    text-align: left;
+    padding: 12px 14px;
+    min-height: 68px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .starter-pill:hover {
+    background: var(--surface-2);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .starter-pill.active {
+    background: var(--surface-2);
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px var(--gold-dim);
+  }
+
+  .starter-pill-name {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text);
+  }
+
+  .starter-pill-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  /* Browse Filters Bar */
+  .filter-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    position: relative;
+  }
+
+  .filter-select {
+    background: #0b0e18;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .text-input {
+    background: #0b0e18;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+    color: var(--text);
+    min-width: 190px;
+  }
+
+  /* Horizontal Carousels & Expandable Grid */
+  .carousel-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .carousel-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .carousel-track {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    padding-bottom: 6px;
+  }
+
+  .carousel-track.grid-expanded {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    overflow-x: visible;
+  }
+
+  .media-card {
+    flex: 0 0 185px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    position: relative;
+  }
+
+  .carousel-track.grid-expanded .media-card {
+    flex: none;
+  }
+
+  .media-card.active {
+    border-color: var(--gold);
+    background: var(--surface-2);
+  }
+
+  /* 1:1 Square Album Art */
+  .art-square {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .art-label {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  }
+
+  .art-play-btn {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #0b0e18;
+    border: none;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+
+  .art-play-btn:hover {
+    transform: scale(1.06);
+  }
+
+  .card-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  .card-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
+  .card-more-btn {
+    padding: 2px 7px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-muted);
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+
+  .card-more-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+
+  /* My Library: Presets 1-5 + Bank Select Grouped Together */
+  .presets-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .presets-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .bank-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    padding: 4px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .presets-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+  }
+
+  .preset-slot {
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .preset-slot:hover {
+    border-color: var(--gold);
+  }
+
+  .preset-slot.active {
+    border-color: var(--gold);
+    background: rgba(243, 193, 90, 0.12);
+  }
+
+  .preset-num {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+  }
+
+  .preset-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .library-split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+
+  .list-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  /* Pinned Bottom Player Bar */
+  .bottom-player {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    min-height: var(--player-h);
+    z-index: 60;
+    background: rgba(11, 14, 24, 0.96);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border-strong);
+    padding: 8px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .player-now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 210px;
+    flex: 1 1 240px;
+    max-width: 420px;
+  }
+
+  .player-thumb {
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .player-track-info {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .player-title-wrap {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .player-title-scroll {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .player-title-wrap.scrolling .player-title-scroll {
+    padding-left: 100%;
+    animation: ajn-marquee 16s linear infinite;
+  }
+
+  .player-title-wrap.scrolling:hover .player-title-scroll {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .player-title-wrap.scrolling .player-title-scroll {
+      animation: none;
+      padding-left: 0;
+      white-space: normal;
+    }
+  }
+
+  .player-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .player-transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .play-toggle-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #0b0e18;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    border: none;
+  }
+
+  .player-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .volume-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 8px;
+  }
+
+  .volume-box input[type="range"] {
+    width: 92px;
+    accent-color: var(--gold);
+  }
+
+  .volume-readout {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--gold);
+    min-width: 72px;
+  }
+
+  /* Right Slide-Out Queue Drawer */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.56);
+    z-index: 70;
+  }
+
+  .drawer-backdrop[hidden] {
+    display: none;
+  }
+
+  .queue-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: var(--player-h);
+    width: min(410px, 100vw);
+    background: #0e1322;
+    border-left: 1px solid var(--border-strong);
+    z-index: 75;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+    overflow-y: auto;
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.65);
+  }
+
+  .queue-drawer[hidden] {
+    display: none;
+  }
+
+  .drawer-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .drawer-tab {
+    padding: 6px 11px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    border-radius: 7px;
+  }
+
+  .drawer-tab[aria-selected="true"] {
+    background: var(--surface-2);
+    color: var(--gold);
+    border: 1px solid var(--border-strong);
+  }
+
+  .daypart-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--teal);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 8px;
+  }
+
+  .skip-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+
+  /* Modals */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 15, 0.78);
+    backdrop-filter: blur(4px);
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+
+  .modal-overlay[hidden] {
+    display: none;
+  }
+
+  .modal-card {
+    width: min(560px, 100%);
+    max-height: 88vh;
+    overflow-y: auto;
+    background: #101627;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  }
+
+  .step-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+  }
+
+  .step-num {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .diag-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 10px;
+  }
+
+  .diag-tile {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+  }
+
+  .diag-label {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .diag-val {
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: calc(var(--player-h) + 14px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #141b30;
+    border: 1px solid var(--gold);
+    color: var(--text);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 95;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  }
+
+  .toast[hidden] {
+    display: none;
+  }
+
+  .card-menu {
+    position: fixed;
+    min-width: 190px;
+    background: #0b0e18;
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 10px;
+    padding: 6px;
+    z-index: 85;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+  }
+
+  .card-menu[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .topbar { padding: 8px 12px; }
+    .app-shell { padding: 12px 12px calc(var(--player-h) + 46px); }
+    .bottom-player { padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand-group">
+    <div class="brand-mark" aria-hidden="true">AJN</div>
+    <span class="brand-title">AJN Audio</span>
+    <span class="demo-pill">DEMO ONLY · Interactive UX Markup</span>
+  </div>
+
+  <nav class="primary-tabs" aria-label="Primary Audio Destinations">
+    <button class="tab-btn" id="tab-listen" type="button" role="tab" aria-selected="true">Listen Now</button>
+    <button class="tab-btn" id="tab-browse" type="button" role="tab" aria-selected="false">Browse</button>
+    <button class="tab-btn" id="tab-library" type="button" role="tab" aria-selected="false">My Library</button>
+    <button class="tab-btn" id="tab-alerts" type="button" role="tab" aria-selected="false">Find &amp; Alerts</button>
+  </nav>
+
+  <div class="topbar-actions">
+    <button class="util-btn accent" id="btn-open-guide" type="button">? Guide</button>
+    <button class="util-btn" id="btn-open-info" type="button" aria-label="About and System Info">i Info</button>
+    <button class="util-btn" id="btn-more-menu" type="button" aria-expanded="false" aria-haspopup="menu">More ▾</button>
+
+    <div class="popover-menu" id="more-menu" role="menu" hidden>
+      <div class="popover-header">Other Platform Routes</div>
+      <button class="popover-item" type="button" data-view-target="tv-guide"><span>Live TV Guide (#tv-guide)</span><span class="badge">381 ch</span></button>
+      <button class="popover-item" type="button" data-view-target="shows"><span>Shows (#shows)</span><span class="badge">474</span></button>
+      <button class="popover-item" type="button" data-view-target="weather"><span>Weather (#weather)</span><span class="badge">Forecast</span></button>
+      <button class="popover-item" type="button" data-view-target="dev"><span>System Diagnostics (#dev)</span><span class="badge">Telemetry</span></button>
+      <div class="popover-divider"></div>
+      <div class="popover-header">UX Review State Tester (DEMO ONLY)</div>
+      <button class="popover-item" type="button" id="demo-state-normal"><span>Normal Playout Ready</span><span class="badge">Default</span></button>
+      <button class="popover-item" type="button" id="demo-state-loading"><span>Simulate #on-air Loading Banner</span><span class="badge">Non-blocking</span></button>
+      <button class="popover-item" type="button" id="demo-state-error"><span>Simulate Stream Error State</span><span class="badge">Explicit Error</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="app-shell">
+  <!-- Non-blocking #on-air Status Banner -->
+  <div class="status-banner" id="on-air-banner" role="status" hidden>
+    <span id="on-air-banner-text">Loading today's podcasts... You can still tune Live 109 or browse channels below.</span>
+    <div class="status-banner-actions">
+      <button class="btn-sm" id="banner-tune-109" type="button">Tune Live 109 Now</button>
+      <button class="btn-sm" id="banner-dismiss" type="button">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Explicit Error Banner -->
+  <div class="status-banner error" id="error-banner" role="alert" hidden>
+    <span id="error-banner-text">Stream unavailable: unable to reach the active audio feed. Choose another station or retry.</span>
+    <div class="status-banner-actions">
+      <button class="btn-sm" id="error-retry" type="button">Retry Feed</button>
+      <button class="btn-sm" id="error-dismiss" type="button">Clear</button>
+    </div>
+  </div>
+
+  <!-- ZONE 1: LISTEN NOW -->
+  <section id="view-listen" aria-label="Listen Now">
+    <div class="zone-header">
+      <div>
+        <h1 class="zone-title">Listen Now</h1>
+        <p class="zone-subtitle">Listen Now = Lean-Back Broadcast · 24/7 On Air playout + Now Playing Deck + 5 Starter Stations</p>
+      </div>
+      <button class="btn-teal" id="btn-tune-109-hero" type="button">Tune Live 109 Now</button>
+    </div>
+
+    <div class="listen-top-grid">
+      <div class="on-air-hero">
+        <div class="on-air-top">
+          <div>
+            <div class="live-badge-row">
+              <span class="badge live" id="on-air-live-pill">ON AIR · 24/7 PLAYOUT</span>
+              <span class="badge block-cue" id="on-air-block-badge">Live 109 · 6:00–9:00 PM MT</span>
+              <span class="badge sample">SAMPLE FEED</span>
+            </div>
+            <h2 class="on-air-title" id="on-air-title">SAMPLE · Evening Classic Hits Block (Live 109)</h2>
+            <div class="on-air-meta" id="on-air-meta">Upgraded #on-air feed · Scheduled Live 109 time block · Click Play to start</div>
+          </div>
+          <button class="btn-primary" id="btn-play-on-air" type="button">▶ Play On Air</button>
+        </div>
+
+        <div>
+          <div class="section-bar" style="margin-bottom:6px;">
+            <span class="diag-label">Test #on-air Time-Block Mix (DEMO ONLY):</span>
+            <div class="block-switcher" role="group" aria-label="On Air Time Block Switcher">
+              <button class="chip-btn" type="button" data-block="live109" aria-pressed="true">Live 109 (6–9 PM)</button>
+              <button class="chip-btn" type="button" data-block="musicChannel" aria-pressed="false">Music Channel Block</button>
+              <button class="chip-btn" type="button" data-block="musicAlbum" aria-pressed="false">Music Album Block</button>
+              <button class="chip-btn" type="button" data-block="podcastPlayout" aria-pressed="false">Podcast Playout Block</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ticker-strip" aria-label="On Air Schedule Ticker">
+          <span class="ticker-label">NOW / NEXT / LATER</span>
+          <div class="marquee-viewport">
+            <span class="marquee-track" id="on-air-ticker">NOW: SAMPLE · Evening Classic Hits Block (Live 109 · 6:00–9:00 PM) · NEXT: SAMPLE · Midnight Jazz Session (Music Channel #14 · 9:00–11:00 PM) · LATER: SAMPLE · Acoustic Folk Anthology Vol. 4 (Music Album Block · 11:00 PM)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Now Playing Stage (Classic Hits 109 Vinyl + Spectrum Visualizer) -->
+      <div class="now-playing-stage" aria-label="Now Playing Stage">
+        <div class="section-bar" style="margin-bottom:0;">
+          <span class="badge">Panel 1 · Now Playing Deck</span>
+          <span class="diag-label" id="np-deck-status">Paused</span>
+        </div>
+        <div class="vinyl-row">
+          <div class="vinyl-disc" id="vinyl-disc" aria-hidden="true">109</div>
+          <div style="min-width:0;">
+            <div class="card-title" id="np-deck-title">SAMPLE · Evening Classic Hits Block (Live 109)</div>
+            <div class="card-sub" id="np-deck-sub">Live 109 · 6:00–9:00 PM MT</div>
+          </div>
+        </div>
+        <div>
+          <div class="diag-label" style="margin-bottom:4px;">Audio Spectrum (DEMO ONLY · pauses when idle)</div>
+          <div class="spectrum-bars" id="spectrum-bars" aria-hidden="true">
+            <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+            <div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div><div class="spec-bar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- #on-air 4 Side Panels (P-A to P-D) -->
+    <div>
+      <div class="section-bar">
+        <h2 class="section-heading">#on-air Companion Panels (P-A through P-D)</h2>
+        <span class="badge sample">SAMPLE PANELS</span>
+      </div>
+      <div class="side-panels-grid">
+        <div class="side-panel-card">
+          <div class="side-panel-slot">P-A · Show Card</div>
+          <div class="card-title" id="pa-title">SAMPLE · Evening Classic Hits (Live 109)</div>
+          <div class="card-sub">Locked to active program during broadcast playback</div>
+        </div>
+        <div class="side-panel-card">
+          <div class="side-panel-slot">P-B · From the Library · On This Day</div>
+          <div class="card-title">SAMPLE · 1978 Regional Broadcast Bulletin</div>
+          <div class="card-sub">Dated library item · Opens in new tab when selected</div>
+        </div>
+        <div class="side-panel-card">
+          <div class="side-panel-slot">P-C · Headlines</div>
+          <div class="card-title">SAMPLE · National &amp; Regional Briefing</div>
+          <div class="card-sub">Full-text rotating headline card without truncation</div>
+        </div>
+        <div class="side-panel-card">
+          <div class="side-panel-slot">P-D · Daily Digest</div>
+          <div class="card-title">SAMPLE · 3 New Podcast Highlights Today</div>
+          <div class="card-sub">Click Queue / Up Next to inspect full chapters &amp; captions</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-bar">
+        <h2 class="section-heading">Starter Stations (5 Presets · Generous Pill Height)</h2>
+        <span class="badge sample">SAMPLE LABELS</span>
+      </div>
+      <div class="starter-grid" id="starter-grid"></div>
+    </div>
+  </section>
+
+  <!-- ZONE 2: BROWSE -->
+  <section id="view-browse" aria-label="Browse" hidden>
+    <div class="zone-header">
+      <div>
+        <h1 class="zone-title">Browse</h1>
+        <p class="zone-subtitle">Browse = Pick Any Channel or Album · Live Stations · 73 Music Channels · 301 Music Albums · 559 Podcasts</p>
+      </div>
+    </div>
+
+    <div class="filter-toolbar" aria-label="Browse Filters">
+      <div class="filter-group">
+        <label for="genre-filter" class="diag-label">Genre:</label>
+        <select id="genre-filter" class="filter-select">
+          <option value="All">All Genres (Clean Merged)</option>
+          <option value="Country & Roots">Country &amp; Roots</option>
+          <option value="Jazz & Blues">Jazz &amp; Blues</option>
+          <option value="Classic Rock">Classic Rock</option>
+          <option value="Talk & News">Talk &amp; News</option>
+          <option value="Electronic">Electronic</option>
+        </select>
+
+        <label for="decade-filter" class="diag-label">Decade:</label>
+        <select id="decade-filter" class="filter-select">
+          <option value="All">All Decades</option>
+          <option value="1960s">1960s</option>
+          <option value="1970s">1970s</option>
+          <option value="1980s">1980s</option>
+          <option value="1990s">1990s</option>
+          <option value="2000s+">2000s+</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <button class="chip-btn" id="btn-toggle-title-clean" type="button" aria-pressed="true">Title Cleaner: ON (DEMO ONLY)</button>
+        <button class="btn-sm" id="btn-reset-filters" type="button">Reset Filters</button>
+      </div>
+    </div>
+
+    <!-- Carousel 0: Live Stations -->
+    <div class="carousel-section">
+      <div class="section-bar">
+        <h2 class="section-heading">Live Stations (5 Starter &amp; 109 Feeds)</h2>
+        <div class="carousel-controls">
+          <button class="btn-sm" type="button" data-scroll-target="carousel-live" data-dir="-1" aria-label="Scroll Live Stations left">◀</button>
+          <button class="btn-sm" type="button" data-scroll-target="carousel-live" data-dir="1" aria-label="Scroll Live Stations right">▶</button>
+          <button class="btn-sm" type="button" data-see-all="carousel-live">See all</button>
+        </div>
+      </div>
+      <div class="carousel-track" id="carousel-live"></div>
+    </div>
+
+    <!-- Carousel 1: Music Albums -->
+    <div class="carousel-section">
+      <div class="section-bar">
+        <h2 class="section-heading">Music Albums (VA) · 1:1 Square Art</h2>
+        <div class="carousel-controls">
+          <button class="btn-sm" type="button" data-scroll-target="carousel-albums" data-dir="-1" aria-label="Scroll Music Albums left">◀</button>
+          <button class="btn-sm" type="button" data-scroll-target="carousel-albums" data-dir="1" aria-label="Scroll Music Albums right">▶</button>
+          <button class="btn-sm" type="button" data-see-all="carousel-albums">See all</button>
+        </div>
+      </div>
+      <div class="carousel-track" id="carousel-albums"></div>
+    </div>
+
+    <!-- Carousel 2: Music by Genre -->
+    <div class="carousel-section">
+      <div class="section-bar">
+        <h2 class="section-heading">Music Channels by Genre (73 Channels)</h2>
+        <div class="carousel-controls">
+          <button class="btn-sm" type="button" data-scroll-target="carousel-channels" data-dir="-1" aria-label="Scroll Music Channels left">◀</button>
+          <button class="btn-sm" type="button" data-scroll-target="carousel-channels" data-dir="1" aria-label="Scroll Music Channels right">▶</button>
+          <button class="btn-sm" type="button" data-see-all="carousel-channels">See all</button>
+        </div>
+      </div>
+      <div class="carousel-track" id="carousel-channels"></div>
+    </div>
+
+    <!-- Carousel 3: New Podcasts -->
+    <div class="carousel-section">
+      <div class="section-bar">
+        <h2 class="section-heading">New Podcasts (559 Series)</h2>
+        <div class="carousel-controls">
+          <button class="btn-sm" type="button" data-scroll-target="carousel-podcasts" data-dir="-1" aria-label="Scroll Podcasts left">◀</button>
+          <button class="btn-sm" type="button" data-scroll-target="carousel-podcasts" data-dir="1" aria-label="Scroll Podcasts right">▶</button>
+          <button class="btn-sm" type="button" data-see-all="carousel-podcasts">See all</button>
+        </div>
+      </div>
+      <div class="carousel-track" id="carousel-podcasts"></div>
+    </div>
+  </section>
+
+  <!-- ZONE 3: MY LIBRARY -->
+  <section id="view-library" aria-label="My Library" hidden>
+    <div class="zone-header">
+      <div>
+        <h1 class="zone-title">My Library &amp; Listen Back</h1>
+        <p class="zone-subtitle">Presets 1–5 with Bank Select grouped cleanly · Saved Items · 269 Listen Back Library Hours</p>
+      </div>
+    </div>
+
+    <div class="presets-panel">
+      <div class="presets-toolbar">
+        <div>
+          <h2 class="section-heading">Presets 1–5 &amp; Bank Select</h2>
+          <div class="diag-label">Bank Select is grouped here beside Presets 1–5 and Store (removed from Volume)</div>
+        </div>
+        <div class="filter-group">
+          <div class="bank-group" role="group" aria-label="Bank Select">
+            <span class="diag-label" style="padding-left:4px;">Bank:</span>
+            <button class="chip-btn" id="btn-bank-a" type="button" aria-pressed="true">Bank A</button>
+            <button class="chip-btn" id="btn-bank-b" type="button" aria-pressed="false">Bank B</button>
+          </div>
+          <button class="btn-primary" id="btn-store-preset" type="button">Store Current to Selected Slot</button>
+        </div>
+      </div>
+      <div class="presets-row" id="presets-row"></div>
+    </div>
+
+    <div class="library-split">
+      <div class="list-panel">
+        <div class="section-bar" style="margin-bottom:0;">
+          <h2 class="section-heading">Saved Shows &amp; Albums</h2>
+          <span class="badge" id="saved-count-badge">0 saved</span>
+        </div>
+        <div id="saved-list"></div>
+      </div>
+
+      <div class="list-panel">
+        <div class="section-bar" style="margin-bottom:0;">
+          <h2 class="section-heading">Listen Back (269 Library Hours)</h2>
+          <span class="badge sample">SAMPLE HOURS</span>
+        </div>
+        <div id="listen-back-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ZONE 4: FIND & ALERTS (Listen Deck Panel 6) -->
+  <section id="view-alerts" aria-label="Find and Alerts" hidden>
+    <div class="zone-header">
+      <div>
+        <h1 class="zone-title">Find &amp; Listen Alerts</h1>
+        <p class="zone-subtitle">Transcript-indexed alert rules &amp; keyword matches across podcast feeds (separated from library matches)</p>
+      </div>
+    </div>
+
+    <div class="filter-toolbar">
+      <div class="filter-group">
+        <label for="alert-keyword-input" class="diag-label">Add Alert Keyword:</label>
+        <input id="alert-keyword-input" class="text-input" type="text" placeholder="e.g., grid resilience">
+        <button class="btn-primary" id="btn-add-alert" type="button">Add Rule</button>
+      </div>
+      <div class="filter-group" id="alert-rules-row"></div>
+    </div>
+
+    <div class="library-split">
+      <div class="list-panel">
+        <div class="section-bar" style="margin-bottom:0;">
+          <h2 class="section-heading">Recent Transcript Matches</h2>
+          <span class="badge sample">SAMPLE HITS</span>
+        </div>
+        <div id="alert-hits-list"></div>
+      </div>
+      <div class="list-panel">
+        <div class="section-bar" style="margin-bottom:0;">
+          <h2 class="section-heading">Library Matches (&gt; 30 Days)</h2>
+          <span class="badge sample">LIBRARY SERIES</span>
+        </div>
+        <div id="alert-library-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OTHER PLATFORM ROUTES (From More Menu: #tv-guide, #shows, #weather, #dev) -->
+  <section id="view-platform-route" aria-label="Platform Route Preview" hidden>
+    <div class="zone-header">
+      <div>
+        <h1 class="zone-title" id="route-title">Platform Route</h1>
+        <p class="zone-subtitle" id="route-subtitle">Accessed cleanly from the opaque More ▾ menu while the bottom Audio Bar stays pinned.</p>
+      </div>
+      <button class="btn-primary" id="btn-back-to-audio" type="button">← Return to Listen Now</button>
+    </div>
+    <div class="list-panel" id="route-body"></div>
+  </section>
+</main>
+
+<!-- Pinned Bottom Player Bar -->
+<footer class="bottom-player" aria-label="Pinned Audio Player Bar">
+  <div class="player-now">
+    <div class="player-thumb" id="player-thumb" style="background: linear-gradient(135deg, #2b3c6b, #141b33);">109</div>
+    <div class="player-track-info">
+      <div class="player-title-wrap" id="player-title-wrap">
+        <span class="player-title-scroll" id="player-title">SAMPLE · Evening Classic Hits Block (Live 109)</span>
+      </div>
+      <div class="player-sub" id="player-sub">Paused · Click Play to start · Denver 6:00–9:00 PM</div>
+    </div>
+  </div>
+
+  <div class="player-transport">
+    <button class="btn-sm" id="btn-prev-track" type="button" aria-label="Previous item">⏮</button>
+    <button class="play-toggle-btn" id="btn-play-pause" type="button" aria-label="Play or pause">▶</button>
+    <button class="btn-sm" id="btn-next-track" type="button" aria-label="Next item">⏭</button>
+  </div>
+
+  <div class="player-right">
+    <div class="volume-box" aria-label="Volume 0 to 25">
+      <label for="volume-slider" class="diag-label">Vol</label>
+      <input id="volume-slider" type="range" min="0" max="25" step="2.5" value="15" aria-label="Volume dial 0 to 25">
+      <span class="volume-readout" id="volume-readout">15/25 (36%)</span>
+    </div>
+    <button class="util-btn accent" id="btn-toggle-queue" type="button" aria-expanded="false" aria-controls="queue-drawer">Queue / Up Next (<span id="queue-count">4</span>)</button>
+  </div>
+</footer>
+
+<!-- Single-Column Right-Edge Queue Drawer -->
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+<aside class="queue-drawer" id="queue-drawer" aria-label="Queue and Up Next Drawer" hidden>
+  <div class="section-bar" style="margin-bottom:0;">
+    <h2 class="section-heading">Queue &amp; Up Next</h2>
+    <button class="btn-sm" id="btn-close-queue" type="button" aria-label="Close Queue Drawer">✕ Close</button>
+  </div>
+
+  <div class="drawer-tabs" role="tablist" aria-label="Drawer Sections">
+    <button class="drawer-tab" id="dtab-upnext" type="button" role="tab" aria-selected="true">Up Next</button>
+    <button class="drawer-tab" id="dtab-chapters" type="button" role="tab" aria-selected="false">Chapters</button>
+    <button class="drawer-tab" id="dtab-transcript" type="button" role="tab" aria-selected="false">Captions &amp; Skip</button>
+  </div>
+
+  <div id="drawer-panel-upnext"></div>
+  <div id="drawer-panel-chapters" hidden></div>
+  <div id="drawer-panel-transcript" hidden></div>
+</aside>
+
+<!-- 3-Step Quick Start Guide Modal -->
+<div class="modal-overlay" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title" hidden>
+  <div class="modal-card">
+    <div class="section-bar" style="margin-bottom:0;">
+      <h2 class="section-heading" id="guide-modal-title">AJN Audio Quick Start Guide</h2>
+      <button class="btn-sm" id="btn-close-guide" type="button">✕ Close</button>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Step 1 · Pick Live or Browse</div>
+      <div>Use <strong>Listen Now</strong> for lean-back 24/7 broadcast &amp; Starter Stations, or switch to <strong>Browse</strong> to pick any of the 73 music channels, 301 albums, or 559 podcasts.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Step 2 · Save to Presets 1–5</div>
+      <div>Open <strong>My Library</strong> to switch between <strong>Bank A / Bank B</strong> and store your favorite stations or albums into Presets 1–5.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Step 3 · Control from Bottom Bar</div>
+      <div>Play/pause, adjust the 0–25 volume dial, and slide open the right-edge <strong>Queue / Up Next</strong> drawer from any tab.</div>
+    </div>
+    <div style="display:flex; justify-content:flex-end;">
+      <button class="btn-primary" id="btn-guide-done" type="button">Got It</button>
+    </div>
+  </div>
+</div>
+
+<!-- Info & Diagnostics Modal -->
+<div class="modal-overlay" id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title" hidden>
+  <div class="modal-card">
+    <div class="section-bar" style="margin-bottom:0;">
+      <h2 class="section-heading" id="info-modal-title">About AJN Audio &amp; System Info</h2>
+      <button class="btn-sm" id="btn-close-info" type="button">✕ Close</button>
+    </div>
+    <p class="zone-subtitle" style="margin:0;">Diagnostic badges and manifest details live here on demand rather than cluttering top navigation or album cards.</p>
+    <div class="diag-grid">
+      <div class="diag-tile">
+        <div class="diag-label">Proxy &amp; Playout</div>
+        <div class="diag-val">Ready (DEMO ONLY)</div>
+      </div>
+      <div class="diag-tile">
+        <div class="diag-label">Album Manifest</div>
+        <div class="diag-val">musicAlbumsManifest.json</div>
+      </div>
+      <div class="diag-tile">
+        <div class="diag-label">News Feed</div>
+        <div class="diag-val">12 channels (moved from header)</div>
+      </div>
+      <div class="diag-tile">
+        <div class="diag-label">Library Sync</div>
+        <div class="diag-val">269 hours · Checked on demand</div>
+      </div>
+    </div>
+    <div class="section-bar" style="margin-bottom:0; margin-top:4px;">
+      <span class="diag-label">Quick State Test (DEMO ONLY):</span>
+      <div class="status-banner-actions">
+        <button class="btn-sm" id="info-sim-loading" type="button">Show #on-air Banner</button>
+        <button class="btn-sm" id="info-sim-error" type="button">Show Error State</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Card "..." Context Menu -->
+<div class="card-menu" id="card-menu" role="menu" hidden>
+  <button class="popover-item" type="button" id="cmenu-play-next">Play Next in Queue</button>
+  <button class="popover-item" type="button" id="cmenu-save">Save to My Library</button>
+  <button class="popover-item" type="button" id="cmenu-info">Station / Album Info</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STARTER_STATIONS = [
+    { id: "st-1", name: "01 · SAMPLE · Talk & News Live", kind: "Live Radio", genre: "Talk & News", decade: "2000s+", color: "#273b69", badge: "LIVE", tag: "LIVE" },
+    { id: "st-2", name: "02 · SAMPLE · Talk Stream AAC", kind: "Live Radio", genre: "Talk & News", decade: "2000s+", color: "#3b2c59", badge: "AAC", tag: "AAC" },
+    { id: "st-3", name: "03 · Channel 109 Original", kind: "Live 109", genre: "Classic Rock", decade: "1970s", color: "#4d3519", badge: "109", tag: "109" },
+    { id: "st-4", name: "04 · SAMPLE · Classic Hits 109", kind: "Live 109", genre: "Classic Rock", decade: "1980s", color: "#1c454a", badge: "HITS", tag: "HITS" },
+    { id: "st-5", name: "05 · SAMPLE · Late Night Jazz 109", kind: "Live 109", genre: "Jazz & Blues", decade: "1960s", color: "#2d3554", badge: "JAZZ", tag: "JAZZ" }
+  ];
+
+  var ON_AIR_BLOCKS = {
+    live109: {
+      id: "oa-109",
+      badge: "Live 109 · 6:00–9:00 PM MT",
+      title: "SAMPLE · Evening Classic Hits Block (Live 109)",
+      meta: "Upgraded #on-air feed · Scheduled Live 109 time block · Click Play to start",
+      ticker: "NOW: SAMPLE · Evening Classic Hits Block (Live 109 · 6:00–9:00 PM) · NEXT: SAMPLE · Midnight Jazz Session (Music Channel #14 · 9:00–11:00 PM) · LATER: SAMPLE · Acoustic Folk Anthology Vol. 4 (Music Album Block · 11:00 PM)",
+      color: "#4d3519"
+    },
+    musicChannel: {
+      id: "oa-ch",
+      badge: "Music Channel Block · 9:00–11:00 PM MT",
+      title: "SAMPLE · Midnight Jazz Session (Music Channel #14)",
+      meta: "Upgraded #on-air feed · Pulling directly from 73 Music Channels",
+      ticker: "NOW: SAMPLE · Midnight Jazz Session (Music Channel #14) · NEXT: SAMPLE · Acoustic Folk Anthology Vol. 4 (Music Album Block) · LATER: SAMPLE · Morning Briefing Hour (Podcast Playout)",
+      color: "#1f3a52"
+    },
+    musicAlbum: {
+      id: "oa-alb",
+      badge: "Music Album Block · 11:00 PM–1:00 AM MT",
+      title: "SAMPLE · Acoustic Folk Anthology Vol. 4 (Album #088)",
+      meta: "Upgraded #on-air feed · Pulling directly from 301 Music Albums",
+      ticker: "NOW: SAMPLE · Acoustic Folk Anthology Vol. 4 (Album #088) · NEXT: SAMPLE · Late Night Ambient Mix (Music Channel #52) · LATER: SAMPLE · Early Morning Classic Rock (Live 109)",
+      color: "#3d2c4a"
+    },
+    podcastPlayout: {
+      id: "oa-pod",
+      badge: "Podcast Playout Block · 6:00–8:00 AM MT",
+      title: "SAMPLE · Morning Engineering & Culture Digest",
+      meta: "Upgraded #on-air feed · Scheduled podcast block with non-blocking status",
+      ticker: "NOW: SAMPLE · Morning Engineering & Culture Digest · NEXT: SAMPLE · Midday Country & Roots (Music Channel #07) · LATER: SAMPLE · Evening Classic Hits Block (Live 109)",
+      color: "#223b34"
+    }
+  };
+
+  var CATALOG_ALBUMS = [
+    { id: "alb-1", rawTitle: "#1a 000624 - SAMPLE Midnight Blues Anthology", cleanTitle: "SAMPLE · Midnight Blues Anthology", artist: "SAMPLE · Various Artists", genre: "Jazz & Blues", decade: "1960s", color: "linear-gradient(135deg, #273f6e, #121c36)", tag: "ALBUM 014" },
+    { id: "alb-2", rawTitle: "000112 - SAMPLE Highway Roots Sessions", cleanTitle: "SAMPLE · Highway Roots Sessions", artist: "SAMPLE · Studio Collective", genre: "Country & Roots", decade: "1970s", color: "linear-gradient(135deg, #5e3b1e, #24160b)", tag: "ALBUM 042" },
+    { id: "alb-3", rawTitle: "#3c 000841 - SAMPLE Neon Synthesizer Nights", cleanTitle: "SAMPLE · Neon Synthesizer Nights", artist: "SAMPLE · Analog Ensemble", genre: "Electronic", decade: "1980s", color: "linear-gradient(135deg, #4b2559, #1c1029)", tag: "ALBUM 109" },
+    { id: "alb-4", rawTitle: "000309 - SAMPLE Pacific Highway Rock", cleanTitle: "SAMPLE · Pacific Highway Rock", artist: "SAMPLE · Coastal Players", genre: "Classic Rock", decade: "1970s", color: "linear-gradient(135deg, #1b4d4a, #0e2426)", tag: "ALBUM 155" },
+    { id: "alb-5", rawTitle: "#2b 000902 - SAMPLE Acoustic Porch Ballads", cleanTitle: "SAMPLE · Acoustic Porch Ballads", artist: "SAMPLE · Folk Guild", genre: "Country & Roots", decade: "1990s", color: "linear-gradient(135deg, #592937, #241118)", tag: "ALBUM 211" },
+    { id: "alb-6", rawTitle: "000518 - SAMPLE Downtown Brass Quartet", cleanTitle: "SAMPLE · Downtown Brass Quartet", artist: "SAMPLE · City Quartet", genre: "Jazz & Blues", decade: "2000s+", color: "linear-gradient(135deg, #2e4a2b, #121f13)", tag: "ALBUM 289" }
+  ];
+
+  var CATALOG_CHANNELS = [
+    { id: "ch-1", rawTitle: "001 - SAMPLE Roots & Banjo Radio", cleanTitle: "SAMPLE · Roots & Banjo Radio", artist: "Channel 07 of 73", genre: "Country & Roots", decade: "1970s", color: "linear-gradient(135deg, #573d1d, #1f170d)", tag: "CH 07" },
+    { id: "ch-2", rawTitle: "014 - SAMPLE Velvet Saxophone Lounge", cleanTitle: "SAMPLE · Velvet Saxophone Lounge", artist: "Channel 14 of 73", genre: "Jazz & Blues", decade: "1960s", color: "linear-gradient(135deg, #24385e, #10192b)", tag: "CH 14" },
+    { id: "ch-3", rawTitle: "023 - SAMPLE Guitar Legends 70s", cleanTitle: "SAMPLE · Guitar Legends 70s", artist: "Channel 23 of 73", genre: "Classic Rock", decade: "1970s", color: "linear-gradient(135deg, #542828, #211011)", tag: "CH 23" },
+    { id: "ch-4", rawTitle: "041 - SAMPLE Civic Forum Live", cleanTitle: "SAMPLE · Civic Forum Live", artist: "Channel 41 of 73", genre: "Talk & News", decade: "2000s+", color: "linear-gradient(135deg, #1d424f, #0d1f26)", tag: "CH 41" },
+    { id: "ch-5", rawTitle: "052 - SAMPLE Late Night Ambient Mix", cleanTitle: "SAMPLE · Late Night Ambient Mix", artist: "Channel 52 of 73", genre: "Electronic", decade: "1990s", color: "linear-gradient(135deg, #362959, #141024)", tag: "CH 52" }
+  ];
+
+  var CATALOG_PODCASTS = [
+    { id: "pod-1", rawTitle: "SAMPLE · Daily Tech & Audio Briefing", cleanTitle: "SAMPLE · Daily Tech & Audio Briefing", artist: "New < 24h · Transcript Ready", genre: "Talk & News", decade: "2000s+", color: "linear-gradient(135deg, #1b4d46, #0b2421)", tag: "NEW" },
+    { id: "pod-2", rawTitle: "SAMPLE · Signal & Studio Craft", cleanTitle: "SAMPLE · Signal & Studio Craft", artist: "Episode 142 · Captions On", genre: "Electronic", decade: "2000s+", color: "linear-gradient(135deg, #2d3b66, #141a2e)", tag: "NEW" },
+    { id: "pod-3", rawTitle: "SAMPLE · American Songbook Stories", cleanTitle: "SAMPLE · American Songbook Stories", artist: "Weekly Series · 48 min", genre: "Country & Roots", decade: "1980s", color: "linear-gradient(135deg, #5c3724, #26160e)", tag: "SERIES" },
+    { id: "pod-4", rawTitle: "SAMPLE · History of FM Radio", cleanTitle: "SAMPLE · History of FM Radio", artist: "Library series (not daily)", genre: "Classic Rock", decade: "1970s", color: "linear-gradient(135deg, #4b2d52, #201224)", tag: "LIBRARY" }
+  ];
+
+  var LISTEN_BACK_HOURS = [
+    { id: "lb-1", title: "SAMPLE · Hour 01 · Morning Drive Replay", meta: "Today · 7:00 AM MT · 60 min" },
+    { id: "lb-2", title: "SAMPLE · Hour 02 · Midday Music & Talk", meta: "Today · 12:00 PM MT · 60 min" },
+    { id: "lb-3", title: "SAMPLE · Hour 03 · Evening Live 109 Replay", meta: "Yesterday · 6:00 PM MT · 60 min" }
+  ];
+
+  var CHAPTERS_DATA = [
+    { time: "00:00", title: "SAMPLE · Opening Theme & Station ID" },
+    { time: "06:15", title: "SAMPLE · Featured Classic Set" },
+    { time: "18:40", title: "SAMPLE · Listener Requests & Notes" },
+    { time: "34:10", title: "SAMPLE · Top-of-Hour Transition" }
+  ];
+
+  var TRANSCRIPT_LINES = [
+    { time: "00:12", text: "SAMPLE · Welcome back to Evening Classic Hits on Live 109.", alert: false },
+    { time: "01:05", text: "SAMPLE · [ALERT MATCH: grid resilience] Coming up at 9:00 PM Mountain, our engineering panel covers power grid resilience.", alert: true },
+    { time: "02:30", text: "SAMPLE · Use the Browse tab anytime to pick a specific album or music channel on demand.", alert: false }
+  ];
+
+  var PLATFORM_ROUTES = {
+    "tv-guide": {
+      title: "Live TV Guide (#tv-guide)",
+      subtitle: "381 Classic TV & News Channels · Audio bar remains pinned at bottom",
+      items: [
+        { name: "026 · SAMPLE · Classic Westerns TV", meta: "On Now · 1960s Series" },
+        { name: "017 · SAMPLE · Evening News Feed", meta: "Live · Closed Captions Available" },
+        { name: "501 · SAMPLE · Music TV Channel", meta: "On Now · Live Concert Hour" }
+      ]
+    },
+    "shows": {
+      title: "Shows (#shows)",
+      subtitle: "474 Shows · 38,996 Episodes across 9 channel tabs",
+      items: [
+        { name: "Ch 101 · SAMPLE · TV Classics", meta: "128 shows · Genre pills" },
+        { name: "Ch 501 · SAMPLE · Music TV", meta: "42 shows · Lazy-loaded drawers" }
+      ]
+    },
+    "weather": {
+      title: "Weather (#weather)",
+      subtitle: "Local forecast moved off default landing so first-time visitors land on Listen Now",
+      items: [
+        { name: "SAMPLE · Current Conditions", meta: "Forecast card · Open-Meteo" },
+        { name: "SAMPLE · 7-Day Outlook", meta: "Audio briefing link available" }
+      ]
+    },
+    "dev": {
+      title: "System Diagnostics (#dev)",
+      subtitle: "Moved out of listener headers & cards: Offline/News stale/JSON telemetry",
+      items: [
+        { name: "Proxy Status", meta: "15/15 live (moved out of top-right header)" },
+        { name: "Manifest Source", meta: "musicAlbumsManifest.json (moved off album cards)" },
+        { name: "News Feed Freshness", meta: "12 channels · Checked in diagnostics only" }
+      ]
+    }
+  };
+
+  var state = {
+    activeTab: "listen",
+    activeOnAirBlock: "live109",
+    isPlaying: false,
+    volume: 15,
+    cleanTitles: true,
+    captionsEnabled: true,
+    activeLineIndex: 0,
+    genreFilter: "All",
+    decadeFilter: "All",
+    expandedGrids: {},
+    activeBank: "A",
+    selectedPresetIndex: 0,
+    presets: {
+      A: [
+        { id: "st-3", name: "03 · Channel 109 Original" },
+        { id: "alb-1", name: "SAMPLE · Midnight Blues Anthology" },
+        { id: "ch-2", name: "SAMPLE · Velvet Saxophone Lounge" },
+        { id: "pod-1", name: "SAMPLE · Daily Tech & Audio Briefing" },
+        null
+      ],
+      B: [
+        { id: "st-4", name: "04 · SAMPLE · Classic Hits 109" },
+        { id: "ch-1", name: "SAMPLE · Roots & Banjo Radio" },
+        null,
+        null,
+        null
+      ]
+    },
+    savedItems: [
+      { id: "alb-1", title: "SAMPLE · Midnight Blues Anthology", sub: "Music Album · Jazz & Blues" },
+      { id: "pod-1", title: "SAMPLE · Daily Tech & Audio Briefing", sub: "Podcast · Talk & News" }
+    ],
+    alertRules: ["grid resilience", "shortwave", "studio craft"],
+    alertHits: [
+      { id: "hit-1", rule: "grid resilience", show: "SAMPLE · Daily Tech & Audio Briefing", time: "01:05", snippet: "Panel discusses regional power grid resilience and backup transmitters." },
+      { id: "hit-2", rule: "studio craft", show: "SAMPLE · Signal & Studio Craft", time: "14:22", snippet: "Comparing equal-power crossfade curves for 24/7 radio playout." }
+    ],
+    alertLibraryHits: [
+      { id: "libhit-1", rule: "shortwave", show: "SAMPLE · History of FM Radio (Library series)", time: "22:10", snippet: "Older than 30 days · Separated as a library match." }
+    ],
+    queueDay: "Today",
+    queue: [
+      { id: "oa-109", day: "Today", title: "SAMPLE · Evening Classic Hits Block (Live 109)", daypart: "Evening (18:00 MT)", time: "6:00 PM" },
+      { id: "ch-2", day: "Today", title: "SAMPLE · Velvet Saxophone Lounge", daypart: "Evening (18:00 MT)", time: "9:00 PM" },
+      { id: "alb-5", day: "Today", title: "SAMPLE · Acoustic Porch Ballads", daypart: "Late-night", time: "11:00 PM" },
+      { id: "pod-1", day: "Yesterday", title: "SAMPLE · Daily Tech & Audio Briefing", daypart: "Morning", time: "7:00 AM" }
+    ],
+    nowPlaying: {
+      id: "oa-109",
+      title: "SAMPLE · Evening Classic Hits Block (Live 109)",
+      sub: "Live 109 · 6:00–9:00 PM MT",
+      short: "109",
+      color: "#4d3519"
+    },
+    drawerOpen: false,
+    drawerTab: "upnext",
+    menuTargetItem: null,
+    toastTimer: null
+  };
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function showToast(msg) {
+    var toast = document.getElementById("toast");
+    toast.textContent = msg;
+    toast.hidden = false;
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      toast.hidden = true;
+    }, 2600);
+  }
+
+  function getDisplayTitle(item) {
+    if (!item.rawTitle) return item.title || item.name;
+    return state.cleanTitles ? item.cleanTitle : item.rawTitle;
+  }
+
+  function setNowPlaying(item, autoStart) {
+    var title = getDisplayTitle(item);
+    state.nowPlaying = {
+      id: item.id,
+      title: title,
+      sub: item.artist || item.kind || item.badge || "AJN Audio Stream",
+      short: (item.tag || "AJN").slice(0, 5),
+      color: item.color || "#273b69"
+    };
+    if (autoStart) {
+      state.isPlaying = true;
+    }
+    renderPlayer();
+    renderStarterStations();
+    renderBrowseCarousels();
+  }
+
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.getElementById("view-listen").hidden = tabName !== "listen";
+    document.getElementById("view-browse").hidden = tabName !== "browse";
+    document.getElementById("view-library").hidden = tabName !== "library";
+    document.getElementById("view-alerts").hidden = tabName !== "alerts";
+    document.getElementById("view-platform-route").hidden = tabName !== "route";
+
+    document.getElementById("tab-listen").setAttribute("aria-selected", String(tabName === "listen"));
+    document.getElementById("tab-browse").setAttribute("aria-selected", String(tabName === "browse"));
+    document.getElementById("tab-library").setAttribute("aria-selected", String(tabName === "library"));
+    document.getElementById("tab-alerts").setAttribute("aria-selected", String(tabName === "alerts"));
+  }
+
+  function openPlatformRoute(routeKey) {
+    var data = PLATFORM_ROUTES[routeKey];
+    if (!data) return;
+    document.getElementById("route-title").textContent = data.title;
+    document.getElementById("route-subtitle").textContent = data.subtitle;
+    var body = document.getElementById("route-body");
+    clearNode(body);
+    data.items.forEach(function (it) {
+      var row = el("div", "list-row");
+      var info = el("div");
+      info.appendChild(el("div", "card-title", it.name));
+      info.appendChild(el("div", "card-sub", it.meta));
+      row.appendChild(info);
+      body.appendChild(row);
+    });
+    switchTab("route");
+    closePopovers();
+  }
+
+  function renderOnAir() {
+    var block = ON_AIR_BLOCKS[state.activeOnAirBlock];
+    document.getElementById("on-air-block-badge").textContent = block.badge;
+    document.getElementById("on-air-title").textContent = block.title;
+    document.getElementById("on-air-meta").textContent = block.meta;
+    document.getElementById("on-air-ticker").textContent = block.ticker;
+    document.getElementById("pa-title").textContent = block.title;
+
+    var btns = document.querySelectorAll("[data-block]");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute("aria-pressed", String(btns[i].getAttribute("data-block") === state.activeOnAirBlock));
+    }
+  }
+
+  function renderStarterStations() {
+    var grid = document.getElementById("starter-grid");
+    clearNode(grid);
+    STARTER_STATIONS.forEach(function (st) {
+      var btn = el("button", "starter-pill" + (state.nowPlaying.id === st.id ? " active" : ""));
+      btn.type = "button";
+      btn.appendChild(el("span", "starter-pill-name", st.name));
+      var meta = el("span", "starter-pill-meta");
+      meta.appendChild(el("span", null, st.kind));
+      meta.appendChild(el("span", "badge", st.badge));
+      btn.appendChild(meta);
+      btn.addEventListener("click", function () {
+        setNowPlaying({ id: st.id, title: st.name, artist: st.kind, tag: st.badge, color: st.color }, true);
+        showToast("Tuned: " + st.name);
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function matchesFilters(item) {
+    var gOk = state.genreFilter === "All" || item.genre === state.genreFilter;
+    var dOk = state.decadeFilter === "All" || item.decade === state.decadeFilter;
+    return gOk && dOk;
+  }
+
+  function renderCarousel(containerId, items) {
+    var container = document.getElementById(containerId);
+    clearNode(container);
+    var filtered = items.filter(matchesFilters);
+
+    if (filtered.length === 0) {
+      var empty = el("div", "status-banner");
+      empty.textContent = "No items match Genre: " + state.genreFilter + " and Decade: " + state.decadeFilter + ".";
+      container.appendChild(empty);
+      return;
+    }
+
+    if (state.expandedGrids[containerId]) {
+      container.classList.add("grid-expanded");
+    } else {
+      container.classList.remove("grid-expanded");
+    }
+
+    filtered.forEach(function (item) {
+      var card = el("article", "media-card" + (state.nowPlaying.id === item.id ? " active" : ""));
+      var art = el("div", "art-square");
+      art.style.background = item.color;
+      art.appendChild(el("span", "art-label", item.tag));
+
+      var playBtn = el("button", "art-play-btn", "▶");
+      playBtn.type = "button";
+      playBtn.setAttribute("aria-label", "Play " + getDisplayTitle(item));
+      playBtn.addEventListener("click", function () {
+        setNowPlaying(item, true);
+        showToast("Playing: " + getDisplayTitle(item));
+      });
+      art.appendChild(playBtn);
+      card.appendChild(art);
+
+      var titleRow = el("div", "card-title-row");
+      var h3 = el("h3", "card-title", getDisplayTitle(item));
+      titleRow.appendChild(h3);
+
+      var moreBtn = el("button", "card-more-btn", "⋯");
+      moreBtn.type = "button";
+      moreBtn.setAttribute("aria-label", "More options for " + getDisplayTitle(item));
+      moreBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        openCardMenu(item, moreBtn);
+      });
+      titleRow.appendChild(moreBtn);
+      card.appendChild(titleRow);
+
+      card.appendChild(el("div", "card-sub", (item.artist || item.kind) + " · " + item.genre));
+      container.appendChild(card);
+    });
+  }
+
+  function renderBrowseCarousels() {
+    renderCarousel("carousel-live", STARTER_STATIONS);
+    renderCarousel("carousel-albums", CATALOG_ALBUMS);
+    renderCarousel("carousel-channels", CATALOG_CHANNELS);
+    renderCarousel("carousel-podcasts", CATALOG_PODCASTS);
+  }
+
+  function renderLibrary() {
+    document.getElementById("btn-bank-a").setAttribute("aria-pressed", String(state.activeBank === "A"));
+    document.getElementById("btn-bank-b").setAttribute("aria-pressed", String(state.activeBank === "B"));
+
+    var row = document.getElementById("presets-row");
+    clearNode(row);
+    var slots = state.presets[state.activeBank];
+    slots.forEach(function (slot, idx) {
+      var btn = el("button", "preset-slot" + (state.selectedPresetIndex === idx ? " active" : ""));
+      btn.type = "button";
+      btn.appendChild(el("span", "preset-num", "Bank " + state.activeBank + " · Preset " + (idx + 1)));
+      btn.appendChild(el("span", "preset-name", slot ? slot.name : "Empty Slot (Click Store)"));
+      btn.addEventListener("click", function () {
+        state.selectedPresetIndex = idx;
+        if (slot) {
+          setNowPlaying({ id: slot.id, title: slot.name, artist: "Preset " + state.activeBank + (idx + 1), tag: state.activeBank + (idx + 1), color: "#2c3d6b" }, true);
+          showToast("Loaded Bank " + state.activeBank + " Preset " + (idx + 1));
+        }
+        renderLibrary();
+      });
+      row.appendChild(btn);
+    });
+
+    var savedList = document.getElementById("saved-list");
+    clearNode(savedList);
+    document.getElementById("saved-count-badge").textContent = state.savedItems.length + " saved";
+    state.savedItems.forEach(function (item) {
+      var lr = el("div", "list-row");
+      var info = el("div");
+      info.appendChild(el("div", "card-title", item.title));
+      info.appendChild(el("div", "card-sub", item.sub));
+      lr.appendChild(info);
+
+      var play = el("button", "btn-sm", "▶ Play");
+      play.type = "button";
+      play.addEventListener("click", function () {
+        setNowPlaying({ id: item.id, title: item.title, artist: item.sub, tag: "SAVED", color: "#273f6e" }, true);
+      });
+      lr.appendChild(play);
+      savedList.appendChild(lr);
+    });
+
+    var lbList = document.getElementById("listen-back-list");
+    clearNode(lbList);
+    LISTEN_BACK_HOURS.forEach(function (hr) {
+      var lr = el("div", "list-row");
+      var info = el("div");
+      info.appendChild(el("div", "card-title", hr.title));
+      info.appendChild(el("div", "card-sub", hr.meta));
+      lr.appendChild(info);
+
+      var play = el("button", "btn-sm", "▶ Replay");
+      play.type = "button";
+      play.addEventListener("click", function () {
+        setNowPlaying({ id: hr.id, title: hr.title, artist: hr.meta, tag: "BACK", color: "#3b2c59" }, true);
+      });
+      lr.appendChild(play);
+      lbList.appendChild(lr);
+    });
+  }
+
+  function renderAlertsView() {
+    var rulesRow = document.getElementById("alert-rules-row");
+    clearNode(rulesRow);
+    state.alertRules.forEach(function (rule, idx) {
+      var chip = el("button", "chip-btn", rule + " ✕");
+      chip.type = "button";
+      chip.setAttribute("aria-label", "Remove alert rule " + rule);
+      chip.addEventListener("click", function () {
+        state.alertRules.splice(idx, 1);
+        renderAlertsView();
+      });
+      rulesRow.appendChild(chip);
+    });
+
+    var hitsList = document.getElementById("alert-hits-list");
+    clearNode(hitsList);
+    state.alertHits.forEach(function (h) {
+      var lr = el("div", "list-row");
+      var info = el("div");
+      info.appendChild(el("div", "card-title", h.show + " (" + h.time + ")"));
+      info.appendChild(el("div", "card-sub", "Rule: " + h.rule + " · " + h.snippet));
+      lr.appendChild(info);
+      var btn = el("button", "btn-sm", "▶ Play from here");
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        setNowPlaying({ id: h.id, title: h.show, artist: "Alert match at " + h.time, tag: "ALERT", color: "#1b4d46" }, true);
+        showToast("Playing from alert match " + h.time);
+      });
+      lr.appendChild(btn);
+      hitsList.appendChild(lr);
+    });
+
+    var libList = document.getElementById("alert-library-list");
+    clearNode(libList);
+    state.alertLibraryHits.forEach(function (h) {
+      var lr = el("div", "list-row");
+      var info = el("div");
+      info.appendChild(el("div", "card-title", h.show + " (" + h.time + ")"));
+      info.appendChild(el("div", "card-sub", "Rule: " + h.rule + " · " + h.snippet));
+      lr.appendChild(info);
+      var btn = el("button", "btn-sm", "▶ Play");
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        setNowPlaying({ id: h.id, title: h.show, artist: "Library match at " + h.time, tag: "LIB", color: "#4b2d52" }, true);
+      });
+      lr.appendChild(btn);
+      libList.appendChild(lr);
+    });
+  }
+
+  function renderPlayer() {
+    var thumb = document.getElementById("player-thumb");
+    thumb.textContent = state.nowPlaying.short;
+    thumb.style.background = state.nowPlaying.color;
+
+    var titleEl = document.getElementById("player-title");
+    titleEl.textContent = state.nowPlaying.title;
+
+    var wrap = document.getElementById("player-title-wrap");
+    if (state.nowPlaying.title.length > 32) {
+      wrap.classList.add("scrolling");
+    } else {
+      wrap.classList.remove("scrolling");
+    }
+
+    var subEl = document.getElementById("player-sub");
+    subEl.textContent = (state.isPlaying ? "Playing · " : "Paused · ") + state.nowPlaying.sub;
+
+    var playBtn = document.getElementById("btn-play-pause");
+    playBtn.textContent = state.isPlaying ? "❚❚" : "▶";
+    playBtn.setAttribute("aria-label", state.isPlaying ? "Pause" : "Play");
+
+    var gainPct = Math.round(Math.pow(state.volume / 25, 2) * 100);
+    document.getElementById("volume-readout").textContent = state.volume + "/25 (" + gainPct + "%)";
+    document.getElementById("queue-count").textContent = String(state.queue.length);
+
+    // Sync Now Playing Deck card on Listen Now
+    document.getElementById("np-deck-title").textContent = state.nowPlaying.title;
+    document.getElementById("np-deck-sub").textContent = state.nowPlaying.sub;
+    document.getElementById("np-deck-status").textContent = state.isPlaying ? "Playing" : "Paused";
+    var disc = document.getElementById("vinyl-disc");
+    var bars = document.getElementById("spectrum-bars");
+    if (state.isPlaying) {
+      disc.classList.add("spinning");
+      bars.classList.add("active");
+    } else {
+      disc.classList.remove("spinning");
+      bars.classList.remove("active");
+    }
+  }
+
+  function renderQueueDrawer() {
+    var upNextEl = document.getElementById("drawer-panel-upnext");
+    clearNode(upNextEl);
+
+    var dayRow = el("div", "block-switcher");
+    ["Today", "Yesterday"].forEach(function (d) {
+      var db = el("button", "chip-btn", d);
+      db.type = "button";
+      db.setAttribute("aria-pressed", String(state.queueDay === d));
+      db.addEventListener("click", function () {
+        state.queueDay = d;
+        renderQueueDrawer();
+      });
+      dayRow.appendChild(db);
+    });
+    upNextEl.appendChild(dayRow);
+
+    var lastDaypart = "";
+    state.queue.filter(function (q) { return q.day === state.queueDay || q.daypart === "Up Next"; }).forEach(function (q, index) {
+      if (q.daypart !== lastDaypart) {
+        lastDaypart = q.daypart;
+        upNextEl.appendChild(el("div", "daypart-label", q.daypart));
+      }
+      var row = el("div", "list-row");
+      row.style.marginTop = "6px";
+      var info = el("div");
+      info.appendChild(el("div", "card-title", q.title));
+      info.appendChild(el("div", "card-sub", q.time + " · America/Denver"));
+      row.appendChild(info);
+
+      var btn = el("button", "btn-sm", index === 0 ? "Play" : "Jump");
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        setNowPlaying({ id: q.id, title: q.title, artist: q.daypart + " · " + q.time, tag: "QUEUE", color: "#273b69" }, true);
+      });
+      row.appendChild(btn);
+      upNextEl.appendChild(row);
+    });
+
+    var chapEl = document.getElementById("drawer-panel-chapters");
+    clearNode(chapEl);
+    CHAPTERS_DATA.forEach(function (c) {
+      var row = el("div", "list-row");
+      row.style.marginTop = "6px";
+      var info = el("div");
+      info.appendChild(el("div", "card-title", c.title));
+      info.appendChild(el("div", "card-sub", "Starts at " + c.time));
+      row.appendChild(info);
+      var btn = el("button", "btn-sm", "Seek");
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        state.isPlaying = true;
+        renderPlayer();
+        showToast("Jumped to chapter " + c.time);
+      });
+      row.appendChild(btn);
+      chapEl.appendChild(row);
+    });
+
+    var transEl = document.getElementById("drawer-panel-transcript");
+    clearNode(transEl);
+
+    var skipBar = el("div", "skip-bar");
+    var capBtn = el("button", "chip-btn", "Captions: " + (state.captionsEnabled ? "On" : "Off"));
+    capBtn.type = "button";
+    capBtn.setAttribute("aria-pressed", String(state.captionsEnabled));
+    capBtn.addEventListener("click", function () {
+      state.captionsEnabled = !state.captionsEnabled;
+      renderQueueDrawer();
+    });
+    skipBar.appendChild(capBtn);
+
+    ["Prev line", "Next line", "-10s", "+10s", "+30s", "Next alert"].forEach(function (lbl) {
+      var b = el("button", "btn-sm", lbl);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        if (lbl === "Prev line" && state.activeLineIndex > 0) state.activeLineIndex -= 1;
+        if (lbl === "Next line" && state.activeLineIndex < TRANSCRIPT_LINES.length - 1) state.activeLineIndex += 1;
+        if (lbl === "Next alert") state.activeLineIndex = 1;
+        renderQueueDrawer();
+        showToast("Skip bar: " + lbl);
+      });
+      skipBar.appendChild(b);
+    });
+    transEl.appendChild(skipBar);
+
+    if (!state.captionsEnabled) {
+      transEl.appendChild(el("div", "card-sub", "Captions muted for this show. Toggle Captions: On to view transcript lines."));
+    } else {
+      TRANSCRIPT_LINES.forEach(function (line, idx) {
+        var row = el("div", "list-row");
+        row.style.marginTop = "6px";
+        if (idx === state.activeLineIndex) row.style.borderColor = "var(--gold)";
+        var info = el("div");
+        info.appendChild(el("div", "card-sub", line.time + (line.alert ? " · ALERT MATCH" : "")));
+        info.appendChild(el("div", "card-title", line.text));
+        row.appendChild(info);
+        var btn = el("button", "btn-sm", "Play");
+        btn.type = "button";
+        btn.addEventListener("click", function () {
+          state.activeLineIndex = idx;
+          state.isPlaying = true;
+          renderPlayer();
+          renderQueueDrawer();
+          showToast("Playing from transcript " + line.time);
+        });
+        row.appendChild(btn);
+        transEl.appendChild(row);
+      });
+    }
+  }
+
+  function setDrawerOpen(open) {
+    state.drawerOpen = open;
+    document.getElementById("queue-drawer").hidden = !open;
+    document.getElementById("drawer-backdrop").hidden = !open;
+    document.getElementById("btn-toggle-queue").setAttribute("aria-expanded", String(open));
+  }
+
+  function switchDrawerTab(tab) {
+    state.drawerTab = tab;
+    document.getElementById("drawer-panel-upnext").hidden = tab !== "upnext";
+    document.getElementById("drawer-panel-chapters").hidden = tab !== "chapters";
+    document.getElementById("drawer-panel-transcript").hidden = tab !== "transcript";
+
+    document.getElementById("dtab-upnext").setAttribute("aria-selected", String(tab === "upnext"));
+    document.getElementById("dtab-chapters").setAttribute("aria-selected", String(tab === "chapters"));
+    document.getElementById("dtab-transcript").setAttribute("aria-selected", String(tab === "transcript"));
+  }
+
+  function openCardMenu(item, anchor) {
+    state.menuTargetItem = item;
+    var menu = document.getElementById("card-menu");
+    var rect = anchor.getBoundingClientRect();
+    menu.style.top = Math.min(window.innerHeight - 140, rect.bottom + 4) + "px";
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - 200, rect.right - 190)) + "px";
+    menu.hidden = false;
+  }
+
+  function closePopovers() {
+    document.getElementById("more-menu").hidden = true;
+    document.getElementById("btn-more-menu").setAttribute("aria-expanded", "false");
+    document.getElementById("card-menu").hidden = true;
+  }
+
+  // Event Wiring
+  document.getElementById("tab-listen").addEventListener("click", function () { switchTab("listen"); });
+  document.getElementById("tab-browse").addEventListener("click", function () { switchTab("browse"); });
+  document.getElementById("tab-library").addEventListener("click", function () { switchTab("library"); });
+  document.getElementById("tab-alerts").addEventListener("click", function () { switchTab("alerts"); });
+  document.getElementById("btn-back-to-audio").addEventListener("click", function () { switchTab("listen"); });
+
+  var blockBtns = document.querySelectorAll("[data-block]");
+  for (var i = 0; i < blockBtns.length; i++) {
+    blockBtns[i].addEventListener("click", function (ev) {
+      state.activeOnAirBlock = ev.currentTarget.getAttribute("data-block");
+      renderOnAir();
+      var b = ON_AIR_BLOCKS[state.activeOnAirBlock];
+      setNowPlaying({ id: b.id, title: b.title, artist: b.badge, tag: "ON AIR", color: b.color }, false);
+    });
+  }
+
+  document.getElementById("btn-play-on-air").addEventListener("click", function () {
+    var b = ON_AIR_BLOCKS[state.activeOnAirBlock];
+    setNowPlaying({ id: b.id, title: b.title, artist: b.badge, tag: "ON AIR", color: b.color }, true);
+    showToast("Playing On Air: " + b.badge);
+  });
+
+  function tuneLive109() {
+    state.activeOnAirBlock = "live109";
+    renderOnAir();
+    var b = ON_AIR_BLOCKS.live109;
+    setNowPlaying({ id: b.id, title: b.title, artist: b.badge, tag: "109", color: b.color }, true);
+    showToast("Tuned Live 109 Now");
+  }
+
+  document.getElementById("btn-tune-109-hero").addEventListener("click", tuneLive109);
+  document.getElementById("banner-tune-109").addEventListener("click", tuneLive109);
+
+  document.getElementById("banner-dismiss").addEventListener("click", function () {
+    document.getElementById("on-air-banner").hidden = true;
+  });
+
+  document.getElementById("error-retry").addEventListener("click", function () {
+    document.getElementById("error-banner").hidden = true;
+    showToast("Feed connection restored (DEMO ONLY)");
+  });
+
+  document.getElementById("error-dismiss").addEventListener("click", function () {
+    document.getElementById("error-banner").hidden = true;
+  });
+
+  document.getElementById("genre-filter").addEventListener("change", function (ev) {
+    state.genreFilter = ev.target.value;
+    renderBrowseCarousels();
+  });
+
+  document.getElementById("decade-filter").addEventListener("change", function (ev) {
+    state.decadeFilter = ev.target.value;
+    renderBrowseCarousels();
+  });
+
+  document.getElementById("btn-toggle-title-clean").addEventListener("click", function (ev) {
+    state.cleanTitles = !state.cleanTitles;
+    ev.currentTarget.setAttribute("aria-pressed", String(state.cleanTitles));
+    ev.currentTarget.textContent = "Title Cleaner: " + (state.cleanTitles ? "ON" : "OFF") + " (DEMO ONLY)";
+    renderBrowseCarousels();
+  });
+
+  document.getElementById("btn-reset-filters").addEventListener("click", function () {
+    state.genreFilter = "All";
+    state.decadeFilter = "All";
+    document.getElementById("genre-filter").value = "All";
+    document.getElementById("decade-filter").value = "All";
+    renderBrowseCarousels();
+  });
+
+  var scrollBtns = document.querySelectorAll("[data-scroll-target]");
+  for (var s = 0; s < scrollBtns.length; s++) {
+    scrollBtns[s].addEventListener("click", function (ev) {
+      var target = document.getElementById(ev.currentTarget.getAttribute("data-scroll-target"));
+      var dir = Number(ev.currentTarget.getAttribute("data-dir"));
+      target.scrollBy({ left: dir * 320, behavior: "smooth" });
+    });
+  }
+
+  var seeAllBtns = document.querySelectorAll("[data-see-all]");
+  for (var a = 0; a < seeAllBtns.length; a++) {
+    seeAllBtns[a].addEventListener("click", function (ev) {
+      var cid = ev.currentTarget.getAttribute("data-see-all");
+      state.expandedGrids[cid] = !state.expandedGrids[cid];
+      ev.currentTarget.textContent = state.expandedGrids[cid] ? "Collapse row" : "See all";
+      renderBrowseCarousels();
+    });
+  }
+
+  document.getElementById("btn-bank-a").addEventListener("click", function () {
+    state.activeBank = "A";
+    renderLibrary();
+  });
+
+  document.getElementById("btn-bank-b").addEventListener("click", function () {
+    state.activeBank = "B";
+    renderLibrary();
+  });
+
+  document.getElementById("btn-store-preset").addEventListener("click", function () {
+    state.presets[state.activeBank][state.selectedPresetIndex] = {
+      id: state.nowPlaying.id,
+      name: state.nowPlaying.title
+    };
+    renderLibrary();
+    showToast("Stored to Bank " + state.activeBank + " · Preset " + (state.selectedPresetIndex + 1));
+  });
+
+  document.getElementById("btn-add-alert").addEventListener("click", function () {
+    var input = document.getElementById("alert-keyword-input");
+    var val = input.value.trim();
+    if (!val) {
+      showToast("Enter a keyword to add an alert rule");
+      return;
+    }
+    state.alertRules.push(val);
+    input.value = "";
+    renderAlertsView();
+    showToast("Added alert rule: " + val);
+  });
+
+  document.getElementById("btn-play-pause").addEventListener("click", function () {
+    state.isPlaying = !state.isPlaying;
+    renderPlayer();
+  });
+
+  document.getElementById("btn-prev-track").addEventListener("click", function () {
+    var idx = STARTER_STATIONS.findIndex(function (x) { return x.id === state.nowPlaying.id; });
+    var prev = STARTER_STATIONS[(idx <= 0 ? STARTER_STATIONS.length : idx) - 1];
+    setNowPlaying({ id: prev.id, title: prev.name, artist: prev.kind, tag: prev.badge, color: prev.color }, true);
+  });
+
+  document.getElementById("btn-next-track").addEventListener("click", function () {
+    var idx = STARTER_STATIONS.findIndex(function (x) { return x.id === state.nowPlaying.id; });
+    var next = STARTER_STATIONS[(idx + 1) % STARTER_STATIONS.length];
+    setNowPlaying({ id: next.id, title: next.name, artist: next.kind, tag: next.badge, color: next.color }, true);
+  });
+
+  document.getElementById("volume-slider").addEventListener("input", function (ev) {
+    state.volume = Number(ev.target.value);
+    renderPlayer();
+  });
+
+  document.getElementById("btn-toggle-queue").addEventListener("click", function () {
+    setDrawerOpen(!state.drawerOpen);
+  });
+  document.getElementById("btn-close-queue").addEventListener("click", function () { setDrawerOpen(false); });
+  document.getElementById("drawer-backdrop").addEventListener("click", function () { setDrawerOpen(false); });
+
+  document.getElementById("dtab-upnext").addEventListener("click", function () { switchDrawerTab("upnext"); });
+  document.getElementById("dtab-chapters").addEventListener("click", function () { switchDrawerTab("chapters"); });
+  document.getElementById("dtab-transcript").addEventListener("click", function () { switchDrawerTab("transcript"); });
+
+  document.getElementById("btn-open-guide").addEventListener("click", function () {
+    document.getElementById("guide-modal").hidden = false;
+  });
+  document.getElementById("btn-close-guide").addEventListener("click", function () {
+    document.getElementById("guide-modal").hidden = true;
+  });
+  document.getElementById("btn-guide-done").addEventListener("click", function () {
+    document.getElementById("guide-modal").hidden = true;
+  });
+
+  document.getElementById("btn-open-info").addEventListener("click", function () {
+    document.getElementById("info-modal").hidden = false;
+  });
+  document.getElementById("btn-close-info").addEventListener("click", function () {
+    document.getElementById("info-modal").hidden = true;
+  });
+
+  document.getElementById("btn-more-menu").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    var menu = document.getElementById("more-menu");
+    var nextHidden = !menu.hidden;
+    menu.hidden = nextHidden;
+    ev.currentTarget.setAttribute("aria-expanded", String(!nextHidden));
+  });
+
+  var routeBtns = document.querySelectorAll("[data-view-target]");
+  for (var r = 0; r < routeBtns.length; r++) {
+    routeBtns[r].addEventListener("click", function (ev) {
+      openPlatformRoute(ev.currentTarget.getAttribute("data-view-target"));
+    });
+  }
+
+  function setDemoBannerState(mode) {
+    document.getElementById("on-air-banner").hidden = mode !== "loading";
+    document.getElementById("error-banner").hidden = mode !== "error";
+    closePopovers();
+  }
+
+  document.getElementById("demo-state-normal").addEventListener("click", function () { setDemoBannerState("normal"); });
+  document.getElementById("demo-state-loading").addEventListener("click", function () { setDemoBannerState("loading"); });
+  document.getElementById("demo-state-error").addEventListener("click", function () { setDemoBannerState("error"); });
+  document.getElementById("info-sim-loading").addEventListener("click", function () {
+    document.getElementById("info-modal").hidden = true;
+    setDemoBannerState("loading");
+  });
+  document.getElementById("info-sim-error").addEventListener("click", function () {
+    document.getElementById("info-modal").hidden = true;
+    setDemoBannerState("error");
+  });
+
+  document.getElementById("cmenu-play-next").addEventListener("click", function () {
+    if (state.menuTargetItem) {
+      state.queue.splice(1, 0, {
+        id: state.menuTargetItem.id,
+        day: "Today",
+        title: getDisplayTitle(state.menuTargetItem),
+        daypart: "Up Next",
+        time: "Queued"
+      });
+      renderQueueDrawer();
+      renderPlayer();
+      showToast("Added to Play Next: " + getDisplayTitle(state.menuTargetItem));
+    }
+    closePopovers();
+  });
+
+  document.getElementById("cmenu-save").addEventListener("click", function () {
+    if (state.menuTargetItem) {
+      var exists = state.savedItems.some(function (x) { return x.id === state.menuTargetItem.id; });
+      if (!exists) {
+        state.savedItems.unshift({
+          id: state.menuTargetItem.id,
+          title: getDisplayTitle(state.menuTargetItem),
+          sub: (state.menuTargetItem.artist || state.menuTargetItem.kind) + " · " + state.menuTargetItem.genre
+        });
+        renderLibrary();
+      }
+      showToast("Saved to My Library");
+    }
+    closePopovers();
+  });
+
+  document.getElementById("cmenu-info").addEventListener("click", function () {
+    closePopovers();
+    document.getElementById("info-modal").hidden = false;
+  });
+
+  document.addEventListener("click", function () {
+    closePopovers();
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") {
+      closePopovers();
+      setDrawerOpen(false);
+      document.getElementById("guide-modal").hidden = true;
+      document.getElementById("info-modal").hidden = true;
+    }
+  });
+
+  renderOnAir();
+  renderStarterStations();
+  renderBrowseCarousels();
+  renderLibrary();
+  renderAlertsView();
+  renderPlayer();
+  renderQueueDrawer();
+}());
+</script>
+</body>
+</html>

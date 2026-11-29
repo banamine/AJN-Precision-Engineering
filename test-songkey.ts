@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { baseKey, exactKey, mixTag } from './src/utils/songKey';
+assert.equal(baseKey('Bill Medley', "(I've Had) The Time of My Life"), baseKey('Bill Medley', "(I've Had) The Time of My Life (Radio Edit)"));
+assert.notEqual(baseKey('Simple Minds', 'Don\'t You (Forget About Me)'), baseKey('Simple Minds', "Don't You"));
+assert.notEqual(baseKey('Eiffel 65', 'Blue (Da Ba Dee)'), baseKey('Eiffel 65', 'Blue'));
+assert.equal(baseKey('Cher', 'Believe (Club Mix)'), baseKey('Cher', 'Believe'));
+assert.notEqual(exactKey('Cher', 'Believe (Club Mix)'), exactKey('Cher', 'Believe'));
+assert.equal(mixTag('Believe (Club Mix) [Radio Edit]'), 'clubmix+radioedit');
+assert.equal(exactKey('The Eagles', 'Hotel California'), exactKey('Eagles', 'hotel  california'));
+console.log('songKey OK');

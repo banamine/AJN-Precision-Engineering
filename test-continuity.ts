@@ -50,4 +50,10 @@ assert.equal(targetKey({ programId: 'p', src: 's' }), 'p');
 const progs = [P('a'), P('b')];
 assert.equal((pickNext({ programId: 'a', src: '/api/archive/proxy?path=a' }, progs) as any).next.id, 'b');
 assert.equal((pickNext({ programId: 'b', src: '/api/archive/proxy?path=b' }, progs) as any).nextIndex, 0, 'wraps to the first');
+
+// Audio never falls through to video (music keeps playing audio); video-to-video is unchanged
+const mixed = [{ guideId: 'g', channels: [{ id: 'c', programs: [P('vid'), P('song', { mediaType: 'audio' })] }] }];
+assert.equal(pickAnotherItem(mixed, { src: 'x', programId: 'cur', mediaType: 'audio' }, new Set(), NOW)!.programId ?? 'song', 'song', 'audio picks only audio');
+assert.equal(pickAnotherItem([{ guideId: 'g', channels: [{ id: 'c', programs: [P('vid')] }] }], { src: 'x', programId: 'cur', mediaType: 'audio' }, new Set(), NOW), null, 'no audio available: null, never a video');
+assert.ok(pickAnotherItem(mixed, { src: 'x', programId: 'cur', mediaType: 'video' }, new Set(), NOW), 'video playback unchanged');
 console.log('continuity: all passed');

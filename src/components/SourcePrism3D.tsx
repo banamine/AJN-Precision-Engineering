@@ -22,7 +22,7 @@ const MODE_TEST_ID: Record<AudioSourceType, string> = {
 };
 
 const LONG_LABEL: Record<AudioSourceType, string> = { radio: 'LIVE RADIO', music: 'LIBRARY MUSIC', podcasts: 'PODCASTS', listenback: 'LISTEN BACK' };
-const SHORT_LABEL: Record<AudioSourceType, string> = { radio: 'Live', music: 'Music', podcasts: 'Podcasts', listenback: 'Replay' };
+const SHORT_LABEL: Record<AudioSourceType, string> = { radio: 'Live', music: 'Music', podcasts: 'Podcast', listenback: 'Replay' };
 const INFO_FACES = [
   { src: 'music' as const, rot: 90, border: 'border-cyan-500/45', tint: 'rgba(6, 182, 212, 0.18)', badge: 'bg-cyan-400 text-black', badgeText: 'LIBRARY MUSIC', hintCls: 'text-cyan-300', hint: 'Pick an album below ↓', title: 'Recorded Music & Concert Vault', text: 'Albums, concerts and music videos from the AJN library.' },
   { src: 'podcasts' as const, rot: 180, border: 'border-pink-500/45', tint: 'rgba(236, 72, 153, 0.18)', badge: 'bg-pink-500 text-white', badgeText: 'PODCASTS', hintCls: 'text-pink-300', hint: 'Pick an episode below ↓', title: 'Syndicated Talk & Daily Editions', text: 'News, talk, true crime, tech and more. Newest episodes first.' },
@@ -128,7 +128,7 @@ export const SourcePrism3D: React.FC<SourcePrism3DProps> = ({
               aria-pressed={activeSource === src}
               aria-label={LONG_LABEL[src]}
               onClick={() => selectByIndex(i)}
-              className={`ck-key ck-key--sm !min-h-[42px] !min-w-0 truncate !px-1 text-[11px] font-bold uppercase tracking-wide sm:text-xs${activeSource === src ? ' is-latched' : ''}`}
+              className={`ck-key ck-key--sm !min-h-[42px] !min-w-0 !px-0.5 text-[10px] font-bold uppercase tracking-tight sm:!px-1 sm:text-xs sm:tracking-wide${activeSource === src ? ' is-latched' : ''}`}
             >
               <span>{SHORT_LABEL[src]}</span>
             </button>
@@ -188,7 +188,7 @@ export const SourcePrism3D: React.FC<SourcePrism3DProps> = ({
                     onClick={() => onPlayStation?.(st.channelId)}
                     className={`ck-key !min-h-[36px] lg:!min-h-[32px] !min-w-0 w-full !justify-start gap-1 !px-1 !py-0.5 text-left${isActive ? ' is-latched' : ''}`}
                   >
-                    <span className="shrink-0 rounded border border-[#E06D3B]/30 bg-black/40 px-1 font-mono text-[9px] font-bold text-[#E06D3B]">{st.presetNumber}</span>
+                    <span className="hidden shrink-0 rounded border border-[#E06D3B]/30 bg-black/40 px-1 font-mono text-[9px] font-bold text-[#E06D3B] min-[420px]:inline">{st.presetNumber}</span>
                     <span className="line-clamp-2 break-words text-left text-[10px] font-bold leading-[1.1]">{st.name}</span>
                   </button>
                 );

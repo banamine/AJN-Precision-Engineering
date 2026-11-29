@@ -1093,3 +1093,18 @@
 .onair-root .frame-panel .role-tag, .onair-root .screen-frame .role-tag, .onair-root .role-tag { font-size: max(12px, calc(18 * var(--u))); }
 .onair-root .ticker-label, .onair-root .frame-lower-third .ticker-label { font-size: max(12px, calc(18 * var(--u))); }
 .onair-root .lt-pill strong { font-size: max(12px, calc(18 * var(--u))); }
+
+
+/* PORTRAIT PHONE (box narrower than 0.85:1): one column, 1080-wide design space so text stays readable and nothing is stretched. Landscape is untouched. */
+.onair-root .screen-frame[data-orient="portrait"] { --u: calc(100cqw / 1080); }
+.onair-root .screen-frame[data-orient="portrait"] .hdr-right { display: none; }
+.onair-root .screen-frame[data-orient="portrait"] .frame-header { justify-content: space-between; }
+.onair-root .screen-frame[data-orient="portrait"] .stage-side { display: none; }
+.onair-root .screen-frame[data-orient="portrait"] .stage-main { flex: 1 1 auto; }
+.onair-root .screen-frame[data-orient="portrait"] .cover-box { width: 40%; max-width: calc(300 * var(--u)); }
+.onair-root .screen-frame[data-orient="portrait"] .hero-stack .cover-box:has(.dp-wrap[data-has-picture="yes"]),
+.onair-root .screen-frame[data-orient="portrait"] .cover-row .cover-box:has(.dp-wrap[data-has-picture="yes"]) { width: 100%; max-width: none; }
+.onair-root .screen-frame[data-orient="portrait"] .cover-row { gap: calc(20 * var(--u)); }
+.onair-root .screen-frame[data-orient="portrait"] .lt-pills > .lt-pill:nth-of-type(n+3) { display: none; }
+.onair-root .screen-frame[data-orient="portrait"] .lt-pill { font-size: calc(26 * var(--u)); }
+.onair-root .screen-frame[data-orient="portrait"] .ticker-label { font-size: calc(20 * var(--u)); }

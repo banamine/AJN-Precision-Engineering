@@ -19,18 +19,25 @@ export const GENRE_LABEL: Record<MusicGenre, string> = {
 
 interface Album { i: string; t: string; g?: string; tr: [string, number, number, number][] }
 
-export function albumItems(albums: readonly Album[], poolIdFor: (genre: string) => string): { genre: string; item: SchedItem }[] {
+/** Dedupe sidecar (src/data/musicDedupe.json): archive id -> filenames that pools must not play. Albums themselves are never changed. */
+export type DedupeSkip = Readonly<Record<string, readonly string[]>>;
+const skipped = (skip: DedupeSkip | undefined, id: string): ReadonlySet<string> | null => (skip?.[id]?.length ? new Set(skip[id]) : null);
+
+export function albumItems(albums: readonly Album[], poolIdFor: (genre: string) => string, skip?: DedupeSkip): { genre: string; item: SchedItem }[] {
   return albums.filter((a) => a?.i && a.tr?.length).map((a) => {
     const genre = a.g || 'Pop & Hits'; const poolId = poolIdFor(genre);
-    const files = a.tr.slice(0, MAX_TRACKS);
-    const tracks: SchedTrack[] = files.map(([f, , d, est], i) => ({ programId: `${a.i}::${i + 1}`, archiveId: a.i, partNo: i + 1, bank: 'music', poolId,
+    const skipSet = skipped(skip, a.i);
+    const files = a.tr.slice(0, MAX_TRACKS).map((t, i) => ({ t, i })).filter(({ t }) => !skipSet?.has(t[0]));   // part numbers stay the track's real position
+    const tracks: SchedTrack[] = files.map(({ t: [f, , d, est], i }) => ({ programId: `${a.i}::${i + 1}`, archiveId: a.i, partNo: i + 1, bank: 'music', poolId,
       channelId: `music-pool-${slug(genre)}`, guideId: 'audio-podcasts', title: baseName(f), subtitle: a.t,
       src: `/download/${encodeURIComponent(a.i)}/${segs(f)}`, durationSeconds: est ? undefined : d }));
     return { genre, item: { id: a.i, tracks } };
   });
 }
 
-export function groupByGenre(channelPools: readonly SchedPool[], albums: readonly Album[]): SchedPool[] {
+export interface ExtraGenreItem { genre: string; item: SchedItem; seasonal?: boolean }
+
+export function groupByGenre(channelPools: readonly SchedPool[], albums: readonly Album[], skip?: DedupeSkip, extra: readonly ExtraGenreItem[] = []): SchedPool[] {
   const byGenre = new Map<string, SchedItem[]>();
   const poolId = (g: string): string => `music-genre-${slug(g)}`;
   const add = (g: string, it: SchedItem): void => { const l = byGenre.get(g) ?? []; l.push(it); byGenre.set(g, l); };
@@ -38,14 +45,16 @@ export function groupByGenre(channelPools: readonly SchedPool[], albums: readonl
     const g = GENRE_LABEL[genreForName(p.label)];
     for (const it of p.items) add(g, { ...it, tracks: it.tracks.map((t) => ({ ...t, poolId: poolId(g) })) });
   }
-  for (const { genre, item } of albumItems(albums, poolId)) add(genre, item);
+  for (const { genre, item } of albumItems(albums, poolId, skip)) if (item.tracks.length) add(genre, item);
+  const outOfAll = new Set<SchedItem>();                                   // seasonal items (Halloween) live in their genre but never in "All music"
+  for (const { genre, item, seasonal } of extra) { add(genre, item); if (seasonal) outOfAll.add(item); }
   const genres: SchedPool[] = [...byGenre.entries()].filter(([, items]) => items.length).map(([g, items]) => ({ id: poolId(g), label: g, bank: 'music' as const, items }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  const all = genres.flatMap((p) => p.items);
+  const all = genres.flatMap((p) => p.items).filter((it) => !outOfAll.has(it));
   return [{ id: 'music-all', label: 'All music', bank: 'music', items: all }, ...genres];
 }
 
-export async function loadMusicPools(): Promise<SchedPool[]> {
-  const mod = await import('../data/musicAlbumsManifest.json');
-  return groupByGenre(buildMusicPools(), (mod.default as unknown as { albums: Album[] }).albums ?? []);
+export async function loadMusicPools(now: number = Date.now()): Promise<SchedPool[]> {
+  const [mod, dd, dj] = await Promise.all([import('../data/musicAlbumsManifest.json'), import('../data/musicDedupe.json'), import('./djLucasPools.ts').then((m) => m.loadDjLucasGenreItems(now))]);
+  return groupByGenre(buildMusicPools(), (mod.default as unknown as { albums: Album[] }).albums ?? [], (dd.default as unknown as { skip: DedupeSkip }).skip, dj);
 }

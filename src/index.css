@@ -317,3 +317,26 @@
   .ajn-platform-shell .ajn-redesign-surface.ajn-dock.mini-player-dock { background: #181B24 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
   #radio-dock-panel { background-color: #0a0a0e; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+
+/* Floating mini player: compact, so it covers less of the page (it now sits at the bottom, above the mobile bar). */
+.mini-player-dock button.ajn-dock-control,
+.mini-player-dock button[data-testid^="dock-skip"] { min-height: 36px !important; height: 36px !important; }
+.mini-player-dock button.ajn-dock-control { min-width: 36px !important; }
+
+/* Pool picker (Music / Podcasts decks): the opened list matches the app — deep navy, light text, orange highlight.
+   Chrome/Edge 135+ style the whole popup through base-select; older browsers still get coloured options. */
+.ajn-select { color-scheme: dark; }
+.ajn-select option, .ajn-select optgroup { background-color: #0d1424; color: #e8edf7; }
+.ajn-select option:checked { background-color: #2a1a12; color: #ffb48a; }
+@supports (appearance: base-select) {
+  .ajn-select, .ajn-select::picker(select) { appearance: base-select; }
+  .ajn-select::picker(select) {
+    background: #0d1424; color: #e8edf7; border: 1px solid rgba(224, 109, 59, 0.55); border-radius: 10px;
+    padding: 4px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65); max-height: min(60vh, 420px);
+  }
+  .ajn-select option { padding: 9px 12px; border-radius: 7px; font-size: 13px; }
+  .ajn-select option:hover, .ajn-select option:focus-visible { background: rgba(34, 211, 238, 0.14); color: #ffffff; }
+  .ajn-select option:checked { background: rgba(224, 109, 59, 0.22); color: #ffb48a; font-weight: 600; }
+  .ajn-select option::checkmark { color: #E06D3B; }
+}

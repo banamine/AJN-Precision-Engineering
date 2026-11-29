@@ -19,7 +19,7 @@ import { loadLibraryAlbums, type LibAlbum } from './libraryTracks';
 import { useOnAirData } from './useOnAirData';
 import { useOnAirFiller, poolSize } from './useOnAirFiller';
 import { DEFAULT_BACKFILL } from './backfill';
-import { stageVirtualSize, type StageSize } from './stageSize';
+import { stageVirtualSize, isPortraitSize, type StageSize } from './stageSize';
 import { comingUp, cycleStart, daypartRest, remainingLabel, stillToComeToday } from './scheduleView';
 import { nextAirings } from './nextAirings';
 import { denverDateKey, denverMidnight } from '../utils/dailyEdition';
@@ -140,10 +140,22 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
     return () => ro.disconnect();
   }, []);
   const VW = vsz.w;
+  const portrait = isPortraitSize(vsz);
   const boxStyle = (r: Rect): React.CSSProperties => boxStyleIn(r, vsz.w, vsz.h);
   const lay0 = E.layoutFor('Off', vsz.w, vsz.h, tickerVisible) as { header: Rect; stage: Rect; panels: Rect[]; lowerThird: Rect; ticker: Rect; cam: Rect | null };
   // Wider side panels (about 38% of the width): the stage gives up the room the Recently Played list no longer needs. Only when the panels sit to the right of the stage.
   const lay = (() => {
+    if (portrait) {
+      // Phone held upright: header, stage, ONE big panel, NOW/LATER row, ticker, all stacked at full width (1080-wide design space).
+      const W = vsz.w, H = vsz.h, pad = 10, hdrH = 64, tkH = lay0.ticker.h ? 52 : 0, ltH = 80;
+      const ticker = { x: 0, y: H - tkH, w: W, h: tkH };
+      const lowerThird = { x: 0, y: ticker.y - ltH - (tkH ? pad : 0), w: W, h: ltH };
+      const top = hdrH + pad, bottom = lowerThird.y - pad;
+      const stageH = Math.round((bottom - top - pad) * 0.46);
+      const stage = { x: 0, y: top, w: W, h: stageH };
+      const big = { x: 0, y: top + stageH + pad, w: W, h: bottom - (top + stageH + pad) };
+      return { ...lay0, header: { x: 0, y: 0, w: W, h: hdrH }, stage, lowerThird, ticker, panels: [{ ...big, h: 0 }, big, big, big] };
+    }
     const px = Math.min(...lay0.panels.map((r) => r.x));
     let base = lay0;
     if (px > lay0.stage.x) {
@@ -345,7 +357,7 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
       {edition.status === 'error' && !ed && <div className="onair-note" role="alert">Today's podcasts could not be loaded{edition.error ? `: ${edition.error}` : ''}. Nothing will play until they load.</div>}
       {albumsFailed && <div className="onair-note" role="status">Library music could not be loaded, so there is no backup if the live station fails.</div>}
       <div className="screen-shell" ref={shellRef}>
-        <div className="screen-frame" data-daypart={dp}>
+        <div className="screen-frame" data-daypart={dp} data-orient={portrait ? 'portrait' : 'wide'}>
           <div className="frame-box frame-header" style={boxStyle(lay.header)}>
             <div className="hdr-left"><span className={onAir ? 'on-air-dot live' : 'on-air-dot'} /><span className="hdr-brand">AJN ON AIR</span></div>
             <div className="hdr-center"><span className="hdr-clock-display">{hms(nowMs)} MT</span><span className="chip">{dp}</span></div>
@@ -367,7 +379,7 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
           </div>
           {[0, 1, 2, 3].map((pi) => {
             // Slots B, C and D are one larger panel that crossfades through their content (the engine still picks what each lane offers).
-            if (pi >= 2) return null;
+            if (pi >= 2 || (portrait && pi === 0)) return null;
             const bigTypes = [1, 2, 3].map((k) => panelTypes[k]).filter((t): t is string => !!t);
             const bigStep = Math.floor(nowMs / BIG_PANEL_DWELL_MS);
             const storiesOn = rankedStories.length > 0 || data.archiveItems.length > 0;

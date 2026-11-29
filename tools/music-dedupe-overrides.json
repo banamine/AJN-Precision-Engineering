@@ -1,0 +1,197 @@
+{
+ "note": "Reviewed overrides, keyed by (archive_id, filename). o: skip|keep. why = group id in the CSV that was reviewed 2026-11-28 (informational only).",
+ "overrides": [
+  {
+   "id": "17-escape-club-ill-be-there",
+   "file": "04 - Scorpions - Wind Of Change.mp3",
+   "o": "skip",
+   "why": "g01479_a"
+  },
+  {
+   "id": "12-soft-cell-tainted-love_202502",
+   "file": "08. B-52's - Legal Tender.mp3",
+   "o": "skip",
+   "why": "g01486_a"
+  },
+  {
+   "id": "10.-a-ha-cry-wolf-12",
+   "file": "08. Kenny Loggins - Footloose.mp3",
+   "o": "skip",
+   "why": "g01491_a"
+  },
+  {
+   "id": "05.-gregh-kihn-band-jeopardy-12-rmx",
+   "file": "06. David Bowie - Let's Dance.mp3",
+   "o": "skip",
+   "why": "g01511_a"
+  },
+  {
+   "id": "05.-gregh-kihn-band-jeopardy-12-rmx",
+   "file": "10. Men Without Hats - Safety Dance.mp3",
+   "o": "skip",
+   "why": "g01512_a"
+  },
+  {
+   "id": "12.-hypnoteck-ready-or-not-club-remix",
+   "file": "04. Dj Bobo - Let The Dream Come True (Club Mix).mp3",
+   "o": "skip",
+   "why": "g01521_a"
+  },
+  {
+   "id": "05-club-nouveau-lean-on-me",
+   "file": "01 - Madonna - La Isla Bonita.mp3",
+   "o": "skip",
+   "why": "g01579_a"
+  },
+  {
+   "id": "11-bandido-for-sale-factory-team-mix",
+   "file": "02-Vengaboys - Up and Down.mp3",
+   "o": "skip",
+   "why": "g01660_a"
+  },
+  {
+   "id": "06-centory-point-of-no-return",
+   "file": "02  E-Rotic - Max Dont Have Sex With Your Ex.mp3",
+   "o": "skip",
+   "why": "g01666_a"
+  },
+  {
+   "id": "15-captain-sensible-wot",
+   "file": "05 - Agnetha Faltskog - The Heat Is On.mp3",
+   "o": "skip",
+   "why": "g01707_a"
+  },
+  {
+   "id": "01-duran-duran-rio",
+   "file": "17 - Jo Boxers - Boxerbeat.mp3",
+   "o": "skip",
+   "why": "g01464_b"
+  },
+  {
+   "id": "04-the-b-52-s-love-shack",
+   "file": "16  Crystal Waters - Gypsy Woman (Shes Homeless).mp3",
+   "o": "skip",
+   "why": "g01477_b"
+  },
+  {
+   "id": "culture-club-victims_20261031_1735",
+   "file": "UB40 - Red Red Wine.mp3",
+   "o": "skip",
+   "why": "g01548_b"
+  },
+  {
+   "id": "15.-the-day-we-find-love-911-1997",
+   "file": "10. Maniac (Michael Sembello) - 1983.mp3",
+   "o": "skip",
+   "why": "g01554_b"
+  },
+  {
+   "id": "08-howard-jones-pearl-in-the-shell-us-12-mix",
+   "file": "03  Pat Benatar - Love Is A Battlefield.mp3",
+   "o": "skip",
+   "why": "g01557_b"
+  },
+  {
+   "id": "11.-listen-to-your-heart-roxette-1988-classic-hit",
+   "file": "09. Children [Eat Me Edit] (Robert Miles) - 1995 +++ CLASSIC HIT.mp3",
+   "o": "skip",
+   "why": "g01609_b"
+  },
+  {
+   "id": "02.-corona-megamix-long-version_202609",
+   "file": "01.Whigfield - Saturday Night (Nite Mix).mp3",
+   "o": "skip",
+   "why": "g01614_b"
+  },
+  {
+   "id": "02-u-96-das-boot",
+   "file": "19- Reel 2 Real feat The Mad Stuntman - I Like To Move It.mp3",
+   "o": "skip",
+   "why": "g01623_b"
+  },
+  {
+   "id": "03-digilove-give-you-love-open-mix",
+   "file": "06 - Double You - Heart Of Glass (Club mix).mp3",
+   "o": "skip",
+   "why": "g01629_b"
+  },
+  {
+   "id": "08.-wind-of-change-scorpions-1990-classic-softrock",
+   "file": "16. Forever And Ever (Demis Roussos) - 1973 +++ CLASSIC HIT.mp3",
+   "o": "skip",
+   "why": "g01644_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "Duran Duran - The Reflex.mp3",
+   "o": "skip",
+   "why": "g01694_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "Status Quo - The Wanderer.mp3",
+   "o": "skip",
+   "why": "g01698_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "Culture Club - The War Song.mp3",
+   "o": "skip",
+   "why": "g01701_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "UB40 - If It Happens Again.mp3",
+   "o": "skip",
+   "why": "g01702_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "Julian Lennon - Too Late For Goodbyes.mp3",
+   "o": "skip",
+   "why": "g01703_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "The Style Council - Shout To The Top.mp3",
+   "o": "skip",
+   "why": "g01704_b"
+  },
+  {
+   "id": "queen-radio-ga-ga_202611",
+   "file": "Thompson Twins - Doctor! Doctor!.mp3",
+   "o": "skip",
+   "why": "g01705_b"
+  },
+  {
+   "id": "29-jade-dont-walk-away",
+   "file": "31 - Snow - Informer.mp3",
+   "o": "skip",
+   "why": "g01717_b"
+  },
+  {
+   "id": "va-dance-classics-the-megamix-opus-128",
+   "file": "The Weather Girls - It's raining men.opus",
+   "o": "skip",
+   "why": "x02278"
+  },
+  {
+   "id": "11-furniture-love-me",
+   "file": "06- Weather Girls - It's Raining Men.mp3",
+   "o": "keep",
+   "why": "x02278"
+  },
+  {
+   "id": "va-dance-classics-the-megamix-opus-128",
+   "file": "The Whispers - And the beat goes on.opus",
+   "o": "skip",
+   "why": "x02312"
+  },
+  {
+   "id": "06-the-gap-band-oops-upside-your-head",
+   "file": "05 -The Whispers - And The Beat Goes On.mp3",
+   "o": "keep",
+   "why": "x02312"
+  }
+ ]
+}

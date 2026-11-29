@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { cleanArchiveMusicFilename as c } from './src/utils/archiveMusicTitle';
+const eq = (f: string, t: string, a: string) => { const r = c(f); assert.equal(r.title, t, f); assert.equal(r.artist, a, f); };
+eq('053. Love Will Keep Us Alive (Eagles) - 1994 +++ SLOW.mp3', 'Love Will Keep Us Alive', 'Eagles');
+eq('Blue (Da Ba Dee) (Eiffel 65) - 1999.mp3', 'Blue (Da Ba Dee)', 'Eiffel 65');
+eq('1-02 Club Tropicana.mp3', 'Club Tropicana', '');
+eq('[Technotronic] Get Up.mp3', 'Get Up', 'Technotronic');
+eq('Cher - Believe (Club Mix) - 1998.mp3', 'Believe (Club Mix) - 1998', 'Cher');
+eq('Song #1.mp3', 'Song #1', '');
+eq('Caf%C3%A9 del Mar.mp3', 'Café del Mar', '');
+eq('883 - Come mai.opus', 'Come mai', '883');
+eq('112 - Cupid (Radio edit).opus', 'Cupid (Radio edit)', '112');
+eq('02 - Wonderwall.mp3', 'Wonderwall', '');
+eq('01 - Oasis - Wonderwall.mp3', 'Wonderwall', 'Oasis');
+eq('11 - Lasgo- Something.mp3', 'Something', 'Lasgo');
+eq('Jean-Michel Jarre.mp3', 'Jean-Michel Jarre', '');
+console.log('DJ Lucas title tests OK');

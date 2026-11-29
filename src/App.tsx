@@ -362,6 +362,7 @@ export default function App() {
       const bottomEl = document.getElementById('mobile-bottom-nav');
       const bottom = bottomEl && getComputedStyle(bottomEl).display !== 'none' ? bottomEl.getBoundingClientRect().height : 0;
       root.style.setProperty('--ajn-nav-h', `${Math.round(top + bottom)}px`);
+      root.style.setProperty('--ajn-bottom-h', `${Math.round(bottom)}px`);   // the floating mini player sits just above the mobile bottom bar
     };
     measure();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);

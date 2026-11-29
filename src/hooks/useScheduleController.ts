@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlayProgramCallback } from '../types';
 import { findPersistentMedia, usePersistentMedia } from './usePersistentMedia';
+import { publishDeckQueue } from '../utils/deckQueue';
 import { clockEligible, orderTracks, shuffleWindow, slotAt, slotsAfter, type SchedPool, type SchedTrack, type Slot } from '../utils/roundRobinSchedule';
 
 export type ScheduleMode = 'clock24h' | 'shuffle' | 'off-schedule';
@@ -47,7 +48,7 @@ export function useScheduleController(pool: SchedPool | null, onPlayProgram: Pla
   const advancingFor = useRef<string | null>(null);
   const failureHandledFor = useRef<string | null>(null);
   const loggedFor = useRef<string | null>(null);
-  const pending = useRef<{ programId: string; slotStartMs: number; since: number; sentAt: number | null } | null>(null);
+  const pending = useRef<{ programId: string; slotStartMs: number; since: number; sentAt: number | null; readyAt: number | null } | null>(null);
 
   const eligible = clockEligible(pool);
   const isEdition = !!pool?.edition;                               // the daily edition has no Shuffle: it is one fixed list
@@ -74,7 +75,7 @@ export function useScheduleController(pool: SchedPool | null, onPlayProgram: Pla
     lastCommandAt.current = Date.now(); advancingFor.current = null; failureHandledFor.current = null;
     setCursor(c); setTuned(true);
     const target = offsetSec > 2 ? Math.floor(offsetSec) : 0;
-    if (target > 0) { pending.current = { programId: track.programId, slotStartMs: c.startedMs, since: Date.now(), sentAt: null }; setSeekStatus('pending'); }
+    if (target > 0) { pending.current = { programId: track.programId, slotStartMs: c.startedMs, since: Date.now(), sentAt: null, readyAt: null }; setSeekStatus('pending'); }
     else { pending.current = null; setSeekStatus('none'); }
     onPlayProgram(track.src, track.title, track.subtitle, 'audio', track.channelId, track.guideId, track.programId, undefined, undefined, target > 0 ? target : undefined);
   }, [onPlayProgram]);
@@ -142,7 +143,8 @@ export function useScheduleController(pool: SchedPool | null, onPlayProgram: Pla
     if (!tuned || !cursor || !enabled) return;
     const key = cursorKey(cursor)!; let el: HTMLMediaElement | null = null;
     const trigger = () => {
-      if (advancingFor.current === key || live.current.programId !== cursorProgramId(cursor)) return;
+      if (advancingFor.current === key) return;
+      if (live.current.programId !== cursorProgramId(cursor)) { console.warn('[AJN schedule] hand-off skipped: playing', live.current.programId, 'but schedule expects', cursorProgramId(cursor)); return; }
       advancingFor.current = key; advanceRef.current('ended');
     };
     const onTime = () => { if (el && Number.isFinite(el.duration) && el.duration > 1 && el.currentTime > 1 && el.duration - el.currentTime <= 0.4) trigger(); };
@@ -154,6 +156,14 @@ export function useScheduleController(pool: SchedPool | null, onPlayProgram: Pla
     bind(); const id = window.setInterval(bind, 250);
     return () => { window.clearInterval(id); if (el) { el.removeEventListener('timeupdate', onTime); el.removeEventListener('ended', trigger); } };
   }, [tuned, enabled, cursor]);
+
+  // Publish the real upcoming order so the player can continue this pool (and fill Up Next) even if this deck is no longer on screen.
+  useEffect(() => {
+    if (!tuned || !cursor || !pool) return;
+    publishDeckQueue(cursor.kind === 'shuffle'
+      ? [...cursor.order.slice(cursor.index), ...cursor.order.slice(0, cursor.index)]
+      : [cursor.slot.track, ...slotsAfter(pool, cursor.slot, 60).map((s) => s.track)]);
+  }, [tuned, cursor, pool]);
 
   // Failed load (404 / proxy error / decode error): remember it, say so, move on.
   useEffect(() => {
@@ -170,8 +180,9 @@ export function useScheduleController(pool: SchedPool | null, onPlayProgram: Pla
       const p = pending.current; if (!p) return;
       const { media: m, programId } = live.current; const now = Date.now(); const expected = (now - p.slotStartMs) / 1000;
       if (programId === p.programId && m.attached && m.duration > 0) {
+        p.readyAt ??= now;                                   // the file is loaded: give the player's own start-at seek time to land before we second-guess it (a second seek is an audible click + a second range request)
         if (Math.abs(m.currentTime - expected) <= 3 && (now - p.since > 600 || p.sentAt)) { pending.current = null; setSeekStatus('synced'); return; }
-        if (!p.sentAt && now - p.since > 600) { m.seek(Math.min(expected, Math.max(0, m.duration - 1))); p.sentAt = now; return; }
+        if (!p.sentAt && now - p.readyAt > 2500) { m.seek(Math.min(expected, Math.max(0, m.duration - 1))); p.sentAt = now; return; }
         if (p.sentAt && now - p.sentAt > SEEK_TIMEOUT_MS) { m.seek(0); pending.current = null; setSeekStatus('fallback-zero'); setCursor((c) => (c ? { ...c, startedMs: now } : c)); }
       } else if (now - p.since > 10_000) { pending.current = null; setSeekStatus('fallback-zero'); }
     }, 200);
