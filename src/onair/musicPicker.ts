@@ -220,8 +220,14 @@ export class MusicPicker {
     if (cands.length === 0) { windowRelaxed = true; cands = within(spec.loSec - RELAX_WINDOW_SEC, spec.hiSec + RELAX_WINDOW_SEC); }
     if (cands.length === 0) { outsideRelaxed = true; cands = combos; }
     const best = cands.reduce((m, c) => Math.min(m, err(c)), Infinity);
-    // Random among the combinations that land within 15 s of the best one.
-    const near = cands.filter((c) => err(c) <= best + 15);
-    return { tracks: near[Math.floor(this.rng() * near.length)].tracks, windowRelaxed, outsideRelaxed };
+    // Weighted random over every combination that fits the length window: a favourite song (weight 3) is three times as likely as a
+    // normal one (weight 1), and a combination that lands further from the target length is less likely (halves about every 28 s).
+    // With all weights at 1 this still prefers the near-best lengths, as before.
+    const wOf = (c: { tracks: MusicTrack[] }): number => c.tracks.reduce((a, t) => a * (t.weight ?? 1), 1);
+    const score = (c: { tracks: MusicTrack[]; sum: number }): number => wOf(c) * Math.exp(-(err(c) - best) / 40);
+    let roll = this.rng() * cands.reduce((a, c) => a + score(c), 0);
+    let chosen = cands[cands.length - 1];
+    for (const c of cands) { roll -= score(c); if (roll < 0) { chosen = c; break; } }
+    return { tracks: chosen.tracks, windowRelaxed, outsideRelaxed };
   }
 }

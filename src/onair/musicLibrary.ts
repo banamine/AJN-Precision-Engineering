@@ -20,6 +20,8 @@ export interface MusicTrack {
   /** Integrated loudness measured offline; null until measured. */
   loudnessLufs: number | null;
   source: string;
+  /** Phase 5: relative chance of being drawn (default 1). Favourites > 1. */
+  weight?: number;
 }
 
 export const DURATION_MIN_SEC = 60;

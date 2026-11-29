@@ -14,6 +14,7 @@ import { daypartForHour, daypartTrim, equalPowerLevel } from './dayparts';
 import { denverParts } from '../utils/listenDayparts';
 import type { LibAlbum } from './libraryTracks';
 import type { MeterState } from './OnAirSpectrum';
+import { MusicFailover } from './musicFailover';
 
 export type DeckId = 'A' | 'B';
 export interface DeckState { id: DeckId; role: string; source: string; volume: number; ceiling: number; readyState: number; readyAtMs: number | null; playing: boolean; loadedItem: string | null; unlocked: boolean }
@@ -40,14 +41,16 @@ const saveLevels = (o: Record<string, number>): void => { try { localStorage.set
 interface LevelState { key: string | null; seg: string | null; settled: boolean; measured: boolean; applied: number; target: number | null; est: LevelEstimator; at: number }
 const newLevel = (): LevelState => ({ key: null, seg: null, settled: false, measured: false, applied: 1, target: null, est: new LevelEstimator(), at: 0 });
 
-interface DeckMeta { segmentId: string | null; kind: 'podcast' | 'live' | 'library' | null; tracks: LibTrack[]; trackIdx: number; mutedUntilAudible: boolean; pendingSeek: number | null; loadedAtMs: number }
-const emptyMeta = (): DeckMeta => ({ segmentId: null, kind: null, tracks: [], trackIdx: 0, mutedUntilAudible: false, pendingSeek: null, loadedAtMs: 0 });
+interface DeckMeta { segmentId: string | null; kind: 'podcast' | 'live' | 'library' | null; tracks: LibTrack[]; trackIdx: number; mutedUntilAudible: boolean; pendingSeek: number | null; loadedAtMs: number; planned: boolean; station: string | null; backup: boolean }
+const emptyMeta = (): DeckMeta => ({ segmentId: null, kind: null, tracks: [], trackIdx: 0, mutedUntilAudible: false, pendingSeek: null, loadedAtMs: 0, planned: false, station: null, backup: false });
 
 export interface DeckLevels { now: { gain: number | null; target: number | null }; next: { gain: number | null; target: number | null } }
 export interface NowTrack { title: string; artist: string }
 export interface OnAirPlayout {
   machine: Machine; ros: Segment[]; nowMs: number; logRing: LogEntry[]; started: boolean; blockTrack: NowTrack | null; blockTracks: LibTrack[];
   startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; levels: DeckLevels; master: number; setMaster: (gain: number) => void; canSkipPodcast: boolean; skipPodcast: () => boolean; seekBy: (sec: number) => boolean; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean;
+  /** Planner mode: plain-words state of the library music (null while it is fine). Shown as a badge; never claims Library music while a backup plays. */
+  musicBackup: { message: string; station: string | null } | null;
 }
 
 export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | null; albumsFailed: boolean; params?: OnAirParams; onStart?: () => void }): OnAirPlayout {
@@ -65,6 +68,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const levelRef = useRef<Record<DeckId, LevelState>>({ A: newLevel(), B: newLevel() });
   const levelMemRef = useRef<Record<string, number>>(loadLevels());
   const masterRef = useRef<number>(loadOnAirMaster());
+  const failoverRef = useRef(new MusicFailover(Object.keys(LIVE_STATIONS)));
+  const stopSentRef = useRef<string | null>(null);
   /** What the last podcast sounded like to the listener (dBFS RMS after trim). The next music block is matched to it. */
   const podcastOutDbRef = useRef<number | null>(null);
   const levelSavedAtRef = useRef(0);
@@ -145,6 +150,29 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
         if (!m || m.state === 'IDLE' || !el.getAttribute('src')) return;
         if (el.src === SILENT_WAV) return;
         // A music source that refuses CORS reading is retried once without it: it must still play, only the meter goes off.
+        // Planner library blocks: one bad song is skipped; two in a row switch the rest of the block (and the next blocks, for a while) to a visible Live 109 backup.
+        { const meta0 = metaRef.current[id];
+          if (meta0.planned && meta0.kind === 'library' && m.activeDeck === id) {
+            const left = m.musicExitMs !== null ? Math.max(0, (m.musicExitMs - Date.now()) / 1000) : 60;
+            const act = failoverRef.current.trackFailed(Date.now(), left);
+            if (act.action === 'skip-track') {
+              pushLog(Date.now(), `library: ${act.reason}`);
+              if (meta0.trackIdx + 1 < meta0.tracks.length) { meta0.trackIdx += 1; el.src = toPlayableSrc(meta0.tracks[meta0.trackIdx].src); el.load(); void el.play().catch(() => undefined); }
+              else eventsRef.current.push({ type: 'ENDED' });
+              return;
+            }
+            if (act.action === 'use-backup') {
+              pushLog(Date.now(), `library: ${act.reason}, playing ${act.station} as backup`);
+              meta0.kind = 'live'; meta0.backup = true; meta0.station = act.station; el.src = LIVE_STATIONS[act.station]?.url ?? LIVE_STATIONS['Classic Rock 109'].url; el.load(); void el.play().catch(() => undefined);
+              return;
+            }
+            pushLog(Date.now(), `library: ${act.reason}`);
+          } else if (meta0.backup && meta0.kind === 'live' && m.activeDeck === id) {
+            const left = m.musicExitMs !== null ? Math.max(0, (m.musicExitMs - Date.now()) / 1000) : 60;
+            const act = failoverRef.current.stationFailed(meta0.station ?? '', Date.now(), left);
+            if (act.action === 'use-backup') { pushLog(Date.now(), `backup: ${act.reason}, trying ${act.station}`); meta0.station = act.station; el.src = LIVE_STATIONS[act.station]?.url ?? el.src; el.load(); void el.play().catch(() => undefined); return; }
+            pushLog(Date.now(), `backup: ${act.reason}`);
+          } }
         if (el.crossOrigin && el.readyState === 0 && !corsRetriedRef.current[id] && metaRef.current[id].kind !== 'podcast') {
           corsRetriedRef.current[id] = true; const src = el.getAttribute('src') ?? '';
           el.removeAttribute('crossorigin'); el.src = src; el.load(); void el.play().catch(() => undefined);
@@ -167,6 +195,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       });
       const clearStall = (): void => { stallRef.current = null; };
       el.addEventListener('playing', clearStall);
+      el.addEventListener('playing', () => { const mt = metaRef.current[id]; if (mt.planned && mt.kind === 'library') failoverRef.current.trackStarted(); });
       el.addEventListener('playing', () => { const m = machineRef.current; if (m && m.state !== 'IDLE' && m.activeDeck === id) attachMeter(id); });
       el.addEventListener('timeupdate', clearStall);
       el.addEventListener('waiting', () => { const m = machineRef.current; if (m && m.activeDeck === id && stallRef.current === null) stallRef.current = Date.now(); });
@@ -186,19 +215,26 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     el.pause(); el.removeAttribute('src');
     corsRetriedRef.current[deckId] = false;
     if (seg.type === 'podcast') el.removeAttribute('crossorigin'); else el.crossOrigin = 'anonymous';
-    meta.segmentId = seg.id; meta.tracks = []; meta.trackIdx = 0; meta.pendingSeek = null; meta.loadedAtMs = Date.now(); meta.mutedUntilAudible = false;
+    meta.segmentId = seg.id; meta.tracks = []; meta.trackIdx = 0; meta.pendingSeek = null; meta.loadedAtMs = Date.now(); meta.mutedUntilAudible = false; meta.planned = false; meta.station = null; meta.backup = false;
+    const eff: MusicSource = seg.plannedSource ?? source;
     if (seg.type === 'podcast') {
       meta.kind = 'podcast';
       el.src = bridgeSrc(seg.src, seg.programId) ?? seg.src ?? '';
       if (seg.startOffsetSec && seg.startOffsetSec > 0) meta.pendingSeek = seg.startOffsetSec; // a news clip window or a seeded start in a long file
-    } else if (source === 'Library') {
-      const tracks = blockTracksFor(seg);
-      meta.kind = 'library'; meta.tracks = tracks;
+    } else if (eff === 'Library' && seg.plannedTracks?.length && failoverRef.current.breakStarts(Date.now()).source === 'backup') {
+      // The planner chose library songs, but the library was marked down a moment ago: play the visible backup station for this block.
+      const bs = failoverRef.current.breakStarts(Date.now()) as { source: 'backup'; station: string };
+      meta.kind = 'live'; meta.backup = true; meta.station = bs.station; meta.planned = true;
+      el.src = LIVE_STATIONS[bs.station]?.url ?? LIVE_STATIONS['Classic Rock 109'].url;
+      pushLog(Date.now(), `library is marked down: ${bs.station} plays as backup for this block`);
+    } else if (eff === 'Library') {
+      const tracks = seg.plannedTracks?.length ? seg.plannedTracks : blockTracksFor(seg);
+      meta.kind = 'library'; meta.tracks = tracks; meta.planned = !!seg.plannedTracks?.length;
       if (!tracks.length) { if (m) { m.libraryUnreachable = true; } pushLog(Date.now(), 'library: no playable tracks for this block'); return; }
       if (m && seg.id === m.activeSegment?.id) m.trackLengthsMs = tracks.map((t) => t.durationMs);
       el.src = toPlayableSrc(tracks[0].src);
     } else {
-      meta.kind = 'live';
+      meta.kind = 'live'; meta.planned = !!seg.plannedSource; meta.backup = seg.plannerKind === 'backup'; meta.station = seg.musicStation;
       const st = LIVE_STATIONS[seg.musicStation ?? ''] ?? LIVE_STATIONS['Classic Rock 109'];
       el.src = st.url;
     }
@@ -298,7 +334,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     if (m.segmentId !== prevActive && m.activeSegment?.type === 'music') {
       const meta = metaRef.current[m.activeDeck];
       if (meta.kind === 'library' && meta.tracks.length) m.trackLengthsMs = meta.tracks.map((t) => t.durationMs);
-      const mode = m.blockSourceOverride ?? m.musicSource;
+      const mode = m.activeSegment.plannedSource ?? m.blockSourceOverride ?? m.musicSource;
+      if (meta.kind !== 'library') m.trackLengthsMs = null;
       const ex = E.musicExitAtMs(m.activeSegment.startMs, E.paramsForSegment(m.activeSegment, m.params), m.songChangeTimesMs || [], m.feedStale, mode, m.trackLengthsMs);
       m.musicExitMs = ex.exitAtMs; m.musicExitReason = ex.reason;
     }
@@ -344,6 +381,12 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
         }
       } else levelMeasuredAtRef.current = nowMs;
     }
+    // Planner talk/clip with a stop point: end it there so the break (or next clip) starts on the planned second. Only when the next deck is ready, same rule as the listener skip.
+    if (m.state === 'PLAYING' && m.activeSegment?.type === 'podcast' && typeof m.activeSegment.endOffsetSec === 'number' && stopSentRef.current !== m.segmentId) {
+      const el = decksRef.current?.[m.activeDeck];
+      const sbDeck = m.decks[m.activeDeck === 'A' ? 'B' : 'A'];
+      if (el && !el.paused && el.currentTime >= m.activeSegment.endOffsetSec - 0.05 && (sbDeck.readyState >= 3 || el.currentTime >= m.activeSegment.endOffsetSec + 20)) { stopSentRef.current = m.segmentId; eventsRef.current.push({ type: 'ENDED' }); pushLog(nowMs, `planned stop at ${Math.round(m.activeSegment.endOffsetSec)} s`); }
+    }
     const queued = eventsRef.current.splice(0, eventsRef.current.length);
     for (const e of queued) runEngine(e, nowMs);
     runEngine(undefined, nowMs);
@@ -383,7 +426,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     if (seg.type === 'music') {
       const meta = metaRef.current.A;
       if (meta.kind === 'library' && meta.tracks.length) out.machine.trackLengthsMs = meta.tracks.map((t) => t.durationMs);
-      const ex = E.musicExitAtMs(seg.startMs, E.paramsForSegment(seg, params), [], false, params.musicSource, out.machine.trackLengthsMs);
+      const ex = E.musicExitAtMs(seg.startMs, E.paramsForSegment(seg, params), [], false, seg.plannedSource ?? params.musicSource, out.machine.trackLengthsMs);
       out.machine.musicExitMs = ex.exitAtMs; out.machine.musicExitReason = ex.reason;
     }
     applyActions(out.actions, out.machine, out.runOfShow, nowMs);
@@ -466,5 +509,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
         next: { gain: metaRef.current[sbId].segmentId ? (AUTO_LEVEL ? (num(levelRef.current[sbId].target) !== null ? (levelRef.current[sbId].target as number) * masterRef.current : null) : masterRef.current) : null, target: null } }
     : { now: { gain: null, target: null }, next: { gain: null, target: null } };
   const canSkipPodcast = !!machine && machine.state === 'PLAYING' && machine.activeSegment?.type === 'podcast' && machine.decks[machine.activeDeck === 'A' ? 'B' : 'A'].readyState >= 3;
-  return { levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
+  const fo = failoverRef.current.status(Date.now());
+  const musicBackup = fo.state === 'archive-ok' ? null : { message: fo.message, station: fo.backupStation };
+  return { musicBackup, levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
 }

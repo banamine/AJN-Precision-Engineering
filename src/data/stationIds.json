@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "basePath": "/audio/station-ids/",
+  "icon": "ajn-station-id-icon.jpg",
+  "normalization": "about -16 LUFS, peak -1.5 dBTP",
+  "items": [
+    {
+      "id": "ajn-id-a-morning",
+      "file": "ajn-id-a-morning.mp3",
+      "kind": "station-id",
+      "dayparts": [
+        "morning"
+      ],
+      "seconds": 7.55,
+      "note": "Chime + first line (cut A)"
+    },
+    {
+      "id": "ajn-id-b-daytime-latenight",
+      "file": "ajn-id-b-daytime-latenight.mp3",
+      "kind": "station-id",
+      "dayparts": [
+        "daytime",
+        "late-night"
+      ],
+      "seconds": 20.53,
+      "note": "Likely two lines run together (cut B); not yet split"
+    },
+    {
+      "id": "ajn-id-c-tail",
+      "file": "ajn-id-c-tail.mp3",
+      "kind": "station-id",
+      "dayparts": [
+        "any"
+      ],
+      "seconds": 5.85,
+      "note": "Tail of the voice (cut C)"
+    },
+    {
+      "id": "ajn-bed-outro",
+      "file": "ajn-bed-outro.mp3",
+      "kind": "bed",
+      "dayparts": [
+        "any"
+      ],
+      "seconds": 21.73,
+      "note": "Instrumental outro bed"
+    }
+  ]
+}

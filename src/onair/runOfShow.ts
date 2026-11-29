@@ -4,6 +4,7 @@
 import type { Edition, EditionSlot } from '../utils/dailyEdition';
 import type { FillerPool } from '../../server/onairFiller';
 import { DEFAULT_BACKFILL, planDay, type BackfillCfg, type PlanItem } from './backfill';
+import type { LibTrack } from './libraryTracks';
 
 export type MusicSource = 'Live 109' | 'Library';
 export interface OnAirParams {
@@ -47,6 +48,13 @@ export interface Segment {
   startOffsetSec?: number;
   /** Music only: planned length in seconds when it is not the default (clock breaks, hour-end pad). The engine exits the block around this length. */
   musicSec?: number;
+  /** Planner mode (Phase 5). Talk/clip: stop at this second of the file (the planner's break point); the hook ends the segment there. */
+  endOffsetSec?: number;
+  /** Planner mode, music only: the exact songs the 24-hour planner chose for this block (Library), or the station for a backup stretch. */
+  plannedTracks?: LibTrack[];
+  plannedSource?: MusicSource;
+  /** Planner mode: 'talk' | 'clip' | 'station-id' | 'music' | 'backup' (for the schedule and the log). */
+  plannerKind?: string;
 }
 
 const networkTagFor = (showId: string): string => (showId === 'bannon-war-room' ? "REAL AMERICA'S VOICE" : '');

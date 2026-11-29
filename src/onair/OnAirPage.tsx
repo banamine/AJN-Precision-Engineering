@@ -12,7 +12,7 @@ import OnAirSpectrum from './OnAirSpectrum';
 import OnAirControls from './OnAirControls';
 import ArchiveOnThisDay from './ArchiveOnThisDay';
 import { useDeskStories } from './useDeskStories';
-import { rankForToday, capStories, rotationSeed } from '../desk/onThisDay';
+import { rankForToday } from '../desk/onThisDay';
 import { StoryWindow } from '../desk/StoryWindow';
 import { isSaved, loadSaved, saveSaved, toggleSaved } from '../desk/savedStories';
 import type { DeskItem } from '../desk/useDesk';
@@ -32,6 +32,10 @@ import { ShowArt } from '../components/ShowArt';
 import { isReadableTitle } from './storyReadable';
 import OnAirCaptions, { archivePathOf } from './OnAirCaptions';
 import { useCaptionTrack } from '../news/captions/useCaptionTrack';
+import { buildPlannerDay, segmentsAfter, type PlannerBuild } from './plannerAdapter';
+import songsData from '../data/onAirSongs.json';
+import stationIdsData from '../data/stationIds.json';
+import type { MusicTrack } from './musicLibrary';
 import './onair.css';
 
 // One ticker only: the headlines run along the bottom, so there is no Headlines panel. "Still to come" replaces the old Missed shows and Around the clock panels.
@@ -39,7 +43,21 @@ import './onair.css';
 const BIG_PANEL_DWELL_MS = 30_000;
 /* Board merge (2026-11-25): Last songs and Live now are inside the Now card and the music stage; Still to come duplicated Coming up; Homepage reel was never available. */
 const PANEL_CATALOG = ['Digest', 'Weather', 'On this day', 'Station ID card', 'Clock card', 'Show card'];
-const params = DEFAULT_PARAMS;
+const classicParams = DEFAULT_PARAMS;
+/** Day-planner mode: the planner chooses the songs, so the music source is the Library (backup stretches say Live 109 on their own segments). */
+const plannerParams = { ...DEFAULT_PARAMS, musicSource: 'Library' as const };
+const PLANNER_KEY = 'ajn.onAirPlanner.v1';
+const SONGS = songsData as unknown as MusicTrack[];
+const SONG_GENRES: ReadonlySet<string> = new Set(SONGS.map((t) => t.genre));
+const BACKUP_STATIONS = Object.keys(LIVE_STATIONS);
+/** Default ON. Turn off with ?planner=0 (or the chip in the header); the choice is remembered on this device. */
+function plannerWanted(): boolean {
+  try {
+    const q = new URLSearchParams((window.location.search || '') + '&' + (window.location.hash.split('?')[1] ?? '')).get('planner');
+    if (q === '0' || q === '1') { localStorage.setItem(PLANNER_KEY, q); return q === '1'; }
+    return localStorage.getItem(PLANNER_KEY) !== '0';
+  } catch { return true; }
+}
 type Rect = { x: number; y: number; w: number; h: number };
 const boxStyleIn = (r: Rect, vw: number, vh: number): React.CSSProperties => ({ left: `${(r.x / vw) * 100}%`, top: `${(r.y / vh) * 100}%`, width: `${(r.w / vw) * 100}%`, height: `${(r.h / vh) * 100}%` });
 const fitClass = (t: string): string => (t.length <= 22 ? 'fit-1' : t.length <= 38 ? 'fit-2' : 'fit-3');
@@ -72,12 +90,25 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   const filler = useOnAirFiller(true);
   const rosKey = `${ed?.editionId ?? 'none'}|${filler.pool?.builtAt ?? 'none'}`;
   // The day is planned from today's fresh podcasts (if any) plus real backfill clips. Without the pool: the old edition-only list.
+  const wantPlanner = useMemo(plannerWanted, []);
+  const plannerBuild = useMemo<PlannerBuild | null>(() => {
+    if (!wantPlanner) return null;
+    try { return buildPlannerDay({ edition: ed, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS }); }
+    catch (e) { return { ok: false, reason: `the day planner failed: ${e instanceof Error ? e.message : String(e)}`, plan: null, segments: [], summary: null, notes: [] }; }
+  }, [rosKey, wantPlanner]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Once the player has started, the mode never flips under it.
+  const startedRef = useRef(false);
+  const modeRef = useRef(false);
+  if (!startedRef.current) modeRef.current = !!plannerBuild?.ok;
+  const plannerActive = modeRef.current;
+  const params = plannerActive ? plannerParams : classicParams;
   const built = useMemo<{ ros: Segment[]; edId: string | null }>(() => {
     const H = 48 * 3600 * 1000;
+    if (plannerBuild?.ok && ed) return { ros: plannerBuild.segments, edId: ed.editionId };
     if (ed) return { ros: buildRunOfShowFromEdition(ed, params, ed.startMs, ed.startMs + H, 1, filler.pool), edId: ed.editionId };
     if (poolSize(filler.pool) > 0) { const t = Date.now(); const start = denverMidnight(t, 0); return { ros: buildRunOfShowFromEdition(null, params, start, start + H, 1, filler.pool, DEFAULT_BACKFILL, denverDateKey(t)), edId: null }; }
     return { ros: [], edId: null };
-  }, [rosKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rosKey, plannerBuild]); // eslint-disable-line react-hooks/exhaustive-deps
   const ros = built.ros;
 
   useEffect(() => {
@@ -86,7 +117,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     return () => ctl.abort();
   }, []);
 
-  const playout = useOnAirPlayout({ ros, albums, albumsFailed, onStart: stopExistingPlayback });
+  const playout = useOnAirPlayout({ ros, albums, albumsFailed, params, onStart: () => { startedRef.current = true; stopExistingPlayback?.(); } });
   const { machine, nowMs } = playout;
   const data = useOnAirData(ed, nowMs, params.headlineMaxAgeHours);
 
@@ -101,15 +132,21 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   useEffect(() => {
     const id = window.setInterval(() => {
       const p = pendingEd.current; if (!p || !playout.started) return;
-      const done = playout.replaceFromNextBlock((after) => buildRunOfShowFromEdition(p, params, after, after + 48 * 3600 * 1000, 1000 + Date.now() % 100000, filler.pool));
+      const done = playout.replaceFromNextBlock((after) => {
+        if (plannerActive) {
+          const b = buildPlannerDay({ edition: p, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS });
+          if (b.ok) return segmentsAfter(b, after);
+        }
+        return buildRunOfShowFromEdition(p, params, after, after + 48 * 3600 * 1000, 1000 + Date.now() % 100000, filler.pool);
+      });
       if (done) { adopted.current = p.editionId; pendingEd.current = null; }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [playout, filler.pool]);
+  }, [playout, filler.pool, plannerActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Active live station: its own song feed drives the "now playing" text and the music block's exit on a song change.
   const seg = machine?.activeSegment ?? null;
-  const effSrc = machine ? (machine.blockSourceOverride ?? machine.musicSource) : params.musicSource;
+  const effSrc = (seg?.plannedSource) ?? (machine ? (machine.blockSourceOverride ?? machine.musicSource) : params.musicSource);
   const liveStationId = seg && seg.type === 'music' && effSrc === 'Live 109' ? (LIVE_STATIONS[seg.musicStation ?? '']?.id ?? null) : null;
   const np = useLiveRadioNowPlaying(liveStationId);
   const songKey = np.current ? `${np.current.artist}|${np.current.title}` : '';
@@ -163,9 +200,8 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
 
   // Declassified Desk stories: near-date ones first, then the rest (see desk/onThisDay.ts). Click opens the story window.
   const deskStories = useDeskStories();
-  const todayMD = (() => { const p = E.denverParts(nowMs) as { year: number; month: number; day: number; hour: number }; return { month: p.month, day: p.day, seed: rotationSeed(p) }; })();
-  // Tiers: today, within a week, this month, the rest. The seed (Denver day + 3-hour block) reshuffles the last two tiers so each day and part of the day shows different stories.
-  const rankedStories = useMemo(() => capStories(rankForToday(deskStories.filter((d) => isReadableTitle(d.headline)), todayMD, todayMD.seed)), [deskStories, todayMD.month, todayMD.day, todayMD.seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayMD = (() => { const p = E.denverParts(nowMs) as { month: number; day: number }; return { month: p.month, day: p.day }; })();
+  const rankedStories = useMemo(() => rankForToday(deskStories.filter((d) => isReadableTitle(d.headline)), todayMD), [deskStories, todayMD.month, todayMD.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const [openStory, setOpenStory] = useState<{ item: DeskItem; label: string; el: HTMLElement | null } | null>(null);
   const [capHost, setCapHost] = useState<HTMLElement | null>(null);
   const [savedStories, setSavedStories] = useState<DeskItem[]>(() => loadSaved());
@@ -372,7 +408,10 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
           <div className="frame-box frame-header" style={boxStyle(lay.header)}>
             <div className="hdr-left"><span className={onAir ? 'on-air-dot live' : 'on-air-dot'} /><span className="hdr-brand">AJN ON AIR</span></div>
             <div className="hdr-center"><span className="hdr-clock-display">{hms(nowMs)} MT</span><span className="chip">{dp}</span></div>
-            <div className="hdr-right">{cur && <span className="chip">Segment {cur.index} of {list.length}</span>}<span className="chip">{machine?.blockSourceOverride ? `${machine.musicSource} -> ${machine.blockSourceOverride} (failover)` : (machine?.musicSource ?? params.musicSource)}</span></div>
+            <div className="hdr-right">{cur && <span className="chip">Segment {cur.index} of {list.length}</span>}<span className="chip">{machine?.blockSourceOverride ? `${machine.musicSource} -> ${machine.blockSourceOverride} (failover)` : (machine?.musicSource ?? params.musicSource)}</span>
+              <button type="button" className="chip" disabled={onAir} title={plannerActive ? 'Today is planned by the 24-hour day planner. Click to switch to the classic run of show (reloads).' : (wantPlanner ? `Classic run of show: ${plannerBuild?.reason ?? 'planner not ready'}. Click to turn the day planner off (reloads).` : 'Day planner is off. Click to turn it on (reloads).')}
+                onClick={() => { try { localStorage.setItem(PLANNER_KEY, wantPlanner ? '0' : '1'); } catch { /* storage blocked */ } window.location.reload(); }}>{plannerActive ? 'Day planner' : wantPlanner ? 'Classic (planner waiting)' : 'Classic'}</button>
+              {playout.musicBackup && <span className="chip rose-chip" role="status">{playout.musicBackup.message}</span>}</div>
           </div>
           <div className="frame-box frame-stage" style={boxStyle(lay.stage)}>
             <div className="stage-top-row">
