@@ -21,6 +21,8 @@ interface RadioDockProps {
   onNavigate: (dest: Destination) => void;
   /** True when the bottom mini player is on screen, so the button sits above it. */
   miniPlayerShowing: boolean;
+  /** On Air: the floating button sat over the ticker; the top-bar Radio button still opens the dock. */
+  hideFloatingButton?: boolean;
 }
 
 const LONG_PRESS_MS = 500;
@@ -30,7 +32,7 @@ const RIPPLE_MS = 600;
 const isStation = (m: NowPlayingMedia | null): m is NowPlayingMedia => Boolean(m?.channelId?.startsWith('radio:'));
 
 /** Radio button + small panel. Lives above every page, so the sound and the controls never depend on which page is open. */
-export function RadioDock({ nowPlaying, onPlay, onNavigate, miniPlayerShowing }: RadioDockProps): ReactElement {
+export function RadioDock({ nowPlaying, onPlay, onNavigate, miniPlayerShowing, hideFloatingButton = false }: RadioDockProps): ReactElement {
   const [open, setOpen] = useState<boolean>(false);
   const [everOpened, setEverOpened] = useState<boolean>(false); // keep filters and page once opened; mount lazily so startup stays light
   const [full, setFull] = useState<boolean>(false); // full-screen Radio: more stations and sectors in view
@@ -176,7 +178,7 @@ export function RadioDock({ nowPlaying, onPlay, onNavigate, miniPlayerShowing }:
 
   // The existing Radio button is portaled into the single mini-player bar when that bar is visible.
   const lift = miniPlayerShowing ? 'bottom-[9.5rem] sm:bottom-[10.5rem] md:bottom-[6.5rem]' : 'bottom-[4.75rem] sm:bottom-[5.5rem] md:bottom-6';
-  const radioButton = !open ? (
+  const radioButton = !open && !(hideFloatingButton && !dockButtonHost) ? (
     <button type="button" id="radio-dock-button" data-testid="radio-dock-button" onClick={onBtnClick} aria-expanded={false} aria-controls="radio-dock-panel" aria-haspopup="menu"
       onPointerDown={onBtnPointerDown} onPointerMove={onBtnPointerMove} onPointerUp={cancelPress} onPointerCancel={cancelPress}
       onContextMenu={(e) => { e.preventDefault(); cancelPress(); pressFired.current = false; openMenu(); }}

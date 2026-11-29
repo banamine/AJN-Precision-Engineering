@@ -30,6 +30,13 @@ export const DESK_BEATS: { id: string; label: string; collections: string[]; ena
   // FBI items are 10-140 GB multi-file dumps with personal data; not loaded until they are probed file by file.
   { id: 'fbi', label: 'FBI', collections: ['nsia-fbi-files'], enabled: false },
   { id: 'mkultra', label: 'MKULTRA', collections: ['mkultrafiles'], enabled: true },
+  // Added 2026-11-29 for a wider On This Day rotation. Same checks as every beat (readable text, OCR confidence); items without usable text are skipped, so a beat may yield few cards.
+  { id: 'nasa', label: 'NASA', collections: ['NASA_NTRS_Archive'], enabled: true },
+  { id: 'jcs', label: 'Joint Chiefs', collections: ['joint-chiefs'], enabled: true },
+  { id: 'defense', label: 'Defense Dept.', collections: ['defense-dept'], enabled: true },
+  { id: 'nsa', label: 'NSA', collections: ['nsa-archive'], enabled: true },
+  { id: 'nazi', label: 'Nazi war crimes', collections: ['nwcda'], enabled: true },
+  { id: 'oss', label: 'OSS', collections: ['office-strategic-services'], enabled: true },
 ];
 
 const ACRONYMS = new Set(['CIA', 'FBI', 'NSA', 'NASA', 'JFK', 'USSR', 'USA', 'US', 'U.S.', 'UN', 'DOD', 'DOE', 'FOIA', 'UFO', 'AEC', 'ONI', 'DIA', 'NATO', 'KGB', 'OSS', 'DC', 'II', 'III', 'IV', 'MKULTRA']);

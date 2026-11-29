@@ -1,0 +1,15 @@
+import { clampMaster, loadOnAirMaster, saveOnAirMaster, ONAIR_VOLUME_KEY, deckOutput, AUTO_LEVEL } from './onAirVolume';
+let fails = 0; const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('FAIL', m); } };
+const mem = (): Record<string, string> & { getItem(k: string): string | null; setItem(k: string, v: string): void } => { const s: Record<string, string> = {}; return Object.assign(s, { getItem: (k: string) => (k in s ? s[k] : null), setItem: (k: string, v: string) => { s[k] = v; } }) as never; };
+ok(clampMaster(2) === 1 && clampMaster(-1) === 0 && clampMaster(NaN) === 1, 'clamp');
+const st = mem();
+ok(loadOnAirMaster(st) === 1, 'nothing saved = full (engine level unchanged)');
+ok(saveOnAirMaster(0.25, st) && loadOnAirMaster(st) === 0.25, 'round trip');
+st.setItem(ONAIR_VOLUME_KEY, 'not json'); ok(loadOnAirMaster(st) === 1, 'bad data = full');
+ok(AUTO_LEVEL === false, 'auto level is off');
+ok(deckOutput(1, 0.3, 0.5, 1) === 1, 'playing at full slider = full output, ignoring learned level and daypart trim');
+ok(deckOutput(1, 0.3, 0.5, 0) === 0, 'slider at zero = silent');
+ok(Math.abs(deckOutput(1, 0.3, 0.5, 0.36) - 0.36) < 1e-9, 'output equals the slider (dial 15 = 0.36)');
+ok(deckOutput(0.5, 1, 1, 1) === 0.5, 'crossfade share still applies');
+ok(Math.abs(deckOutput(1, 0.3, 0.5, 1, true) - 0.15) < 1e-9, 'old behaviour still available when switched on');
+console.log(fails ? `${fails} FAILED` : 'onAirVolume: all pass'); process.exit(fails ? 1 : 0);

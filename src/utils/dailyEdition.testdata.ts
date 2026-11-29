@@ -259,18 +259,6 @@ export const EDITION_FIXTURE: Record<string, (string | number | null)[][]> = {
    74
   ]
  ],
- "kirk": [
-  [
-   "The Charlie Kirk Show (Nov 19)",
-   "2026-11-19T15:18-07:00",
-   74
-  ],
-  [
-   "The Charlie Kirk Show (Nov 18)",
-   "2026-11-18T15:06-07:00",
-   73
-  ]
- ],
  "c2c": [
   [
    "Best of Coast to Coast AM (Nov 19)",

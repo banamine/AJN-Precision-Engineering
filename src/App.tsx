@@ -31,6 +31,8 @@ import { buildSuggestCandidates, addRecentSearch, loadRecentSearches, saveRecent
 import { loadLastView, saveLastView, VALID_DESTINATIONS } from './nav/lastView';
 import type { CubeArticle } from './news-cube/adapter';
 import { AjnAppearanceProvider } from './components/ajn-platform-redesign/AppearanceProvider';
+import { ToastProvider } from './components/toast/ToastProvider';
+import { InfoModal } from './components/InfoModal';
 
 const WeatherView = lazy(() => import('./components/WeatherView').then((m) => ({ default: m.WeatherView })));
 const NewsCubePage = lazy(() => import('./news-cube/NewsCubePage'));
@@ -152,6 +154,11 @@ export default function App() {
   const [startGuideOpen, setStartGuideOpen] = useState<boolean>(() => typeof window !== 'undefined' && shouldAutoOpen(loadStartGuidePref(), Boolean(window.location.hash)));
   const openStartGuide = useCallback(() => setStartGuideOpen(true), []);
   const closeStartGuide = useCallback(() => setStartGuideOpen(false), []);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const openInfo = useCallback(() => setInfoOpen(true), []);
+  const closeInfo = useCallback(() => setInfoOpen(false), []);
+  // On Air owns two audio decks and an AudioContext. Once visited it stays mounted (hidden) so leaving the page never cuts the broadcast.
+  const [hasVisitedOnAir, setHasVisitedOnAir] = useState(initialView.destination === 'on-air');
   const [hasVisitedTvGuide, setHasVisitedTvGuide] = useState(initialView.destination === 'tv-guide');
   // New page = start at the top. The TV Guide restores its own saved scroll position, so leave it alone.
   useEffect(() => {
@@ -180,7 +187,7 @@ export default function App() {
     window.addEventListener('pagehide', flush);
     return () => window.removeEventListener('pagehide', flush);
   }, [history]);
-  const sync = useCloudSync({ favorites, setFavorites, watchLater: watchLaterEntries, setWatchLater: setWatchLaterEntries, history, setHistory });
+  const sync = useCloudSync({ favorites, setFavorites, history, setHistory });
   const suggestCandidates = useMemo(
     () => buildSuggestCandidates(recentSearches, favorites.map((f) => f.title), history.map((h) => h.title)),
     [recentSearches, favorites, history],
@@ -200,6 +207,7 @@ export default function App() {
   const navigateTo = useCallback((dest: Destination) => {
     setDestination(dest);
     if (dest === 'tv-guide') setHasVisitedTvGuide(true);
+    if (dest === 'on-air') setHasVisitedOnAir(true);
     if (dest !== 'player' && dest !== 'dev') saveLastView({ destination: dest });
     if (typeof window !== 'undefined') window.location.hash = dest === 'home' ? '' : `#${dest}`;
   }, []);
@@ -209,6 +217,7 @@ export default function App() {
       const dest = getDestinationFromHash();
       setDestination(dest);
       if (dest === 'tv-guide') setHasVisitedTvGuide(true);
+      if (dest === 'on-air') setHasVisitedOnAir(true);
       if (dest !== 'player' && dest !== 'dev') saveLastView({ destination: dest });
     };
     window.addEventListener('hashchange', handleHashChange);
@@ -362,7 +371,6 @@ export default function App() {
       const bottomEl = document.getElementById('mobile-bottom-nav');
       const bottom = bottomEl && getComputedStyle(bottomEl).display !== 'none' ? bottomEl.getBoundingClientRect().height : 0;
       root.style.setProperty('--ajn-nav-h', `${Math.round(top + bottom)}px`);
-      root.style.setProperty('--ajn-bottom-h', `${Math.round(bottom)}px`);   // the floating mini player sits just above the mobile bottom bar
     };
     measure();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
@@ -376,8 +384,9 @@ export default function App() {
 
   return (
     <AjnAppearanceProvider>
+    <ToastProvider>
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
-      <Navigation radioOpen={radioTopOpen} onToggleRadio={() => setRadioTopOpen((v) => !v)} currentDestination={destination} onNavigate={navigateTo} onOpenStartGuide={openStartGuide} nowPlaying={nowPlaying} onPlayProgram={handlePlayProgram} suggestions={suggestCandidates} onSearch={(q) => { recordSearch(q); setExternalSearch((prev) => ({ q, n: prev.n + 1 })); navigateTo('search'); }} />
+      <Navigation radioOpen={radioTopOpen} onToggleRadio={() => setRadioTopOpen((v) => !v)} currentDestination={destination} onNavigate={navigateTo} onOpenStartGuide={openStartGuide} onOpenInfo={openInfo} nowPlaying={nowPlaying} onPlayProgram={handlePlayProgram} suggestions={suggestCandidates} onSearch={(q) => { recordSearch(q); setExternalSearch((prev) => ({ q, n: prev.n + 1 })); navigateTo('search'); }} />
       <main id="canonical-main-viewport" className={`flex-1 w-full ${destination === 'on-air' ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
         {destination === 'home' && (
           <div key="view-home" className="view-fade-in w-full ajn-scroll-region" data-testid="scroll-region">
@@ -489,10 +498,10 @@ export default function App() {
             <ErrorBoundary label="Weather"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Weather…</p>}><WeatherView /></Suspense></ErrorBoundary>
           </div>
         )}
-        {destination === 'on-air' && (
-          <div key="view-on-air" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
+        {hasVisitedOnAir && (
+          <div key="view-on-air" hidden={destination !== 'on-air'} data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
             <ErrorBoundary label="On Air"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading On Air…</p>}>
-              <OnAirPage stopExistingPlayback={pauseExistingPlayerForCube} />
+              <OnAirPage stopExistingPlayback={pauseExistingPlayerForCube} active={destination === 'on-air'} />
             </Suspense></ErrorBoundary>
           </div>
         )}
@@ -507,8 +516,9 @@ export default function App() {
           </div>
         )}
       </main>
-      <RadioDock nowPlaying={nowPlaying} onPlay={handleAdvanceProgram} onNavigate={navigateTo} miniPlayerShowing={destination !== 'player'} />
+      <RadioDock nowPlaying={nowPlaying} onPlay={handleAdvanceProgram} onNavigate={navigateTo} miniPlayerShowing={destination !== 'player'} hideFloatingButton={destination === 'on-air'} />
       <StartGuide open={startGuideOpen} onClose={closeStartGuide} onNavigate={navigateTo} />
+      <InfoModal open={infoOpen} onClose={closeInfo} />
       <SyncedVideoPip nowPlaying={nowPlaying} onPlay={handleAdvanceProgram} onNavigate={navigateTo} />
       {/* Radio dropdown (top bar). Always mounted so audio never stops; hidden until the Radio button next to Home is pressed. */}
       <div data-testid="radio-top-dropdown" className={radioTopOpen ? 'block' : 'hidden'}>
@@ -518,6 +528,7 @@ export default function App() {
         )}
       </div>
     </div>
+    </ToastProvider>
     </AjnAppearanceProvider>
   );
 }

@@ -2,7 +2,7 @@
  * so a cold start never waits on Archive.org. Pure helpers only; no network or disk here. */
 import type { DeskFeed, DeskItem, DeskBeat } from './desk';
 
-export const SNAPSHOT_MAX_ITEMS = 300;
+export const SNAPSHOT_MAX_ITEMS = 600;
 export const STALE_AFTER_DAYS = 10;
 export const SNAPSHOT_PATH = 'desk/desk.json';
 export const THUMB_DIR = 'desk/thumbs';

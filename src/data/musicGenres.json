@@ -1,0 +1,12 @@
+[
+  {"id":"pop-indie","label":"Pop & Indie / Chamber Pop"},
+  {"id":"hiphop-rnb","label":"Hip-Hop, Rap & R&B / Soul"},
+  {"id":"country-folk","label":"Country & Americana / Folk"},
+  {"id":"rock-alt","label":"Rock & Alternative"},
+  {"id":"afropop-intl","label":"Afropop, Dancehall, Electronic & International"},
+  {"id":"latin","label":"Latin / Regional Mexican"},
+  {"id":"progressive-art-rock","label":"Progressive / Art Rock"},
+  {"id":"metal-hard-rock","label":"Metal / Hard Rock"},
+  {"id":"pop-hits","label":"Pop & Hits (app library)"},
+  {"id":"general","label":"General (untagged)"}
+]

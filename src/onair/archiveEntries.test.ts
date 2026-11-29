@@ -19,3 +19,5 @@ assert.deepEqual(buildEntries(0, 0, 0, false, 1), [{ kind: 'news', index: 0 }]);
 const hl = [{ source: 'A', publishedMs: 9 }, { source: 'A', publishedMs: 8 }, { source: 'A', publishedMs: 7 }, { source: 'B', publishedMs: 6 }, { source: 'C', publishedMs: 5 }];
 assert.deepEqual(diverseHeadlines(hl, 4).map((x) => `${x.source}${x.publishedMs}`), ['A9', 'B6', 'C5', 'A8']);
 assert.equal(diverseHeadlines([], 4).length, 0);{ const w = pickEntry(e, STORY_DWELL_MS + 5000)!; assert.equal(w.n, 2); assert.equal(w.elapsedMs, 5000, 'elapsed inside the slide'); assert.equal(pickEntry(e, cycle + 1)!.round, 1); assert.equal(pickEntry(e, cycle - 1)!.round, 0); console.log('archiveEntries elapsed/round ok'); }
+
+{ const big = buildEntries(5, 2, 3, false, 1); assert.equal(big.filter((x) => x.kind === 'item').length, 3, 'library items now reach the big panel'); assert.equal(big.some((x) => x.kind === 'rush'), false); assert.equal(big.filter((x) => x.kind === 'story').length, 5); console.log('archiveEntries big-panel mix ok'); }

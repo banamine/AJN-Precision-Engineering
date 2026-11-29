@@ -1,6 +1,7 @@
 /* Drives the On Air state machine (engine.js) with REAL audio: two <audio> decks, real load/ended/error events, real clock.
  * The engine decides (what plays, when to blend, what the deck volumes are); this hook only does what the engine says and reports what
  * the audio elements really did. Readiness of the standby deck is the element's real readyState, never the engine's simulated load timer. */
+import { loadOnAirMaster, saveOnAirMaster, clampMaster, deckOutput, AUTO_LEVEL } from './onAirVolume';
 import { defaultLevelDb, LevelEstimator, MIN_TRIM, MUSIC_CREEP_DB_PER_SEC, MUSIC_SLEW_DB_PER_SEC, MUSIC_START_BELOW_DB, isMusicKey, musicCreepNext, musicTrimNext, levelKey, outputDb, relativeTrim, rmsDb, slewTrim, trimFor } from './loudness';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AJN_PLAYOUT as E } from './engine.js';
@@ -42,10 +43,11 @@ const newLevel = (): LevelState => ({ key: null, seg: null, settled: false, meas
 interface DeckMeta { segmentId: string | null; kind: 'podcast' | 'live' | 'library' | null; tracks: LibTrack[]; trackIdx: number; mutedUntilAudible: boolean; pendingSeek: number | null; loadedAtMs: number }
 const emptyMeta = (): DeckMeta => ({ segmentId: null, kind: null, tracks: [], trackIdx: 0, mutedUntilAudible: false, pendingSeek: null, loadedAtMs: 0 });
 
+export interface DeckLevels { now: { gain: number | null; target: number | null }; next: { gain: number | null; target: number | null } }
 export interface NowTrack { title: string; artist: string }
 export interface OnAirPlayout {
   machine: Machine; ros: Segment[]; nowMs: number; logRing: LogEntry[]; started: boolean; blockTrack: NowTrack | null; blockTracks: LibTrack[];
-  startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean;
+  startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; levels: DeckLevels; master: number; setMaster: (gain: number) => void; canSkipPodcast: boolean; skipPodcast: () => boolean; seekBy: (sec: number) => boolean; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean;
 }
 
 export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | null; albumsFailed: boolean; params?: OnAirParams; onStart?: () => void }): OnAirPlayout {
@@ -62,6 +64,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const tapRef = useRef<{ deck: DeckId; node: MediaStreamAudioSourceNode; src: string } | null>(null);
   const levelRef = useRef<Record<DeckId, LevelState>>({ A: newLevel(), B: newLevel() });
   const levelMemRef = useRef<Record<string, number>>(loadLevels());
+  const masterRef = useRef<number>(loadOnAirMaster());
   /** What the last podcast sounded like to the listener (dBFS RMS after trim). The next music block is matched to it. */
   const podcastOutDbRef = useRef<number | null>(null);
   const levelSavedAtRef = useRef(0);
@@ -267,7 +270,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       lv.at = nowT;
       // Build 20: equal-power crossfade shape + the daypart trim (late night sits lower). Both only ever lower the level; the engine's own timing is untouched.
       const shaped = d.ceiling > 0 ? equalPowerLevel(d.volume / d.ceiling) : 1;
-      const vol = clamp01((d.ceiling > 0 && lv.key ? shaped * lv.applied : d.ceiling > 0 ? shaped * d.ceiling : d.volume) * trimNow);
+      const learned = d.ceiling > 0 && lv.key ? lv.applied : d.ceiling > 0 ? d.ceiling : 1;
+      const vol = AUTO_LEVEL ? clamp01((d.ceiling > 0 && lv.key ? shaped * lv.applied : d.ceiling > 0 ? shaped * d.ceiling : d.volume) * trimNow * masterRef.current) : deckOutput(d.ceiling > 0 ? shaped : d.volume, learned, trimNow, masterRef.current);
       if (Math.abs(el.volume - vol) > 0.001) el.volume = vol;
       if (vol > 0 && meta.mutedUntilAudible) { el.muted = false; meta.mutedUntilAudible = false; }
       if (d.playing && el.paused && el.getAttribute('src')) void el.play().catch(() => undefined);
@@ -417,6 +421,25 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const notifySongChange = useCallback((): void => { if (machineRef.current && machineRef.current.state !== 'IDLE') eventsRef.current.push({ type: 'SONG_CHANGE' }); }, []);
   const notifyFeedStale = useCallback((): void => { if (machineRef.current && machineRef.current.state !== 'IDLE') eventsRef.current.push({ type: 'FEED_STALE' }); }, []);
 
+  /** Listener volume (master multiplier, 0–1). Applied to the live elements right away and remembered on this device. */
+  const setMaster = useCallback((gain: number): void => {
+    masterRef.current = clampMaster(gain); saveOnAirMaster(masterRef.current);
+    if (machineRef.current && machineRef.current.state !== 'IDLE') syncAudio(machineRef.current);
+    setFrame((n) => n + 1);
+  }, [syncAudio]);
+  /** Listener skip: ends the on-air podcast through the engine's own ENDED path. Only when the next deck is really ready, so a skip never drops to Library by accident. */
+  const skipPodcast = useCallback((): boolean => {
+    const m = machineRef.current; if (!m || m.state !== 'PLAYING' || m.activeSegment?.type !== 'podcast') return false;
+    const sb = m.decks[m.activeDeck === 'A' ? 'B' : 'A']; if (sb.readyState < 3) return false;
+    eventsRef.current.push({ type: 'ENDED' }); pushLog(Date.now(), 'listener skipped the podcast'); return true;
+  }, [pushLog]);
+  /** Listener seek on the real on-air element (podcast only; stays 3 s clear of the end so the engine still sees the natural end). */
+  const seekBy = useCallback((sec: number): boolean => {
+    const m = machineRef.current; const d = decksRef.current; if (!m || !d || m.state !== 'PLAYING' || m.activeSegment?.type !== 'podcast') return false;
+    const el = d[m.activeDeck]; if (!el || !Number.isFinite(el.duration)) return false;
+    try { el.currentTime = Math.min(Math.max(0, el.currentTime + sec), Math.max(0, el.duration - 3)); return true; } catch { return false; }
+  }, []);
+
   /** A newer edition arrived: append its chain after the music block that is on air now (the current episode always finishes untouched). */
   const replaceFromNextBlock = useCallback((build: (afterMs: number) => Segment[]): boolean => {
     const m = machineRef.current; const ros = rosRef.current;
@@ -434,5 +457,14 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const blockTracks = activeMeta && activeMeta.kind === 'library' ? activeMeta.tracks : [];
   const blockTrack = blockTracks.length ? { title: blockTracks[Math.min(activeMeta?.trackIdx ?? 0, blockTracks.length - 1)].title, artist: blockTracks[Math.min(activeMeta?.trackIdx ?? 0, blockTracks.length - 1)].artist } : null;
   const activeVideo = useCallback((): HTMLMediaElement | null => { const m = machineRef.current; const d = decksRef.current; return m && d ? d[m.activeDeck] ?? null : null; }, []);
-  return { startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
+  // Set Level: real values only. Now = what the active element is actually outputting; Next = the level the standby source is set to (null until it has one).
+  const decksNow = decksRef.current;
+  const sbId: DeckId | null = machine ? (machine.activeDeck === 'A' ? 'B' : 'A') : null;
+  const num = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const levels: DeckLevels = machine && decksNow && sbId
+    ? { now: { gain: num(decksNow[machine.activeDeck]?.volume), target: AUTO_LEVEL ? num(levelRef.current[machine.activeDeck].target) : null },
+        next: { gain: metaRef.current[sbId].segmentId ? (AUTO_LEVEL ? (num(levelRef.current[sbId].target) !== null ? (levelRef.current[sbId].target as number) * masterRef.current : null) : masterRef.current) : null, target: null } }
+    : { now: { gain: null, target: null }, next: { gain: null, target: null } };
+  const canSkipPodcast = !!machine && machine.state === 'PLAYING' && machine.activeSegment?.type === 'podcast' && machine.decks[machine.activeDeck === 'A' ? 'B' : 'A'].readyState >= 3;
+  return { levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
 }

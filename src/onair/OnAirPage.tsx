@@ -3,13 +3,16 @@
  * &debug=1 shows the engine state and log. (Clean view and the camera-corner reservation were removed 2026-11-23: a camera is laid over the page instead.)
  * Everything on screen is real data or an explicit "unavailable" note; nothing is invented. */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMarquee } from '../hooks/useMarquee';
+import { useToast } from '../components/toast/ToastProvider';
 import { AJN_PLAYOUT as E } from './engine.js';
 import { DEFAULT_PARAMS, LIVE_STATIONS, STATION_LOGO, buildRunOfShowFromEdition, segmentIndexAt, type Segment } from './runOfShow';
 import { useOnAirPlayout } from './useOnAirPlayout';
 import OnAirSpectrum from './OnAirSpectrum';
+import OnAirControls from './OnAirControls';
 import ArchiveOnThisDay from './ArchiveOnThisDay';
 import { useDeskStories } from './useDeskStories';
-import { rankForToday } from '../desk/onThisDay';
+import { rankForToday, capStories, rotationSeed } from '../desk/onThisDay';
 import { StoryWindow } from '../desk/StoryWindow';
 import { isSaved, loadSaved, saveSaved, toggleSaved } from '../desk/savedStories';
 import type { DeskItem } from '../desk/useDesk';
@@ -19,7 +22,7 @@ import { loadLibraryAlbums, type LibAlbum } from './libraryTracks';
 import { useOnAirData } from './useOnAirData';
 import { useOnAirFiller, poolSize } from './useOnAirFiller';
 import { DEFAULT_BACKFILL } from './backfill';
-import { stageVirtualSize, isPortraitSize, type StageSize } from './stageSize';
+import { stageVirtualSize, type StageSize } from './stageSize';
 import { comingUp, cycleStart, daypartRest, remainingLabel, stillToComeToday } from './scheduleView';
 import { nextAirings } from './nextAirings';
 import { denverDateKey, denverMidnight } from '../utils/dailyEdition';
@@ -58,7 +61,7 @@ function readQuery(): { debug: boolean } {
   return { debug: dbg };
 }
 
-export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayback?: () => void }) {
+export default function OnAirPage({ stopExistingPlayback, active = true }: { stopExistingPlayback?: () => void; active?: boolean }) {
   const initial = useMemo(readQuery, []);
   const [albums, setAlbums] = useState<LibAlbum[] | null>(null);
   const [albumsFailed, setAlbumsFailed] = useState(false);
@@ -140,22 +143,10 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
     return () => ro.disconnect();
   }, []);
   const VW = vsz.w;
-  const portrait = isPortraitSize(vsz);
   const boxStyle = (r: Rect): React.CSSProperties => boxStyleIn(r, vsz.w, vsz.h);
   const lay0 = E.layoutFor('Off', vsz.w, vsz.h, tickerVisible) as { header: Rect; stage: Rect; panels: Rect[]; lowerThird: Rect; ticker: Rect; cam: Rect | null };
   // Wider side panels (about 38% of the width): the stage gives up the room the Recently Played list no longer needs. Only when the panels sit to the right of the stage.
   const lay = (() => {
-    if (portrait) {
-      // Phone held upright: header, stage, ONE big panel, NOW/LATER row, ticker, all stacked at full width (1080-wide design space).
-      const W = vsz.w, H = vsz.h, pad = 10, hdrH = 64, tkH = lay0.ticker.h ? 52 : 0, ltH = 80;
-      const ticker = { x: 0, y: H - tkH, w: W, h: tkH };
-      const lowerThird = { x: 0, y: ticker.y - ltH - (tkH ? pad : 0), w: W, h: ltH };
-      const top = hdrH + pad, bottom = lowerThird.y - pad;
-      const stageH = Math.round((bottom - top - pad) * 0.46);
-      const stage = { x: 0, y: top, w: W, h: stageH };
-      const big = { x: 0, y: top + stageH + pad, w: W, h: bottom - (top + stageH + pad) };
-      return { ...lay0, header: { x: 0, y: 0, w: W, h: hdrH }, stage, lowerThird, ticker, panels: [{ ...big, h: 0 }, big, big, big] };
-    }
     const px = Math.min(...lay0.panels.map((r) => r.x));
     let base = lay0;
     if (px > lay0.stage.x) {
@@ -172,8 +163,9 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
 
   // Declassified Desk stories: near-date ones first, then the rest (see desk/onThisDay.ts). Click opens the story window.
   const deskStories = useDeskStories();
-  const todayMD = (() => { const p = E.denverParts(nowMs) as { month: number; day: number }; return { month: p.month, day: p.day }; })();
-  const rankedStories = useMemo(() => rankForToday(deskStories.filter((d) => isReadableTitle(d.headline)), todayMD), [deskStories, todayMD.month, todayMD.day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayMD = (() => { const p = E.denverParts(nowMs) as { year: number; month: number; day: number; hour: number }; return { month: p.month, day: p.day, seed: rotationSeed(p) }; })();
+  // Tiers: today, within a week, this month, the rest. The seed (Denver day + 3-hour block) reshuffles the last two tiers so each day and part of the day shows different stories.
+  const rankedStories = useMemo(() => capStories(rankForToday(deskStories.filter((d) => isReadableTitle(d.headline)), todayMD, todayMD.seed)), [deskStories, todayMD.month, todayMD.day, todayMD.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [openStory, setOpenStory] = useState<{ item: DeskItem; label: string; el: HTMLElement | null } | null>(null);
   const [capHost, setCapHost] = useState<HTMLElement | null>(null);
   const [savedStories, setSavedStories] = useState<DeskItem[]>(() => loadSaved());
@@ -276,6 +268,7 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
         <div className="stage-side">
           <div className="side-heading"><span>Coming up</span></div>
           <div className="transcript-lines">{ups.length ? ups.map((u) => <div key={u} className="transcript-line single"><span>{u}</span></div>) : <div className="transcript-line single"><span>Nothing scheduled after this</span></div>}</div>
+          <OnAirControls playout={playout} />
         </div>
       </>);
     }
@@ -321,6 +314,7 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
         </div>
         <div className="side-heading side-heading-sm"><span>Coming up</span></div>
         <div className="upnext-lines">{upcomingPodcasts().length ? upcomingPodcasts().map((u) => <div key={u} className="upnext-line">{u}</div>) : <div className="upnext-line">Nothing scheduled after this</div>}</div>
+        <OnAirControls playout={playout} />
       </div>
     </>);
   };
@@ -329,6 +323,8 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
   const rest = daypartRest(list, nowMs, curName, drift);
   const rs = cycleStart(nowMs, rest.length, 2);
   const restPills = rest.length ? [rest[rs], rest.length > 1 ? rest[(rs + 1) % rest.length] : null].filter((r): r is NonNullable<typeof r> => !!r) : [];
+  const ltKey = `${cur?.name ?? ''}|${next?.name ?? ''}|${later?.name ?? ''}|${restPills.map((r) => r.label).join('|')}`;
+  const lt = useMarquee({ contentKey: ltKey });
 
   const tickerText = fresh.map((h) => `${h.text} [${E.relativeAge(h.publishedMs, nowMs)}]`).join('   •   ');
   const tickerSecs = Math.max(45, Math.round(tickerText.length * 0.28));
@@ -346,6 +342,23 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
     : edition.status === 'ok' ? "The server returned an edition with no playable episodes."
     : "Loading today's podcasts…";
   const gateFiller = filler.status === 'error' ? ` Backfill clips could not be loaded (${filler.error ?? 'unknown'}).` : '';
+  // Loading and error reporting is a toast, not a screen: the page stays visible and usable while it waits.
+  const toast = useToast();
+  const stale = edition.staleFeeds.length > 0 ? ` Feeds not refreshed: ${edition.staleFeeds.slice(0, 4).join(', ')}${edition.staleFeeds.length > 4 ? ` and ${edition.staleFeeds.length - 4} more` : ''}.` : '';
+  useEffect(() => {
+    if (!active || canStart) { toast.dismiss('onair-edition'); return; }
+    if (edition.status === 'error' || edition.status === 'degraded') toast.push({ id: 'onair-edition', tone: 'error', message: `${gateReason}${stale}`, action: { label: 'Check again', onClick: () => edition.refresh() } });
+    else toast.push({ id: 'onair-edition', tone: 'loading', message: gateReason });
+  }, [active, canStart, edition.status, gateReason, stale]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (active && albumsFailed) toast.push({ id: 'onair-library', tone: 'error', message: 'Library music could not be loaded, so there is no backup if the live station fails.' });
+    else toast.dismiss('onair-library');
+  }, [active, albumsFailed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (active && playout.startError) toast.push({ id: 'onair-start', tone: 'error', message: `Start failed: ${playout.startError}`, action: { label: 'Try again', onClick: () => playout.start() } });
+    else toast.dismiss('onair-start');
+  }, [active, playout.startError]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { toast.dismiss('onair-edition'); toast.dismiss('onair-library'); toast.dismiss('onair-start'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const view = (
     <div className="onair-root" data-testid="on-air-page">
@@ -354,10 +367,8 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
           <span>{edition.notice.count} new episode{edition.notice.count === 1 ? '' : 's'} published</span>
         </div>
       )}
-      {edition.status === 'error' && !ed && <div className="onair-note" role="alert">Today's podcasts could not be loaded{edition.error ? `: ${edition.error}` : ''}. Nothing will play until they load.</div>}
-      {albumsFailed && <div className="onair-note" role="status">Library music could not be loaded, so there is no backup if the live station fails.</div>}
       <div className="screen-shell" ref={shellRef}>
-        <div className="screen-frame" data-daypart={dp} data-orient={portrait ? 'portrait' : 'wide'}>
+        <div className="screen-frame" data-daypart={dp}>
           <div className="frame-box frame-header" style={boxStyle(lay.header)}>
             <div className="hdr-left"><span className={onAir ? 'on-air-dot live' : 'on-air-dot'} /><span className="hdr-brand">AJN ON AIR</span></div>
             <div className="hdr-center"><span className="hdr-clock-display">{hms(nowMs)} MT</span><span className="chip">{dp}</span></div>
@@ -379,7 +390,7 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
           </div>
           {[0, 1, 2, 3].map((pi) => {
             // Slots B, C and D are one larger panel that crossfades through their content (the engine still picks what each lane offers).
-            if (pi >= 2 || (portrait && pi === 0)) return null;
+            if (pi >= 2) return null;
             const bigTypes = [1, 2, 3].map((k) => panelTypes[k]).filter((t): t is string => !!t);
             const bigStep = Math.floor(nowMs / BIG_PANEL_DWELL_MS);
             const storiesOn = rankedStories.length > 0 || data.archiveItems.length > 0;
@@ -414,11 +425,13 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
             );
           })}
           <div className="frame-box frame-lower-third" style={boxStyle(lay.lowerThird)}>
-            <div className="lt-pills">
-              <span className="lt-pill lt-now"><strong>NOW</strong><span>{cur?.name ?? '—'}</span></span>
-              {restPills.length
-                ? restPills.map((r, k) => <span key={`${k}-${r.key}`} className="lt-pill lt-snap"><strong>LATER</strong><span>{r.label}</span></span>)
-                : <><span className="lt-pill"><strong>NEXT</strong><span>{next?.name ?? '—'}</span></span><span className="lt-pill"><strong>LATER</strong><span>{later?.name ?? '—'}</span></span></>}
+            <div className="lt-marquee" ref={lt.viewportRef} data-still={lt.reducedMotion ? 'true' : 'false'} data-testid="lt-marquee" tabIndex={lt.reducedMotion && lt.overflowing ? 0 : undefined} aria-label={lt.reducedMotion && lt.overflowing ? 'Now, next and later (scroll sideways to read all)' : undefined} {...lt.viewportProps}>
+              <div className="lt-pills" ref={lt.trackRef}>
+                <span className="lt-pill lt-now"><strong>NOW</strong><span>{cur?.name ?? '—'}</span></span>
+                {restPills.length
+                  ? restPills.map((r, k) => <span key={`${k}-${r.key}`} className="lt-pill lt-snap"><strong>LATER</strong><span>{r.label}</span></span>)
+                  : <><span className="lt-pill"><strong>NEXT</strong><span>{next?.name ?? '—'}</span></span><span className="lt-pill"><strong>LATER</strong><span>{later?.name ?? '—'}</span></span></>}
+              </div>
             </div>
           </div>
           {tickerVisible && (
@@ -428,16 +441,11 @@ export default function OnAirPage({ stopExistingPlayback }: { stopExistingPlayba
             </div>
           )}
           {gateVisible && (
-            <div className="gate-overlay">
-              <div className="gate-card">
-                <span className="role-tag">AUDIO ONLY</span>
-                <h2>AJN Precision Engineering — On Air</h2>
-                <p>{canStart ? 'Click to start. This lets the page play audio.' : `${gateReason}${gateFiller}`}</p>
-                {!canStart && edition.staleFeeds.length > 0 && <p style={{ fontSize: 'calc(16 * var(--u))' }}>Feeds not refreshed: {edition.staleFeeds.slice(0, 6).join(', ')}{edition.staleFeeds.length > 6 ? ` and ${edition.staleFeeds.length - 6} more` : ''}</p>}
-                {!canStart && <><p style={{ fontSize: 'calc(16 * var(--u))' }}>Checking again every 10 seconds.</p><button type="button" onClick={() => edition.refresh()} data-testid="on-air-retry">Check again now</button></>}
-                {playout.startError && <p role="alert" style={{ color: '#ff8a80' }}>Start failed: {playout.startError}</p>}
-                <button type="button" disabled={!canStart} onClick={() => playout.start()} data-testid="on-air-start">{canStart ? 'Start On Air' : 'Loading…'}</button>
-              </div>
+            <div className="gate-banner" role="region" aria-label="Start On Air" data-testid="on-air-gate">
+              <span className="role-tag">AUDIO ONLY</span>
+              <span className="gate-banner-text">{canStart ? 'Click Start to let this page play audio.' : 'Waiting for today\'s podcasts…'}</span>
+              {!canStart && <button type="button" onClick={() => edition.refresh()} data-testid="on-air-retry">Check again</button>}
+              <button type="button" disabled={!canStart} onClick={() => playout.start()} data-testid="on-air-start">{canStart ? 'Start On Air' : 'Loading…'}</button>
             </div>
           )}
         </div>

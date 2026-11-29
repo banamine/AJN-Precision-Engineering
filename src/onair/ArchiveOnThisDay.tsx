@@ -64,12 +64,14 @@ function NewsRow({ h, nowMs }: { h: Headline; nowMs: number }) {
 export default function ArchiveOnThisDay({ items, rush, stories = [], headlines = [], nowMs, compact, onOpenStory, big, captionHost }: { headlines?: Headline[]; big?: boolean; captionHost?: HTMLElement | null; items: ArchiveItem[]; rush: OnThisDay | null; stories?: RankedStory[]; nowMs: number; compact: boolean; onOpenStory?: (item: DeskItem, dateLabel: string, el: HTMLElement) => void }) {
   const [bad, setBad] = useState<Record<string, boolean>>({});
   const bar = useRef({ key: '', delay: 0, pct: 0 });
-  // Big panel with real Declassified Desk stories: the stories run on their own (no scanned-page slides between them).
-  const storiesOnly = !!big && stories.length > 0;
+  // Library items that are already a Desk story (same Archive item) are shown once, as the story. The big panel now carries the remaining library items
+  // between the stories; only the Rush recording stays out of it.
+  const storyIds = useMemo(() => new Set(stories.map((s) => s.item.archiveId)), [stories]);
+  const libItems = useMemo(() => items.filter((i) => !storyIds.has(i.identifier)), [items, storyIds]);
   // Current news (real headlines only; none means no news slides) runs in the big panel between the stories.
   const newsPool = useMemo(() => (big ? diverseHeadlines(headlines, NEWS_PER_SLIDE * NEWS_MAX_SLIDES) : []), [big, headlines]);
   const newsSlides = Math.min(NEWS_MAX_SLIDES, Math.ceil(newsPool.length / NEWS_PER_SLIDE));
-  const entries = buildEntries(stories.length, stories.filter((s) => s.near).length, storiesOnly ? 0 : items.length, storiesOnly ? false : !!rush, newsSlides);
+  const entries = buildEntries(stories.length, stories.filter((s) => s.near).length, libItems.length, !big && !!rush, newsSlides);
   const pick = pickEntry(entries, nowMs);
   if (!pick) return null;
   const { entry, n, total } = pick;
@@ -116,7 +118,8 @@ export default function ArchiveOnThisDay({ items, rush, stories = [], headlines 
       </div>
     );
   }
-  const it = items[entry.index];
+  const it = libItems[entry.index];
+  if (!it) return null;
   const img = !bad[it.identifier] && <img className="arch-thumb" style={{ objectFit: 'cover', objectPosition: 'center 30%' }} src={it.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad((b) => ({ ...b, [it.identifier]: true }))} />;
   if (big) {
     const isScan = /scan|page|doc/i.test(it.thumbnail) || it.mediatype === 'texts';

@@ -1,0 +1,15 @@
+import { readLevel, segmentFlags, LEVEL_SEGMENTS } from './setLevel';
+import { gainFromDial } from '../utils/volumeScale';
+let fails = 0; const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('FAIL', m); } };
+ok(LEVEL_SEGMENTS === 10, 'ten segments');
+ok(readLevel(null).state === 'idle' && readLevel(NaN).segments === 0 && readLevel(undefined).dial === null, 'unknown gain is idle, no bar');
+ok(readLevel(0).segments === 0 && readLevel(0).state === 'set', 'zero gain is set, empty bar');
+ok(readLevel(1).segments === 10 && readLevel(1).dial === 25, 'full gain = 10 segments / 25');
+ok(readLevel(gainFromDial(15)).segments === 6 && readLevel(gainFromDial(15)).dial === 15, 'regular dial 15 = 6 segments');
+ok(readLevel(gainFromDial(12.5)).segments === 5, 'dial 12.5 = 5 segments');
+ok(readLevel(5).segments === 10, 'over-range gain clamps');
+const r = readLevel(gainFromDial(10), gainFromDial(15));
+ok(r.state === 'rising' && /rising to 15/.test(r.label), 'rise-and-stay shown as rising');
+ok(readLevel(gainFromDial(15), gainFromDial(15)).state === 'set', 'at target = set');
+ok(segmentFlags(readLevel(gainFromDial(7.5))).filter(Boolean).length === 3, 'flags match segments');
+console.log(fails ? `${fails} FAILED` : 'setLevel: all pass'); process.exit(fails ? 1 : 0);

@@ -646,6 +646,7 @@
 
 .onair-root .ticker-track.onair-ticker { position: static; display: inline-block; white-space: nowrap; transform: none; animation: onairTicker 60s linear infinite; }
 @keyframes onairTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .onair-root .ticker-track.onair-ticker { animation-duration: 240s !important; } }
 .onair-root.clean-view .onair-debug { position: fixed; left: 0; bottom: 0; max-width: 40vw; z-index: 2; opacity: .85; }
 .onair-root .onair-spectrum { width: 100%; margin-top: calc(22 * var(--u)); }
 .onair-root .onair-spectrum canvas { display: block; width: 100%; height: calc(84 * var(--u)); }
@@ -1094,17 +1095,14 @@
 .onair-root .ticker-label, .onair-root .frame-lower-third .ticker-label { font-size: max(12px, calc(18 * var(--u))); }
 .onair-root .lt-pill strong { font-size: max(12px, calc(18 * var(--u))); }
 
-
-/* PORTRAIT PHONE (box narrower than 0.85:1): one column, 1080-wide design space so text stays readable and nothing is stretched. Landscape is untouched. */
-.onair-root .screen-frame[data-orient="portrait"] { --u: calc(100cqw / 1080); }
-.onair-root .screen-frame[data-orient="portrait"] .hdr-right { display: none; }
-.onair-root .screen-frame[data-orient="portrait"] .frame-header { justify-content: space-between; }
-.onair-root .screen-frame[data-orient="portrait"] .stage-side { display: none; }
-.onair-root .screen-frame[data-orient="portrait"] .stage-main { flex: 1 1 auto; }
-.onair-root .screen-frame[data-orient="portrait"] .cover-box { width: 40%; max-width: calc(300 * var(--u)); }
-.onair-root .screen-frame[data-orient="portrait"] .hero-stack .cover-box:has(.dp-wrap[data-has-picture="yes"]),
-.onair-root .screen-frame[data-orient="portrait"] .cover-row .cover-box:has(.dp-wrap[data-has-picture="yes"]) { width: 100%; max-width: none; }
-.onair-root .screen-frame[data-orient="portrait"] .cover-row { gap: calc(20 * var(--u)); }
-.onair-root .screen-frame[data-orient="portrait"] .lt-pills > .lt-pill:nth-of-type(n+3) { display: none; }
-.onair-root .screen-frame[data-orient="portrait"] .lt-pill { font-size: calc(26 * var(--u)); }
-.onair-root .screen-frame[data-orient="portrait"] .ticker-label { font-size: calc(20 * var(--u)); }
+/* Start banner (replaces the full-frame gold gate: nothing is covered, the page stays visible) */
+.onair-root .gate-banner { position: absolute; left: 50%; top: calc(14 * var(--u)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: calc(14 * var(--u)); max-width: 92%; padding: calc(8 * var(--u)) calc(18 * var(--u)); background: rgba(22, 27, 43, 0.96); border: 1px solid var(--gold); border-radius: 999px; font-size: calc(20 * var(--u)); color: var(--text); }
+.onair-root .gate-banner-text { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onair-root .gate-banner button { font-size: calc(20 * var(--u)); padding: calc(6 * var(--u)) calc(22 * var(--u)); cursor: pointer; background: var(--surface-elev); color: var(--text); border: 1px solid var(--gold); border-radius: 999px; font-family: inherit; white-space: nowrap; }
+.onair-root .gate-banner button:disabled { opacity: 0.5; cursor: default; }
+/* NOW / NEXT / LATER marquee: scrolls only when the text does not fit; stays still (hand-scrollable) with reduced motion */
+.onair-root .lt-marquee { flex: 1; min-width: 0; overflow: hidden; }
+.onair-root .lt-marquee[data-still="true"] { overflow-x: auto; scrollbar-width: thin; }
+.onair-root .lt-marquee .lt-pills { width: max-content; min-width: 100%; flex: none; will-change: transform; }
+.onair-root .lt-marquee .lt-pill { flex: 1 0 auto; overflow: visible; text-overflow: clip; }
+.onair-root .lt-marquee .lt-pill span { overflow: visible; text-overflow: clip; }

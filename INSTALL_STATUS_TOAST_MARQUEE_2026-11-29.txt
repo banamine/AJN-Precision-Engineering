@@ -1,0 +1,12 @@
+AJN drop-in 2026-11-29: marquee hook, InfoModal, toasts, persistent On Air
+Copy each file to the same path in the repo (7 files, 3 are new):
+ NEW  src/hooks/useMarquee.ts
+ NEW  src/components/InfoModal.tsx
+ NEW  src/components/toast/ToastProvider.tsx
+ EDIT src/App.tsx            (ToastProvider, InfoModal, On Air stays mounted once visited)
+ EDIT src/components/Navigation.tsx (info button + mobile "App status")
+ EDIT src/onair/OnAirPage.tsx (marquee, start banner, toasts, `active` prop)
+ EDIT src/onair/onair.css    (appended: .gate-banner, .lt-marquee)
+No new packages. Built on the working tree as of 2026-11-29 01:5x; files replace whole.
+Check: npm run typecheck; open #on-air, Start, go to Home/Listen: audio keeps playing.
+Not run: full typecheck (sandbox out of memory), browser, npm test.

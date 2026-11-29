@@ -17,6 +17,7 @@ import {
   Activity,
   CloudSun,
   HelpCircle,
+  Info,
   Clapperboard,
   RadioTower,
   FileSearch,
@@ -40,6 +41,8 @@ interface NavigationProps {
   onPlayProgram?: PlayProgramCallback;
   /** Opens the Start Guide. Omitted → no Start Guide button. */
   onOpenStartGuide?: () => void;
+  /** Opens the app status modal (offline, news freshness, manifest). Omitted → no info button. */
+  onOpenInfo?: () => void;
   /** Radio dropdown (top bar): open state, toggle, and whether something is playing. */
   radioOpen?: boolean;
   onToggleRadio?: () => void;
@@ -119,6 +122,7 @@ export function Navigation({
   suggestions = [],
   onPlayProgram,
   onOpenStartGuide,
+  onOpenInfo,
   radioOpen = false,
   onToggleRadio,
 }: NavigationProps) {
@@ -370,6 +374,18 @@ export function Navigation({
           {/* Right Header Utility: Dev Mode Access & Stream Status */}
           <div className="flex shrink-0 items-center gap-1.5 2xl:gap-2">
             <StatusIndicators onPlayProgram={onPlayProgram} />
+            {onOpenInfo && (
+              <button
+                type="button"
+                id="ajn-info-open"
+                onClick={onOpenInfo}
+                aria-label="Open app status"
+                title="App status"
+                className="hidden md:flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-200 transition hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]"
+              >
+                <Info className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             {onOpenStartGuide && (
               <button
                 type="button"
@@ -512,6 +528,13 @@ export function Navigation({
                   </button>
                 );
               })}
+              {onOpenInfo && (
+                <button id="mobile-nav-info" role="menuitem" type="button" onClick={() => { setMobileMoreOpen(false); onOpenInfo(); }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-neutral-200 hover:bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]">
+                  <Info className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                  <span className="font-medium">App status</span>
+                </button>
+              )}
               {onOpenStartGuide && (
                 <button id="mobile-nav-start-guide" role="menuitem" type="button" onClick={() => { setMobileMoreOpen(false); onOpenStartGuide(); }}
                   className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-neutral-200 hover:bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]">
