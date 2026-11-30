@@ -100,6 +100,7 @@ export class MusicPicker {
       if (!Number.isFinite(t.durationSec)) return false; // never plan a song whose length is unknown
       if (c.scope === 'overnight-only' && !overnight) return false;
       if (t.explicit === true && !explicitOk) return false;
+      if ((t.weight ?? 1) <= 0) return false;
       return true;
     });
   }

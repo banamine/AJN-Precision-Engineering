@@ -8,5 +8,6 @@
   {"id":"progressive-art-rock","label":"Progressive / Art Rock"},
   {"id":"metal-hard-rock","label":"Metal / Hard Rock"},
   {"id":"pop-hits","label":"Pop & Hits (app library)"},
-  {"id":"general","label":"General (untagged)"}
+  {"id":"general","label":"General (untagged)"},
+  {"id":"dance-electronic","label":"Dance / Electronic"}
 ]
