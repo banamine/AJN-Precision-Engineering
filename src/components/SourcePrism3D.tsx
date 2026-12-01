@@ -173,8 +173,8 @@ export const SourcePrism3D: React.FC<SourcePrism3DProps> = ({
             }}
           >
             <div className="flex shrink-0 items-center justify-between">
-              <span className="rounded bg-[#E06D3B] px-2 py-0.5 text-[10px] font-bold text-black">STARTER STATIONS</span>
-              <span className="font-mono text-[10px] text-emerald-400">{isLiveRadio ? '● ON AIR' : 'STANDBY'}</span>
+              <span className="min-w-0 truncate rounded bg-[#E06D3B] px-2 py-0.5 text-[10px] font-bold text-black">STARTER STATIONS</span>
+              <span className="ml-1 shrink-0 whitespace-nowrap font-mono text-[10px] text-emerald-400">{isLiveRadio ? '● ON AIR' : 'STANDBY'}</span>
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-3 content-center gap-1">
               {FACTORY_RADIO_PRESETS.map((st) => {
@@ -186,7 +186,7 @@ export const SourcePrism3D: React.FC<SourcePrism3DProps> = ({
                     aria-pressed={isActive}
                     aria-current={isActive ? 'true' : undefined}
                     onClick={() => onPlayStation?.(st.channelId)}
-                    className={`ck-key !min-h-[36px] lg:!min-h-[32px] !min-w-0 w-full !justify-start gap-1 !px-1 !py-0.5 text-left${isActive ? ' is-latched' : ''}`}
+                    className={`ck-key !min-h-[42px] lg:!min-h-[38px] !min-w-0 w-full !justify-start gap-1 !px-1 !py-1 text-left${isActive ? ' is-latched' : ''}`}
                   >
                     <span className="hidden shrink-0 rounded border border-[#E06D3B]/30 bg-black/40 px-1 font-mono text-[9px] font-bold text-[#E06D3B] min-[420px]:inline">{st.presetNumber}</span>
                     <span className="line-clamp-2 break-words text-left text-[10px] font-bold leading-[1.1]">{st.name}</span>

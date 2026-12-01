@@ -21,6 +21,7 @@ import {
   Clapperboard,
   RadioTower,
   FileSearch,
+  Music,
 } from 'lucide-react';
 import { Destination, NowPlayingMedia, PlayProgramCallback } from '../types';
 import { SuggestInput } from './SuggestInput';
@@ -86,6 +87,7 @@ const MOBILE_MORE_ITEMS: NavItemConfig[] = [
   { id: 'weather', label: 'WEATHER', icon: CloudSun, description: 'Current conditions and 5-day forecast' },
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
+  { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'Test page: YouTube favorites, shuffle and search' },
 ];
 const VAULT_ITEMS: NavItemConfig[] = [
   PRIMARY_DESTINATIONS[2],
@@ -96,6 +98,7 @@ const VAULT_ITEMS: NavItemConfig[] = [
   { id: 'weather', label: 'WEATHER', icon: CloudSun, description: 'Current conditions and 5-day forecast' },
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
+  { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'Test page: YouTube favorites, shuffle and search' },
 ];
 
 const VAULT_GROUPS: { label: string; items: NavItemConfig[] }[] = [

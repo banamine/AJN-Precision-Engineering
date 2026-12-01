@@ -37,6 +37,7 @@ import { InfoModal } from './components/InfoModal';
 const WeatherView = lazy(() => import('./components/WeatherView').then((m) => ({ default: m.WeatherView })));
 const NewsCubePage = lazy(() => import('./news-cube/NewsCubePage'));
 const OnAirPage = lazy(() => import('./onair/OnAirPage'));
+const MusicWallPage = lazy(() => import('./music-wall/MusicWallPage'));
 const DeskView = lazy(() => import('./desk/DeskView'));
 
 const RECENTLY_PLAYED_STORAGE_KEY = 'ajn.recentlyPlayed.v1';
@@ -90,6 +91,8 @@ function getDestinationFromHash(): Destination {
     case 'weather': return 'weather';
     case 'on-air':
     case 'onair': return 'on-air';
+    case 'music-wall':
+    case 'musicwall': return 'music-wall';
     case 'desk':
     case 'declassified': return 'desk';
     case 'radio':
@@ -157,8 +160,6 @@ export default function App() {
   const [infoOpen, setInfoOpen] = useState(false);
   const openInfo = useCallback(() => setInfoOpen(true), []);
   const closeInfo = useCallback(() => setInfoOpen(false), []);
-  // On Air owns two audio decks and an AudioContext. Once visited it stays mounted (hidden) so leaving the page never cuts the broadcast.
-  const [hasVisitedOnAir, setHasVisitedOnAir] = useState(initialView.destination === 'on-air');
   const [hasVisitedTvGuide, setHasVisitedTvGuide] = useState(initialView.destination === 'tv-guide');
   // New page = start at the top. The TV Guide restores its own saved scroll position, so leave it alone.
   useEffect(() => {
@@ -207,7 +208,6 @@ export default function App() {
   const navigateTo = useCallback((dest: Destination) => {
     setDestination(dest);
     if (dest === 'tv-guide') setHasVisitedTvGuide(true);
-    if (dest === 'on-air') setHasVisitedOnAir(true);
     if (dest !== 'player' && dest !== 'dev') saveLastView({ destination: dest });
     if (typeof window !== 'undefined') window.location.hash = dest === 'home' ? '' : `#${dest}`;
   }, []);
@@ -217,7 +217,6 @@ export default function App() {
       const dest = getDestinationFromHash();
       setDestination(dest);
       if (dest === 'tv-guide') setHasVisitedTvGuide(true);
-      if (dest === 'on-air') setHasVisitedOnAir(true);
       if (dest !== 'player' && dest !== 'dev') saveLastView({ destination: dest });
     };
     window.addEventListener('hashchange', handleHashChange);
@@ -387,7 +386,7 @@ export default function App() {
     <ToastProvider>
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
       <Navigation radioOpen={radioTopOpen} onToggleRadio={() => setRadioTopOpen((v) => !v)} currentDestination={destination} onNavigate={navigateTo} onOpenStartGuide={openStartGuide} onOpenInfo={openInfo} nowPlaying={nowPlaying} onPlayProgram={handlePlayProgram} suggestions={suggestCandidates} onSearch={(q) => { recordSearch(q); setExternalSearch((prev) => ({ q, n: prev.n + 1 })); navigateTo('search'); }} />
-      <main id="canonical-main-viewport" className={`flex-1 w-full ${destination === 'on-air' ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
+      <main id="canonical-main-viewport" className={`flex-1 w-full ${destination === 'on-air' ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','music-wall','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
         {destination === 'home' && (
           <div key="view-home" className="view-fade-in w-full ajn-scroll-region" data-testid="scroll-region">
             <HomeView
@@ -498,11 +497,17 @@ export default function App() {
             <ErrorBoundary label="Weather"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Weather…</p>}><WeatherView /></Suspense></ErrorBoundary>
           </div>
         )}
-        {hasVisitedOnAir && (
-          <div key="view-on-air" hidden={destination !== 'on-air'} data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
+        {destination === 'on-air' && (
+          // On Air plays only while it is the open page: leaving it unmounts it, and its cleanup stops both decks and the AudioContext.
+          <div key="view-on-air" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
             <ErrorBoundary label="On Air"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading On Air…</p>}>
-              <OnAirPage stopExistingPlayback={pauseExistingPlayerForCube} active={destination === 'on-air'} />
+              <OnAirPage stopExistingPlayback={pauseExistingPlayerForCube} />
             </Suspense></ErrorBoundary>
+          </div>
+        )}
+        {destination === 'music-wall' && (
+          <div key="view-music-wall" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
+            <ErrorBoundary label="Music Wall"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Music Wall…</p>}><MusicWallPage stopExistingPlayback={pauseExistingPlayerForCube} /></Suspense></ErrorBoundary>
           </div>
         )}
         {destination === 'desk' && (

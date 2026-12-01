@@ -143,11 +143,10 @@ export function StatusIndicatorsView({ indicators, newsSnapshot, onPlayProgram, 
                 )}
                 <ToneIcon indicator={ind} className={`relative h-3.5 w-3.5 ${tone.icon}`} />
               </span>
-              {/* <md: full label · md: icon only (room is taken by the nav) · lg: service name · xl+: full label.
+              {/* <md: full label · md to xl: icon (and count) only, so the pills never sit on top of the More menu button · 2xl+: full label.
                   On phones, "nothing to report" pills and pills crowded out by "Offline" drop to icon-only
                   (shape-coded icon + aria-label + tooltip/report) so the row never overflows. */}
-              <span className={phoneIconOnly(ind) ? 'hidden sm:inline md:hidden xl:inline' : 'md:hidden xl:inline'}>{ind.label}</span>
-              <span className="hidden lg:inline xl:hidden">{ind.shortLabel}</span>
+              <span className={phoneIconOnly(ind) ? 'hidden sm:inline md:hidden 2xl:inline' : 'md:hidden 2xl:inline'}>{ind.label}</span>
               {ind.count ? (
                 <span aria-hidden="true" className="rounded-full bg-[#E06D3B]/25 px-1.5 py-0.5 text-[10px] font-semibold text-orange-100">{ind.count}</span>
               ) : null}

@@ -352,3 +352,11 @@
   .ajn-select option:checked { background: rgba(224, 109, 59, 0.22); color: #ffb48a; font-weight: 600; }
   .ajn-select option::checkmark { color: #E06D3B; }
 }
+
+/* Room at the bottom of screen pages for the bottom bar and the floating radio / now-playing bar. */
+.ajn-screen-main { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+.ajn-screen-main.ajn-has-dock { padding-bottom: calc(11rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 768px) {
+  .ajn-screen-main { padding-bottom: 5rem; }
+  .ajn-screen-main.ajn-has-dock { padding-bottom: 8rem; }
+}
