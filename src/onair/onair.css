@@ -646,7 +646,7 @@
 
 .onair-root .ticker-track.onair-ticker { position: static; display: inline-block; white-space: nowrap; transform: none; animation: onairTicker 60s linear infinite; }
 @keyframes onairTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .onair-root .ticker-track.onair-ticker { animation-duration: 240s !important; } }
+
 .onair-root.clean-view .onair-debug { position: fixed; left: 0; bottom: 0; max-width: 40vw; z-index: 2; opacity: .85; }
 .onair-root .onair-spectrum { width: 100%; margin-top: calc(22 * var(--u)); }
 .onair-root .onair-spectrum canvas { display: block; width: 100%; height: calc(84 * var(--u)); }
@@ -1143,3 +1143,7 @@
   .onair-root .gate-banner,
   .onair-root .screen-frame[data-orient="portrait"] .gate-banner { bottom: 1.5rem; }
 }
+
+.onair-root button.ticker-speed-btn { appearance: none; border: 0; cursor: pointer; pointer-events: auto; display: inline-flex; align-items: center; gap: calc(8 * var(--u)); line-height: inherit; }
+.onair-root button.ticker-speed-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.onair-root .ticker-speed-tag { font-size: 0.7em; font-weight: 700; background: rgba(0, 0, 0, 0.28); border-radius: 999px; padding: 0 calc(8 * var(--u)); }

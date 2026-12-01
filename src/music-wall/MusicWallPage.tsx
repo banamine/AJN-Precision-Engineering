@@ -1,4 +1,4 @@
-/* MUSIC WALL (test page, Tools menu). One YouTube player, queue, search, genre tabs, shuffle/in-order.
+/* MUSIC WALL. Two YouTube players with barn-door transitions, queue, search, genre tabs, shuffle/in-order.
  * Reads public/music_wall.json (made offline by tools/music-wall/resolve.py). No fake songs: if the file is
  * missing the page says so. Unplayable videos are skipped and logged, never silently replaced. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +9,9 @@ import GenreDrawer from './GenreDrawer';
 import { ClickShield, HoldLockButton } from './ShieldControls';
 import { advance, buildOrder, filterTracks, genreCounts } from './queue';
 import type { PlayMode, WallLoad, WallTrack } from './types';
-import { errorText, loadYouTubeApi, YT_BUFFERING, YT_ENDED, YT_HOST, YT_PAUSED, YT_PLAYING, type YTPlayer } from './ytPlayer';
+import { errorText, YT_BUFFERING, YT_ENDED, YT_PAUSED, YT_PLAYING } from './ytPlayer';
+import DoorLeaves from '../barn-doors/DoorLeaves';
+import { useDoorStage, type DoorTarget } from '../barn-doors/useDoorStage';
 
 const MAX_FAILS_IN_A_ROW = 5;
 const READY_TIMEOUT_MS = 12000;
@@ -29,10 +31,13 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
   const [log, setLog] = useState<LogLine[]>([]);
   const [played, setPlayed] = useState(0);
 
-  const frameRef = useRef<HTMLIFrameElement>(null);
   const [diag, setDiag] = useState('player: waiting for song list');
-  const playerRef = useRef<YTPlayer | null>(null);
-  const readyRef = useRef(false);
+  const pendingRef = useRef<string | null>(null);
+  const [plateTitle, setPlateTitle] = useState('');
+  const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('ajn.barnDoors.sound') !== '0'; } catch { return true; } });
+  const toggleSound = () => setSoundOn((v) => { const n = !v; try { localStorage.setItem('ajn.barnDoors.sound', n ? '1' : '0'); } catch { /* storage blocked */ } return n; });
+  const cb = useRef<{ lead: () => void; swapped: (t: DoorTarget) => void; backErr: (c: number, t: DoorTarget) => DoorTarget | null; frontErr: (c: number) => void; state: (n: number) => void }>({ lead: () => {}, swapped: () => {}, backErr: () => null, frontErr: () => {}, state: () => {} });
+  const doors = useDoorStage({ soundOn, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
   const pickRef = useRef(0);
   const failsRef = useRef(0);
   const live = useRef({ order, currentId, mode, byId: new Map<string, WallTrack>(), visible: NO_TRACKS });
@@ -60,18 +65,20 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
     setOrder(mode === 'shuffle' ? smartOrder(visible, { firstId: live.current.currentId, recent: loadRecent() }) : buildOrder(visible.map((t) => t.id), mode, Math.random, null));
   }, [visible, mode]);
 
+  const targetFor = useCallback((id: string, pickIdx: number): DoorTarget | null => {
+    const t = live.current.byId.get(id); const pick = t?.picks[pickIdx];
+    return t && pick ? { id, vid: pick.vid, title: `${t.artist} – ${t.title}`, label: 'UP NEXT', pickIdx } : null;
+  }, []);
+
   const playTrack = useCallback((id: string, pickIdx = 0) => {
-    const t = live.current.byId.get(id); const p = playerRef.current;
-    if (!t || !p || !readyRef.current) return;
-    const pick = t.picks[pickIdx];
-    if (!pick) return;
+    const tg = targetFor(id, pickIdx);
+    if (!tg || !doors.ready) return;
     stopExistingPlayback?.();
-    if (pickIdx === 0) recordPlay(t);
-    pickRef.current = pickIdx;
-    setCurrentId(id);
     setPlayerError(null);
-    p.loadVideoById(pick.vid);
-  }, [stopExistingPlayback]);
+    pendingRef.current = id;
+    setPlateTitle(tg.title);
+    if (doors.phase === 'IDLE') doors.startNow(tg); else doors.go(tg);
+  }, [doors, stopExistingPlayback, targetFor]);
 
   const step = useCallback((dir: 1 | -1, auto: boolean) => {
     const { order: o, currentId: c, mode: m, visible: vis } = live.current;
@@ -106,46 +113,54 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
     step(1, true);
   }, [addLog, playTrack, step]);
 
-  // attach the API to the iframe once the song list is loaded
+  // ready / setup status from the two door players
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!hasWall || !frame) return;
-    let dead = false;
-    setDiag('player: loading YouTube script…');
-    const readyTimer = window.setTimeout(() => {
-      if (!dead && !readyRef.current) {
-        setStatus('stopped');
-        setPlayerError(`The YouTube player did not become ready within ${READY_TIMEOUT_MS / 1000}s. See the diagnostics line below. Embeds may be blocked in this preview (try the published/full-window app).`);
-      }
-    }, READY_TIMEOUT_MS);
-    loadYouTubeApi().then((YT) => {
-      if (dead) return;
-      setDiag('player: script loaded, attaching to frame…');
-      playerRef.current = new YT.Player(frame, {
-        host: YT_HOST,
-        events: {
-          onReady: () => { readyRef.current = true; window.clearTimeout(readyTimer); setDiag('player: ready'); setPlayerError(null); setStatus('ready'); },
-          onStateChange: (e) => {
-            if (e.data === YT_PLAYING) { failsRef.current = 0; setStatus('playing'); }
-            else if (e.data === YT_PAUSED) setStatus('paused');
-            else if (e.data === YT_BUFFERING) setStatus('buffering');
-            else if (e.data === YT_ENDED) { setPlayed((n) => n + 1); step(1, true); }
-          },
-          onError: (e) => handleError(e.data),
-        },
-      });
-    }).catch((e: unknown) => { if (!dead) { window.clearTimeout(readyTimer); setStatus('stopped'); setDiag('player: script failed'); setPlayerError(e instanceof Error ? e.message : String(e)); } });
-    return () => { dead = true; window.clearTimeout(readyTimer); readyRef.current = false; try { playerRef.current?.destroy(); } catch { /* player already gone */ } playerRef.current = null; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasWall]);
+    if (doors.setupError) { setStatus('stopped'); setDiag('player: script failed'); setPlayerError(doors.setupError); }
+    else if (doors.ready) { setDiag('players: both ready'); setPlayerError(null); setStatus((s) => (s === 'loading' ? 'ready' : s)); }
+    else if (hasWall) setDiag('player: loading YouTube script…');
+  }, [doors.ready, doors.setupError, hasWall]);
+  useEffect(() => {
+    if (!hasWall || doors.ready || doors.setupError) return;
+    const t = window.setTimeout(() => { setStatus('stopped'); setPlayerError(`The YouTube players did not become ready within ${READY_TIMEOUT_MS / 1000}s. Embeds may be blocked in this preview (try the published/full-window app).`); }, READY_TIMEOUT_MS);
+    return () => window.clearTimeout(t);
+  }, [hasWall, doors.ready, doors.setupError]);
+  useEffect(() => { if (doors.error) setPlayerError(doors.error); }, [doors.error]);
+
+  // callbacks the door stage calls (kept in a ref so the stage is created once)
+  cb.current = {
+    lead: () => { setPlayed((n) => n + 1); step(1, true); },
+    swapped: (t) => {
+      const tr = live.current.byId.get(t.id); pickRef.current = t.pickIdx ?? 0;
+      if (tr && (t.pickIdx ?? 0) === 0) recordPlay(tr);
+      setCurrentId(t.id); setPlateTitle('');
+    },
+    backErr: (code, t) => {
+      const tr = live.current.byId.get(t.id); const label = tr ? `${tr.artist} – ${tr.title}` : 'track';
+      if (tr && (t.pickIdx ?? 0) + 1 < tr.picks.length) { addLog(`${label}: ${errorText(code)}; trying backup ${(t.pickIdx ?? 0) + 2}/${tr.picks.length}`); return targetFor(t.id, (t.pickIdx ?? 0) + 1); }
+      failsRef.current += 1;
+      addLog(`${label}: ${errorText(code)}; skipped (no working version)`);
+      if (failsRef.current >= MAX_FAILS_IN_A_ROW) { setStatus('stopped'); setPlayerError(`Stopped after ${MAX_FAILS_IN_A_ROW} unplayable videos in a row. Check your connection or the resolver output.`); return null; }
+      const { order: o, mode: m } = live.current; const r = advance(o, t.id, 1, m);
+      const nt = r.id ? targetFor(r.id, 0) : null; if (nt) { pendingRef.current = nt.id; setPlateTitle(nt.title); }
+      return nt;
+    },
+    frontErr: (code) => handleError(code),
+    state: (n) => {
+      if (n === YT_PLAYING) { failsRef.current = 0; setStatus('playing'); }
+      else if (n === YT_PAUSED) setStatus('paused');
+      else if (n === YT_BUFFERING) setStatus('buffering');
+      else if (n === YT_ENDED) setStatus('buffering');
+    },
+  };
 
   // keep keyboard focus off the video while the shield is on (Space/K would otherwise pause it)
-  useEffect(() => { if (locked && frameRef.current && document.activeElement === frameRef.current) frameRef.current.blur(); }, [locked]);
+  useEffect(() => { const ae = document.activeElement; if (locked && ae instanceof HTMLIFrameElement && (ae === doors.frameA.current || ae === doors.frameB.current)) ae.blur(); }, [locked, doors.frameA, doors.frameB]);
 
   const current = currentId ? byId.get(currentId) : undefined;
   const idx = currentId ? order.indexOf(currentId) : -1;
   const upNext = (idx >= 0 ? order.slice(idx + 1, idx + 4) : order.slice(0, 3)).map((i) => byId.get(i)).filter((t): t is WallTrack => !!t);
-  const canPlay = status !== 'loading' && !!order.length;
+  const busy = doors.phase === 'CLOSING' || doors.phase === 'CLOSED' || doors.phase === 'OPENING';
+  const canPlay = status !== 'loading' && !!order.length && doors.ready && !busy;
 
   const listIds = useMemo(() => [...order].sort((a, b) => {
     const x = byId.get(a), y = byId.get(b); if (!x || !y) return 0;
@@ -173,7 +188,28 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
   const jump = (L: string) => listRef.current?.querySelector(`[data-letter="${L}"]`)?.scrollIntoView({ block: 'start' });
   const searching = query.trim().length > 0;
 
-  const start = () => { if (!currentId) { const f = order[0]; if (f) playTrack(f); } else if (status === 'paused') playerRef.current?.playVideo(); else playerRef.current?.pauseVideo(); };
+  // slide-in queue drawer: hover (mouse) or tap the edge tab; Escape / outside tap closes; it never moves the video
+  const [qOpen, setQOpen] = useState(false);
+  const qBox = useRef<HTMLDivElement>(null);
+  const qTimer = useRef<number | undefined>(undefined);
+  const qHover = (v: boolean) => {
+    window.clearTimeout(qTimer.current);
+    qTimer.current = window.setTimeout(() => {
+      if (!v && qBox.current?.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return; // keep open while typing
+      setQOpen(v);
+    }, v ? 80 : 400);
+  };
+  useEffect(() => {
+    if (!qOpen) return;
+    const down = (e: PointerEvent) => { if (qBox.current && !qBox.current.contains(e.target as Node)) setQOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setQOpen(false); };
+    document.addEventListener('pointerdown', down); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
+  }, [qOpen]);
+  useEffect(() => () => window.clearTimeout(qTimer.current), []);
+  useEffect(() => { if (qOpen) nowRow.current?.scrollIntoView({ block: 'nearest' }); }, [qOpen]);
+
+  const start = () => { if (!currentId) { const f = order[0]; if (f) playTrack(f); } else if (status === 'paused') doors.resume(); else doors.pause(); };
 
   if (!wall) return <p role="status" className="text-sm text-neutral-400">Loading music list…</p>;
   if (wall.error) return (
@@ -183,94 +219,100 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
     </section>
   );
 
+  const qToggle = () => setQOpen((o) => !o);
   return (
-    <section aria-label="Music wall" className="w-full min-w-0 max-w-full space-y-3 overflow-x-hidden">
-      <header className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold text-neutral-100">MUSIC WALL</h1>
-        <div className="ml-auto flex gap-1" role="group" aria-label="Play mode">
-          {(['shuffle', 'order'] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m}
-              className={`rounded-md border px-3 py-1 text-xs ${mode === m ? 'border-[var(--ajn-accent)] text-neutral-100' : 'border-neutral-700 text-neutral-400 hover:text-neutral-200'}`}>
-              {m === 'shuffle' ? 'Shuffle' : 'In order'}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-2">
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-neutral-800 bg-black" data-testid="music-wall-player">
-            <iframe ref={frameRef} src={frameSrc} title="Music wall player" tabIndex={locked ? -1 : undefined} className="h-full w-full border-0"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-            <ClickShield locked={locked} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-            <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">
-              {!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}
-            </button>
-            <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
-            <HoldLockButton locked={locked} onToggle={() => setLocked((v) => !v)} />
-            <span role="status" aria-live="polite" className="ml-2 text-xs text-neutral-400">{status === 'loading' ? 'Loading player…' : status} · {played} finished this session</span>
-          </div>
-          <p className="text-[11px] text-neutral-600" data-testid="music-wall-diag">{diag}</p>
-          {playerError && <p role="alert" className="text-sm text-amber-300">{playerError}</p>}
-          <div className="rounded-lg border border-neutral-800 bg-neutral-950 p-4 text-center">
-            <p className="text-xs uppercase tracking-wider text-neutral-400">Now playing</p>
-            <p className="mt-1 text-2xl sm:text-3xl font-bold text-neutral-100">{current ? `${current.artist} – ${current.title}` : 'Press Start'}</p>
-            {current && <p className="mt-1 text-sm text-neutral-400">{current.genre}</p>}
-            {upNext.length > 0 && <p className="mt-3 text-xs text-neutral-400"><span className="text-neutral-500">Up next: </span>{upNext.map((t) => `${t.artist} – ${t.title}`).join('  ›  ')}</p>}
-          </div>
-          {log.length > 0 && (
-            <details className="rounded-lg border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400" open>
-              <summary className="cursor-pointer text-neutral-300">Playback log ({log.length})</summary>
-              <ul className="mt-1 space-y-0.5">{log.map((l, i) => <li key={i}>{l.at} {l.text}</li>)}</ul>
-            </details>
-          )}
-        </div>
-
-        <aside className="flex min-h-0 min-w-0 flex-col gap-2 rounded-xl border border-neutral-800 bg-neutral-950 p-3">
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search artist or song…" aria-label="Search songs"
-            className="w-full rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-500" />
-          <GenreDrawer genre={genre} items={[['All', tracks.length] as [string, number], ...genres]} onPick={setGenre} />
-          <p className="text-[11px] text-neutral-500">{order.length} in queue</p>
-          {!searching && letters.length > 1 && (
-            <div className="flex flex-wrap gap-0.5" role="group" aria-label="Jump to letter">
-              {letters.map((L) => <button key={L} type="button" onClick={() => jump(L)} className="min-w-[1.75rem] rounded border border-neutral-800 bg-neutral-900 px-1 py-1 text-xs text-neutral-200 hover:bg-neutral-800">{L}</button>)}
-            </div>
-          )}
-          <ol ref={listRef} className="max-h-[32rem] space-y-1 overflow-y-auto pr-1" aria-label="Queue (A to Z, grouped by artist)">
-            {groups.map((g, gi) => {
-              const row = (id: string, indent: boolean, letter?: string) => {
-                const t = byId.get(id); if (!t) return null;
-                const now = id === currentId;
-                return (
-                  <li key={id} ref={now ? nowRow : undefined} data-letter={letter}>
-                    <button type="button" onClick={() => playTrack(id)} aria-current={now}
-                      className={`w-full truncate rounded-md border px-3 py-2 text-left text-sm ${indent ? 'ml-3 w-[calc(100%-0.75rem)]' : ''} ${now ? 'border-[var(--ajn-accent)] bg-amber-500/20 font-semibold text-white' : 'border-neutral-800 bg-neutral-900 text-neutral-100 hover:bg-neutral-800'}`}>
-                      {indent ? t.title : <><span className={now ? 'text-amber-200' : 'text-neutral-400'}>{t.artist}</span> – {t.title}</>}
-                    </button>
-                  </li>
-                );
-              };
-              const first = gi === 0 || groups[gi - 1].letter !== g.letter;
-              if (g.ids.length === 1) return row(g.ids[0], false, first ? g.letter : undefined);
-              const open = searching || openKeys.has(g.key);
-              const hasNow = g.key === nowKey;
-              return (
-                <li key={g.key} data-letter={first ? g.letter : undefined}>
-                  <button type="button" onClick={() => toggleKey(g.key)} aria-expanded={open}
-                    className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm font-semibold ${hasNow ? 'border-[var(--ajn-accent)] text-white' : 'border-neutral-700 text-neutral-100'} bg-neutral-800 hover:bg-neutral-700`}>
-                    <span className="truncate">{g.label}</span>
-                    <span className="shrink-0 text-xs font-normal text-neutral-300">{g.ids.length} <span aria-hidden>{open ? '▴' : '▾'}</span></span>
+    <section aria-label="Music wall" className="w-full min-w-0 max-w-full overflow-x-hidden">
+      <div className="relative min-w-0">
+        {/* wide screens: video on the left (as big as the window height allows), Now playing on the right.
+            Narrow screens: stacked. The far-right strip stays free for the queue tab. */}
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:pr-12"
+          style={{ '--mw-video': 'min(66%, max(24rem, calc((100dvh - 13rem) * 16 / 9)))' } as React.CSSProperties}>
+          <div className="flex min-w-0 flex-col gap-2 lg:w-[var(--mw-video)] lg:shrink-0">
+            <header className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-semibold text-neutral-100">MUSIC WALL</h1>
+              <div className="ml-auto flex items-center gap-1" role="group" aria-label="Play mode">
+                {(['shuffle', 'order'] as const).map((m) => (
+                  <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m}
+                    className={`rounded-md border px-3 py-1 text-xs ${mode === m ? 'border-[var(--ajn-accent)] text-neutral-100' : 'border-neutral-700 text-neutral-400 hover:text-neutral-200'}`}>
+                    {m === 'shuffle' ? 'Shuffle' : 'In order'}
                   </button>
-                  {open && <ol className="mt-1 space-y-1">{g.ids.map((id) => row(id, true))}</ol>}
-                </li>
-              );
-            })}
-            {groups.length === 0 && <li className="px-2 py-1 text-sm text-neutral-400">No songs match.</li>}
-          </ol>
-        </aside>
+                ))}
+                <span className="ml-1 lg:hidden">
+                  <button type="button" onClick={qToggle} aria-expanded={qOpen} aria-controls="mw-queue-drawer"
+                    className="ck-key ck-key--sm">QUEUE <span aria-hidden>{qOpen ? '▴' : '▾'}</span></button>
+                </span>
+              </div>
+            </header>
+            <div className="bd-stage relative aspect-video w-full overflow-hidden rounded-xl border border-neutral-800 bg-black" data-testid="music-wall-player">
+              {(['A', 'B'] as const).map((k) => (
+                <iframe key={k} ref={k === 'A' ? doors.frameA : doors.frameB} src={frameSrc} title={`Music wall player ${k}`} tabIndex={locked ? -1 : undefined}
+                  className="absolute inset-0 h-full w-full border-0" style={{ zIndex: doors.front === k ? 2 : 1 }}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+              ))}
+              <DoorLeaves closed={doors.closed} label="UP NEXT" title={plateTitle} />
+              <ClickShield locked={locked} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
+              <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">
+                {!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}
+              </button>
+              <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
+              <button type="button" onClick={toggleSound} aria-pressed={soundOn} className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300">Door sound {soundOn ? 'on' : 'off'}</button>
+              <HoldLockButton locked={locked} onToggle={() => setLocked((v) => !v)} />
+              <span role="status" aria-live="polite" className="ml-2 text-xs text-neutral-400">{status === 'loading' ? 'Loading player…' : status} · {played} finished this session</span>
+            </div>
+            <p className="text-[11px] text-neutral-600" data-testid="music-wall-diag">{diag}</p>
+            {playerError && <p role="alert" className="text-sm text-amber-300">{playerError}</p>}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-2 lg:flex-1">
+            <div className="rounded-lg border border-neutral-800 bg-neutral-950 p-4 text-center sm:p-5">
+              <p className="text-sm uppercase tracking-wider text-neutral-400">Now playing</p>
+              <p className="mt-1 break-words text-3xl font-bold leading-tight text-neutral-100 sm:text-4xl xl:text-5xl">{current ? `${current.artist} – ${current.title}` : 'Press Start'}</p>
+              {current && <p className="mt-2 text-base text-neutral-400 sm:text-lg">{current.genre}</p>}
+              {upNext.length > 0 && (
+                <div className="mt-4 border-t border-neutral-800 pt-3">
+                  <p className="text-sm uppercase tracking-wider text-neutral-500">Up next</p>
+                  <ol className="mt-1 space-y-0.5">
+                    {upNext.map((t, i) => <li key={t.id} className={`truncate text-xl sm:text-2xl ${i === 0 ? 'text-neutral-100' : 'text-neutral-400'}`}>{t.artist} – {t.title}</li>)}
+                  </ol>
+                </div>
+              )}
+            </div>
+            {log.length > 0 && (
+              <details className="rounded-lg border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400" open>
+                <summary className="cursor-pointer text-neutral-300">Playback log ({log.length})</summary>
+                <ul className="mt-1 space-y-0.5">{log.map((l, i) => <li key={i}>{l.at} {l.text}</li>)}</ul>
+              </details>
+            )}
+          </div>
+        </div>
+
+        {/* slide-in queue on the far-right edge of the page, never over the video on wide screens */}
+        <div ref={qBox}
+          onPointerEnter={(e) => { if (e.pointerType === 'mouse') qHover(true); }}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') qHover(false); }}
+          className={`absolute inset-y-0 right-0 z-30 w-[min(26rem,92vw)] transition-transform duration-200 ease-out ${qOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+          <div className="absolute -left-9 top-2 hidden lg:block">
+            <button type="button" onClick={qToggle} aria-expanded={qOpen} aria-controls="mw-queue-drawer"
+              className="ck-key h-32 w-9 justify-center rounded-r-none px-0 py-2 [writing-mode:vertical-rl]">
+              <span className="text-xs tracking-widest">{qOpen ? 'CLOSE ▸' : '◂ QUEUE'}</span>
+            </button>
+          </div>
+          <aside id="mw-queue-drawer" aria-label="Queue" aria-hidden={!qOpen}
+            className={`flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-l-xl border border-r-0 border-neutral-800 bg-neutral-950/90 p-3 shadow-2xl backdrop-blur-md transition-[visibility] duration-200 ${qOpen ? 'visible' : 'invisible'}`}>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search artist or song…" aria-label="Search songs"
+              className="w-full rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-500" />
+            <GenreDrawer genre={genre} items={[['All', tracks.length] as [string, number], ...genres]} onPick={setGenre} />
+            <p className="text-[11px] text-neutral-500">{order.length} in queue</p>
+            {!searching && letters.length > 1 && (
+              <div className="flex flex-wrap gap-0.5" role="group" aria-label="Jump to letter">
+                {letters.map((L) => <button key={L} type="button" onClick={() => jump(L)} className="min-w-[1.6rem] rounded border border-neutral-800 bg-neutral-900 px-1 py-0.5 text-xs text-neutral-200 hover:bg-neutral-800">{L}</button>)}
+              </div>
+            )}
+          </aside>
+        </div>
       </div>
     </section>
   );

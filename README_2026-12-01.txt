@@ -1,0 +1,5 @@
+AJN drop-in 2026-12-01: Music Wall wide layout + slide-in queue, and the BARN DOORS test page.
+Drop over the 9:03 PM export. Overwrites: src/App.tsx, src/types.ts, src/components/Navigation.tsx, src/nav/lastView.ts,
+src/music-wall/MusicWallPage.tsx. New: src/barn-doors/*, public/barn-doors/*, public/audio/barn-doors/*.
+Checked: tsc --noEmit clean; npx tsx src/barn-doors/engine.test.ts -> 6 tests, 0 fail; vite build OK.
+Open the page at  #barn-doors  (also in the More menu as BARN DOORS).

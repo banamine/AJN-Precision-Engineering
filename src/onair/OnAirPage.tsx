@@ -20,6 +20,7 @@ import PanelCarousel from './PanelCarousel';
 import DeckPicture from './DeckPicture';
 import { loadLibraryAlbums, type LibAlbum } from './libraryTracks';
 import { useOnAirData } from './useOnAirData';
+import { useTickerSpeed } from './useTickerSpeed';
 import { useOnAirFiller, poolSize } from './useOnAirFiller';
 import { DEFAULT_BACKFILL } from './backfill';
 import { stageVirtualSize, isPortraitSize, type StageSize } from './stageSize';
@@ -376,6 +377,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
 
   const tickerText = fresh.map((h) => `${h.text} [${E.relativeAge(h.publishedMs, nowMs)}]`).join('   •   ');
   const tickerSecs = Math.max(45, Math.round(tickerText.length * 0.28));
+  const tickerSpeed = useTickerSpeed(tickerText);
   const gateVisible = !onAir;
   const canStart = list.length > 0;
   // No playable edition (server still building after a restart): keep asking every 10 s so nobody is stranded on the start screen.
@@ -487,8 +489,8 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
           </div>
           {tickerVisible && (
             <div className="frame-box frame-ticker" style={boxStyle(lay.ticker)}>
-              <span className="ticker-label">HEADLINES</span>
-              <div className="ticker-viewport"><span className="ticker-track onair-ticker" style={{ animationDuration: `${tickerSecs}s` }}>{tickerText}   •   {tickerText}</span></div>
+              <button type="button" className="ticker-label ticker-speed-btn" onClick={tickerSpeed.cycle} aria-label={`Headlines speed: ${tickerSpeed.label}. Click to change.`} title={`Speed: ${tickerSpeed.label} (click to change)`} data-testid="ticker-speed">HEADLINES{tickerSpeed.step > 0 && <span className="ticker-speed-tag">{tickerSpeed.label}</span>}</button>
+              <div className="ticker-viewport"><span ref={tickerSpeed.trackRef} className="ticker-track onair-ticker" style={{ animationDuration: `${tickerSpeed.secs ?? tickerSecs}s` }}>{tickerText}   •   {tickerText}</span></div>
             </div>
           )}
           {gateVisible && (
