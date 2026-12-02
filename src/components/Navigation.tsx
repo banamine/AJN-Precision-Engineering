@@ -187,7 +187,7 @@ export function Navigation({
         id="canonical-app-header"
         className="ajn-redesign-surface ajn-redesign-nav sticky top-0 z-40 w-full border-b border-neutral-800/80 bg-neutral-950/90 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-14 lg:h-[52px] w-full max-w-7xl 2xl:max-w-[1600px] items-center justify-between px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 lg:h-[52px] w-full max-w-7xl 2xl:max-w-[1920px] items-center justify-between px-3 sm:px-6 lg:px-8">
           {/* Brand & Badge */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
@@ -228,7 +228,7 @@ export function Navigation({
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={item.label}
                   title={item.label}
-                  className={`group relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-2 2xl:px-3.5 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)] cursor-pointer ${
+                  className={`group relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-2 2xl:px-2 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)] cursor-pointer ${
                     isActive
                       ? 'ck-key is-latched'
                       : 'ck-key'
@@ -281,7 +281,7 @@ export function Navigation({
                 aria-current={myLibraryActive ? 'page' : undefined}
                 onClick={(e) => menus.triggerClick('my-library', e)}
                 onKeyDown={(e) => menus.triggerKeyDown('my-library', e)}
-                className={`group relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-2 2xl:px-3.5 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)] cursor-pointer ck-key${myLibraryActive ? ' is-latched' : ''}`}
+                className={`group relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap px-2 2xl:px-2 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)] cursor-pointer ck-key${myLibraryActive ? ' is-latched' : ''}`}
               >
                 <Bookmark className={`h-4 w-4 ${myLibraryActive ? 'text-[var(--ajn-accent)]' : 'text-neutral-400'}`} />
                 <span className="hidden 2xl:inline">My Library</span>
@@ -331,7 +331,7 @@ export function Navigation({
                 aria-current={vaultActive ? 'page' : undefined}
                 onClick={(e) => menus.triggerClick('vault', e)}
                 onKeyDown={(e) => menus.triggerKeyDown('vault', e)}
-                className={`group relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-2 2xl:px-3.5 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)] cursor-pointer ${
+                className={`group relative flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-2 2xl:px-2 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)] cursor-pointer ${
                   vaultActive
                     ? 'ajn-nav-item-active'
                     : 'text-neutral-300 hover:bg-neutral-900 hover:text-neutral-100 border border-transparent'
@@ -455,7 +455,7 @@ export function Navigation({
                 type="button"
                 id="header-now-playing-pill"
                 onClick={() => onNavigate('player')}
-                className="hidden 2xl:flex min-h-[44px] items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900/90 py-1 pl-2.5 pr-3 text-xs text-neutral-300 transition hover:border-neutral-700 hover:text-white"
+                className="hidden min-[1900px]:flex min-h-[44px] items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900/90 py-1 pl-2.5 pr-3 text-xs text-neutral-300 transition hover:border-neutral-700 hover:text-white"
                 title={`Now Playing: ${nowPlaying.title}`}
               >
                 <span className="flex h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" />

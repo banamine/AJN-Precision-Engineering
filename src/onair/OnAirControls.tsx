@@ -29,6 +29,10 @@ const CSS = `
 .ob-fader-wrap{display:flex;flex-direction:column;gap:${u(4)};background:#0a0e14;padding:${u(8)};border-radius:${u(8)};border:1px solid #1e293b}
 .ob-fader{display:flex;align-items:center;gap:${u(8)};font-size:${u(12)};color:#cbd5e1;font-weight:700}
 .onair-controls .ob-fader input{flex:1;min-width:0;min-height:0;height:${u(22)};background:transparent;-webkit-appearance:none;appearance:none;margin:0}
+.ob-fader input::-webkit-slider-runnable-track{height:${u(6)};border-radius:${u(3)};border:1px solid #334155;background:linear-gradient(180deg,#0c101a,#2a3248)}
+.ob-fader input::-moz-range-track{height:${u(6)};border-radius:${u(3)};border:1px solid #334155;background:linear-gradient(180deg,#0c101a,#2a3248)}
+.ob-fader input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:${u(14)};height:${u(20)};margin-top:-${u(8)};border-radius:${u(3)};border:1px solid #04060b;background:linear-gradient(180deg,#cbd5e1 0%,#64748b 48%,#334155 52%,#1e293b 100%)}
+.ob-fader input::-moz-range-thumb{width:${u(14)};height:${u(20)};border-radius:${u(3)};border:1px solid #04060b;background:linear-gradient(180deg,#cbd5e1,#334155)}
 .ob-step-btn{width:${u(32)};height:${u(32)};border-radius:6px;background:#1e293b;border:1px solid #334155;color:#f8fafc;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:bold}
 .ob-step-btn:hover{background:#334155;border-color:#38bdf8}
 `;
