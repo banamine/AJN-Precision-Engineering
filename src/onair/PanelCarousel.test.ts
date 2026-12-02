@@ -9,13 +9,13 @@ test('long text pages keep every word', () => {
   assert.ok(p.length > 1 && p.every((x) => x.length <= PAGE_CHARS));
   assert.equal(p.join(' '), t);
 });
-test('dwell is at least 6 s and grows with length', () => { assert.equal(dwellFor('hi'), MIN_DWELL_MS); assert.equal(dwellFor('x'.repeat(200)), 14000); });
+test('dwell is at least 8 s and grows with length', () => { assert.equal(dwellFor('hi'), MIN_DWELL_MS); assert.equal(dwellFor('x'.repeat(200)), 18000); });
 test('pickPage is deterministic and shows each item in turn', () => {
   const items = ['alpha', 'bravo'];
   assert.equal(pickPage(items, 0)!.text, 'alpha');
-  assert.equal(pickPage(items, 5999)!.text, 'alpha');
-  assert.equal(pickPage(items, 6000)!.text, 'bravo');
-  assert.equal(pickPage(items, 12000)!.text, 'alpha');
-  assert.equal(pickPage(items, 6000)!.n, 2);
+  assert.equal(pickPage(items, 7999)!.text, 'alpha');
+  assert.equal(pickPage(items, 8000)!.text, 'bravo');
+  assert.equal(pickPage(items, 16000)!.text, 'alpha');
+  assert.equal(pickPage(items, 8000)!.n, 2);
 });
 test('empty list renders nothing', () => { assert.equal(pickPage([], 1), null); assert.equal(pickPage(['  '], 1), null); });

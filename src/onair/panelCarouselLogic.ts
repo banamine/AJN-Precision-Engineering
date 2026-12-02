@@ -1,8 +1,8 @@
 /* Build 13 logic (pure, testable): one full item at a time for text panels (Headlines, Digest). No ellipsis, no line cut-off.
- * Pure function of nowMs (no state, no timers of its own): dwell = max(6 s, 70 ms per character); text steps down in size for long items,
+ * Pure function of nowMs (no state, no timers of its own): dwell = max(8 s, 90 ms per character); text steps down in size for long items,
  * and anything over PAGE_CHARS is split into pages at word boundaries so every word is shown. */
-export const MIN_DWELL_MS = 6000;
-export const MS_PER_CHAR = 70;
+export const MIN_DWELL_MS = 8000;
+export const MS_PER_CHAR = 90;
 export const PAGE_CHARS = 220;
 
 export function pageText(text: string): string[] {

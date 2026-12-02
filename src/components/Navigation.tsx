@@ -187,7 +187,7 @@ export function Navigation({
         id="canonical-app-header"
         className="ajn-redesign-surface ajn-redesign-nav sticky top-0 z-40 w-full border-b border-neutral-800/80 bg-neutral-950/90 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-14 lg:h-[52px] w-full max-w-7xl 2xl:max-w-[1920px] items-center justify-between px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 lg:h-[52px] w-full max-w-7xl 2xl:max-w-[1920px] items-center justify-between px-3 sm:px-6 lg:px-4 min-[1600px]:px-8">
           {/* Brand & Badge */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button

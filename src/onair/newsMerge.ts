@@ -37,3 +37,17 @@ export function splitNews(all: readonly Headline[], nowMs: number, tickerHours: 
   const merged = dedupeNews(all);
   return { slide: withinHours(merged, nowMs, SLIDE_MAX_AGE_HOURS), ticker: withinHours(merged.filter((h) => !h.platform), nowMs, tickerHours) };
 }
+
+/** On Air Digest panel lines: the briefing stories first (as given), then the newest ticker headlines (RSS feeds, Citizen Free Press...) that are not already listed, up to `max` lines. */
+export function buildDigestLines(briefing: readonly string[], headlines: readonly Headline[], max = 12): string[] {
+  const lines = briefing.map((b) => `• ${b}`);
+  const seen = new Set(briefing.map((b) => b.trim().toLowerCase()));
+  for (const h of headlines) {
+    if (lines.length >= max) break;
+    const text = h.text.trim(); const key = text.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    lines.push(`• ${text}${h.source ? ` (${h.source})` : ''}`);
+  }
+  return lines;
+}

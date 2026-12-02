@@ -5,7 +5,7 @@ import { useDigest } from '../hooks/useDigest';
 import { AJN_PLAYOUT as E } from './engine.js';
 import { PREFS_KEY, defaultUnits, describeCode, forecastUrl, parseForecast, parsePrefs, placeLabel, tempUnit, toTemp, toWind, windUnit, type WeatherPlace, type WeatherReport } from '../utils/weather';
 import type { Edition } from '../utils/dailyEdition';
-import { splitNews } from './newsMerge';
+import { buildDigestLines, splitNews } from './newsMerge';
 import type { CityPhotoResponse, CityPhoto } from '../../server/cityPhotos';
 /** Same key the server uses for the city (see server/cityPhotos.ts CITY_CATEGORIES). */
 export const cityKeyOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -22,6 +22,7 @@ export interface OnAirData {
   digestStatus: 'loading' | 'ready' | 'error';
 }
 const WEATHER_POLL_MS = 15 * 60_000;
+const DIGEST_MAX_LINES = 12;
 /** The weather panel rotates through these cities (chosen by the owner), one at a time. */
 export const WEATHER_CITIES: readonly WeatherPlace[] = [
   { name: 'New York City', region: 'New York', country: 'United States', latitude: 40.7128, longitude: -74.006 },
@@ -173,7 +174,8 @@ export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMa
     return { headlines: ticker, newsItems: slide };
   }, [dig, extraNews, cfpNews, Math.floor(nowMs / 60_000), headlineMaxAgeHours]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const digestLines = useMemo(() => (dig?.briefing ?? []).slice(0, 4).map((b) => `• ${b.headline}`), [dig]);
+  /** Digest panel: the 4 briefing stories first, then the newest ticker headlines (RSS feeds and Citizen Free Press included), no repeats, up to DIGEST_MAX_LINES. */
+  const digestLines = useMemo(() => buildDigestLines((dig?.briefing ?? []).slice(0, 4).map((b) => b.headline), headlines, DIGEST_MAX_LINES), [dig, headlines]);
   const weatherLines = useMemo<string[] | null>(() => {
     if (!weather) return null;
     const { report: r, units, label } = weather; const c = r.current; const d0 = r.days[0];

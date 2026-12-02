@@ -41,7 +41,7 @@ import './onair.css';
 
 // One ticker only: the headlines run along the bottom, so there is no Headlines panel. "Still to come" replaces the old Missed shows and Around the clock panels.
 /** How long the large right-hand panel holds each of its contents before it crossfades to the next. */
-const BIG_PANEL_DWELL_MS = 30_000;
+const BIG_PANEL_DWELL_MS = 40_000;
 /* Board merge (2026-11-25): Last songs and Live now are inside the Now card and the music stage; Still to come duplicated Coming up; Homepage reel was never available. */
 const PANEL_CATALOG = ['Digest', 'Weather', 'On this day', 'Station ID card', 'Clock card', 'Show card'];
 const classicParams = DEFAULT_PARAMS;
@@ -343,7 +343,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     return (<>
       <div className="stage-main" style={{ background: '#0d1117', borderLeft: '2px solid #e06d3b', padding: '16px', minWidth: 0 }}>
         <div className="stage-hero-center"><div className="hero-stack"><div className="cover-row">
-          <div className="cover-box"><DeckPicture getEl={playout.activeVideo} fallback={<>{live && np.current?.artUrl ? <img key={np.current.artUrl} src={np.current.artUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <ShowArt label={live ? (cur.musicStation ?? '109') : 'Library'} mediaType="audio" src={live ? STATION_LOGO : undefined} className="h-full w-full" />}</>} /></div>
+          <div className="cover-box"><DeckPicture getEl={playout.activeVideo} fallback={<>{live && np.current?.artUrl ? <img key={np.current.artUrl} src={np.current.artUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <ShowArt label={live ? (cur.musicStation ?? '109') : 'Library'} mediaType="audio" src={live ? STATION_LOGO : undefined} bigIcon className="h-full w-full" />}</>} /></div>
           <div className="meta-col">
             <div className={`show-title ${fitClass(title)}`}>{title}</div>
             <div className="episode-title">{artist}</div>

@@ -262,7 +262,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
               <HoldLockButton locked={locked} onToggle={() => setLocked((v) => !v)} />
               <span role="status" aria-live="polite" className="ml-2 text-xs text-neutral-400">{status === 'loading' ? 'Loading player…' : status} · {played} finished this session</span>
             </div>
-            <p className="text-[11px] text-neutral-600" data-testid="music-wall-diag">{diag}</p>
+            {diag !== 'players: both ready' && <p className="text-[11px] text-neutral-600" data-testid="music-wall-diag">{diag}</p>}
             {playerError && <p role="alert" className="text-sm text-amber-300">{playerError}</p>}
           </div>
 
