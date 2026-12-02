@@ -360,3 +360,12 @@
   .ajn-screen-main { padding-bottom: 5rem; }
   .ajn-screen-main.ajn-has-dock { padding-bottom: 8rem; }
 }
+
+/* UI polish round 1 (2026-12-02): phones only. Bigger tap areas without changing how controls look. */
+@media (max-width: 767.98px) {
+  #mobile-bottom-nav > *, header button, header a[href] { box-sizing: border-box; min-height: 44px; min-width: 44px; }
+  .ajn-screen-main :is(button, a[href], [role="button"]):not(.absolute):not(.fixed):not(.sticky) { position: relative; }
+  .ajn-screen-main :is(button, a[href], [role="button"]):not(.absolute):not(.fixed):not(.sticky)::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
+}

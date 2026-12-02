@@ -377,7 +377,7 @@ export function HomeView({ onNavigate, onPlayProgram, nowPlaying, recentlyPlayed
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2"><TypePill type={item.mediaType} /><span className="text-[10px] text-neutral-500">Resume</span></span>
                         <span className="mt-1 block truncate text-sm font-semibold text-neutral-100 group-hover:text-sky-300">{item.title}</span>
-                        {item.subtitle && <span className="block truncate text-[11px] text-neutral-500">{item.subtitle}</span>}
+                        {item.subtitle && item.subtitle.trim().toLowerCase() !== String(item.title ?? '').trim().toLowerCase() && <span className="block truncate text-[11px] text-neutral-500">{item.subtitle}</span>}
                       </span>
                     </button>
                   </li>
@@ -405,7 +405,7 @@ export function HomeView({ onNavigate, onPlayProgram, nowPlaying, recentlyPlayed
                       <span className="min-w-0 flex-1">
                         <TypePill type={item.mediaType} />
                         <span className="mt-1 block truncate text-sm font-semibold text-neutral-100 group-hover:text-rose-300">{item.title}</span>
-                        {item.subtitle && <span className="block truncate text-[11px] text-neutral-500">{item.subtitle}</span>}
+                        {item.subtitle && item.subtitle.trim().toLowerCase() !== String(item.title ?? '').trim().toLowerCase() && <span className="block truncate text-[11px] text-neutral-500">{item.subtitle}</span>}
                       </span>
                     </button>
                   </li>

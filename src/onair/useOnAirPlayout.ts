@@ -15,6 +15,7 @@ import { denverParts } from '../utils/listenDayparts';
 import type { LibAlbum } from './libraryTracks';
 import type { MeterState } from './OnAirSpectrum';
 import { MusicFailover } from './musicFailover';
+import { TRACK_MIX_MS, mixedLengthsMs, trackMixDecision, trackMixGains } from './trackMix';
 
 export type DeckId = 'A' | 'B';
 export interface DeckState { id: DeckId; role: string; source: string; volume: number; ceiling: number; readyState: number; readyAtMs: number | null; playing: boolean; loadedItem: string | null; unlocked: boolean }
@@ -61,6 +62,11 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const logRef = useRef<LogEntry[]>([]);
   const eventsRef = useRef<Array<Record<string, unknown>>>([]);
   const decksRef = useRef<{ A: HTMLMediaElement; B: HTMLMediaElement } | null>(null);
+  // Song-to-song mixing: each deck has a spare element. The next song loads on the spare, then the two are blended and the deck points at the spare.
+  const mkRef = useRef<((id: DeckId) => HTMLMediaElement) | null>(null);
+  const spareRef = useRef<Record<DeckId, HTMLMediaElement | null>>({ A: null, B: null });
+  const prepRef = useRef<{ deck: DeckId; idx: number } | null>(null);
+  const mixRef = useRef<{ deck: DeckId; from: HTMLMediaElement; to: HTMLMediaElement; startMs: number } | null>(null);
   const metaRef = useRef<Record<DeckId, DeckMeta>>({ A: emptyMeta(), B: emptyMeta() });
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -148,6 +154,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       el.addEventListener('error', () => {
         const m = machineRef.current;
         if (!m || m.state === 'IDLE' || !el.getAttribute('src')) return;
+        if (decksRef.current && decksRef.current[id] !== el && !(mixRef.current && mixRef.current.deck === id && mixRef.current.to === el)) return; // a spare or a song that is being blended out: not the deck's voice
         if (el.src === SILENT_WAV) return;
         // A music source that refuses CORS reading is retried once without it: it must still play, only the meter goes off.
         // Planner library blocks: one bad song is skipped; two in a row switch the rest of the block (and the next blocks, for a while) to a visible Live 109 backup.
@@ -185,10 +192,11 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       el.addEventListener('ended', () => {
         const m = machineRef.current;
         if (!m || m.state === 'IDLE' || m.activeDeck !== id) return;
+        if (decksRef.current && decksRef.current[id] !== el) return; // the song that was blended out (or a spare) ending is not the deck ending
         const meta = metaRef.current[id];
-        // A library music block plays several tracks back to back on the same deck.
+        // A library music block plays several tracks back to back on the same deck. (When the next song was ready it was already blended in before this point; this is the fallback.)
         if (meta.kind === 'library' && meta.trackIdx + 1 < meta.tracks.length && m.activeSegment?.type === 'music' && m.musicExitMs !== null && Date.now() < m.musicExitMs - 3000) {
-          meta.trackIdx += 1; el.src = toPlayableSrc(meta.tracks[meta.trackIdx].src); el.load(); void el.play().catch(() => undefined);
+          meta.trackIdx += 1; prepRef.current = null; el.src = toPlayableSrc(meta.tracks[meta.trackIdx].src); el.load(); void el.play().catch(() => undefined);
           return;
         }
         eventsRef.current.push({ type: 'ENDED' });
@@ -205,11 +213,36 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       });
       return el;
     };
+    mkRef.current = mk;
     decksRef.current = { A: mk('A'), B: mk('B') };
     return decksRef.current;
   }, [attachMeter, pushLog]);
 
+  const getSpare = useCallback((id: DeckId): HTMLMediaElement => {
+    ensureDecks();
+    if (!spareRef.current[id] && mkRef.current) spareRef.current[id] = mkRef.current(id);
+    return spareRef.current[id] as HTMLMediaElement;
+  }, [ensureDecks]);
+
+  /** Empty a spare so it holds no song and downloads nothing. */
+  const clearEl = (el: HTMLMediaElement | null): void => { if (!el) return; try { el.pause(); el.removeAttribute('src'); el.load(); } catch { /* element gone */ } };
+
+  /** A pre-loaded next song is only valid for the deck and song it was prepared for: drop it when the deck changes job. */
+  const dropPrep = useCallback((id: DeckId): void => {
+    if (prepRef.current && prepRef.current.deck === id) { prepRef.current = null; clearEl(spareRef.current[id]); }
+  }, []);
+
+  /** End of a blend: the outgoing song is silent and stops; its element becomes the deck's spare. */
+  const finishMix = useCallback((): void => {
+    const mix = mixRef.current; if (!mix) return;
+    mixRef.current = null;
+    mix.from.volume = 0; clearEl(mix.from);
+    spareRef.current[mix.deck] = mix.from;
+  }, []);
+
   const loadSegmentOn = useCallback((deckId: DeckId, seg: Segment, source: MusicSource, ops: string[] | null): void => {
+    if (mixRef.current && mixRef.current.deck === deckId) finishMix();
+    dropPrep(deckId);
     const decks = ensureDecks(), el = decks[deckId], meta = metaRef.current[deckId];
     const m = machineRef.current;
     el.pause(); el.removeAttribute('src');
@@ -231,7 +264,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       const tracks = seg.plannedTracks?.length ? seg.plannedTracks : blockTracksFor(seg);
       meta.kind = 'library'; meta.tracks = tracks; meta.planned = !!seg.plannedTracks?.length;
       if (!tracks.length) { if (m) { m.libraryUnreachable = true; } pushLog(Date.now(), 'library: no playable tracks for this block'); return; }
-      if (m && seg.id === m.activeSegment?.id) m.trackLengthsMs = tracks.map((t) => t.durationMs);
+      if (m && seg.id === m.activeSegment?.id) m.trackLengthsMs = mixedLengthsMs(tracks.map((t) => t.durationMs));
       el.src = toPlayableSrc(tracks[0].src);
     } else {
       meta.kind = 'live'; meta.planned = !!seg.plannedSource; meta.backup = seg.plannerKind === 'backup'; meta.station = seg.musicStation;
@@ -242,9 +275,11 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     const list = ops ?? [];
     if (list.indexOf('playMutedAtVolume0') !== -1) { el.volume = 0; el.muted = true; meta.mutedUntilAudible = true; void el.play().catch(() => undefined); }
     el.load();
-  }, [blockTracksFor, ensureDecks, pushLog]);
+  }, [blockTracksFor, ensureDecks, pushLog, finishMix, dropPrep]);
 
   const teardown = useCallback((deckId: DeckId): void => {
+    if (mixRef.current && mixRef.current.deck === deckId) finishMix();
+    dropPrep(deckId);
     const el = ensureDecks()[deckId];
     for (const op of E.teardownOps(deckId) as string[]) {
       if (op === 'pause') el.pause();
@@ -252,7 +287,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       else if (op === 'load') el.load();
     }
     metaRef.current[deckId] = emptyMeta();
-  }, [ensureDecks]);
+  }, [ensureDecks, finishMix, dropPrep]);
 
   const applyActions = useCallback((actions: EngineAction[], m: Machine, ros: Segment[], nowMs: number): void => {
     const decks = ensureDecks();
@@ -308,7 +343,14 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       const shaped = d.ceiling > 0 ? equalPowerLevel(d.volume / d.ceiling) : 1;
       const learned = d.ceiling > 0 && lv.key ? lv.applied : d.ceiling > 0 ? d.ceiling : 1;
       const vol = AUTO_LEVEL ? clamp01((d.ceiling > 0 && lv.key ? shaped * lv.applied : d.ceiling > 0 ? shaped * d.ceiling : d.volume) * trimNow * masterRef.current) : deckOutput(d.ceiling > 0 ? shaped : d.volume, learned, trimNow, masterRef.current);
-      if (Math.abs(el.volume - vol) > 0.001) el.volume = vol;
+      // Song-to-song blend: the incoming song rises and the outgoing falls on the same equal-power curve, both under the deck's level.
+      const mix = mixRef.current;
+      if (mix && mix.deck === id) {
+        const g = trackMixGains(Date.now() - mix.startMs);
+        const vin = clamp01(vol * g.incoming), vout = clamp01(vol * g.outgoing);
+        if (Math.abs(el.volume - vin) > 0.001) el.volume = vin;
+        if (Math.abs(mix.from.volume - vout) > 0.001) mix.from.volume = vout;
+      } else if (Math.abs(el.volume - vol) > 0.001) el.volume = vol;
       if (vol > 0 && meta.mutedUntilAudible) { el.muted = false; meta.mutedUntilAudible = false; }
       if (d.playing && el.paused && el.getAttribute('src')) void el.play().catch(() => undefined);
     });
@@ -333,7 +375,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     // A new music block: tell the engine how long the block's real tracks are, so its exit plan lands on a track boundary.
     if (m.segmentId !== prevActive && m.activeSegment?.type === 'music') {
       const meta = metaRef.current[m.activeDeck];
-      if (meta.kind === 'library' && meta.tracks.length) m.trackLengthsMs = meta.tracks.map((t) => t.durationMs);
+      if (meta.kind === 'library' && meta.tracks.length) m.trackLengthsMs = mixedLengthsMs(meta.tracks.map((t) => t.durationMs));
       const mode = m.activeSegment.plannedSource ?? m.blockSourceOverride ?? m.musicSource;
       if (meta.kind !== 'library') m.trackLengthsMs = null;
       const ex = E.musicExitAtMs(m.activeSegment.startMs, E.paramsForSegment(m.activeSegment, m.params), m.songChangeTimesMs || [], m.feedStale, mode, m.trackLengthsMs);
@@ -387,11 +429,36 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       const sbDeck = m.decks[m.activeDeck === 'A' ? 'B' : 'A'];
       if (el && !el.paused && el.currentTime >= m.activeSegment.endOffsetSec - 0.05 && (sbDeck.readyState >= 3 || el.currentTime >= m.activeSegment.endOffsetSec + 20)) { stopSentRef.current = m.segmentId; eventsRef.current.push({ type: 'ENDED' }); pushLog(nowMs, `planned stop at ${Math.round(m.activeSegment.endOffsetSec)} s`); }
     }
+    // Library music: blend each song into the next on the deck's spare element so there is no gap between songs.
+    {
+      const id = m.activeDeck, meta = metaRef.current[id], decks = decksRef.current;
+      if (mixRef.current) { if (mixRef.current.deck !== id || trackMixGains(nowMs - mixRef.current.startMs).done) finishMix(); }
+      else if (decks && m.state === 'PLAYING' && m.activeSegment?.type === 'music' && meta.kind === 'library' && meta.trackIdx + 1 < meta.tracks.length) {
+        const el = decks[id];
+        if (!el.paused && Number.isFinite(el.duration) && el.duration > 0) {
+          const nextIdx = meta.trackIdx + 1;
+          const prep = prepRef.current && prepRef.current.deck === id && prepRef.current.idx === nextIdx ? prepRef.current : null;
+          const spare = getSpare(id);
+          const act = trackMixDecision({ remainingMs: (el.duration - el.currentTime) * 1000, hasNext: true, msToBlockExit: m.musicExitMs === null ? null : m.musicExitMs - nowMs, mixing: false, prepared: !!prep, spareReady: spare.readyState >= 3 });
+          if (act === 'prep') {
+            clearEl(spare); spare.crossOrigin = 'anonymous'; spare.volume = 0; spare.preload = 'auto';
+            spare.src = toPlayableSrc(meta.tracks[nextIdx].src); spare.load(); prepRef.current = { deck: id, idx: nextIdx };
+          } else if (act === 'start') {
+            meta.trackIdx = nextIdx; prepRef.current = null;
+            spare.volume = 0; spare.muted = false;
+            mixRef.current = { deck: id, from: el, to: spare, startMs: nowMs };
+            decks[id] = spare; spareRef.current[id] = null;
+            void spare.play().catch(() => undefined);
+            pushLog(nowMs, `library: blending into song ${nextIdx + 1} of ${meta.tracks.length} (${TRACK_MIX_MS / 1000} s)`);
+          }
+        }
+      }
+    }
     const queued = eventsRef.current.splice(0, eventsRef.current.length);
     for (const e of queued) runEngine(e, nowMs);
     runEngine(undefined, nowMs);
     setFrame((n) => n + 1);
-  }, [opts.albumsFailed, params.watchdogSec, runEngine, attachMeter, ensureMeter]);
+  }, [opts.albumsFailed, params.watchdogSec, runEngine, attachMeter, ensureMeter, finishMix, getSpare, pushLog]);
 
   const startInner = useCallback((): void => {
     const decks = ensureDecks();
@@ -402,6 +469,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     opts.onStart?.();
     // Unlock deck B inside this click (deck A is unlocked by its own real play below) so later programmatic plays are allowed (Safari/iOS need it per element).
     { const b = decks.B; b.src = SILENT_WAV; void b.play().then(() => { b.pause(); b.removeAttribute('src'); }).catch(() => undefined); }
+    // The spare elements used for song-to-song blends need the same unlock, or Safari/iOS refuses their later programmatic play().
+    (['A', 'B'] as DeckId[]).forEach((id) => { const sp = getSpare(id); sp.src = SILENT_WAV; void sp.play().then(() => { sp.pause(); sp.removeAttribute('src'); }).catch(() => undefined); });
     const probe = decks.A; probe.volume = 0.5;
     const mode = E.volumeWritable({ writable: true, target: 0.5, afterSet: probe.volume }).mode as 'crossfade' | 'hard-cut';
     const nowMs = Date.now();
@@ -425,7 +494,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     machineRef.current = out.machine; rosRef.current = out.runOfShow;
     if (seg.type === 'music') {
       const meta = metaRef.current.A;
-      if (meta.kind === 'library' && meta.tracks.length) out.machine.trackLengthsMs = meta.tracks.map((t) => t.durationMs);
+      if (meta.kind === 'library' && meta.tracks.length) out.machine.trackLengthsMs = mixedLengthsMs(meta.tracks.map((t) => t.durationMs));
       const ex = E.musicExitAtMs(seg.startMs, E.paramsForSegment(seg, params), [], false, seg.plannedSource ?? params.musicSource, out.machine.trackLengthsMs);
       out.machine.musicExitMs = ex.exitAtMs; out.machine.musicExitReason = ex.reason;
     }
@@ -434,7 +503,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     syncAudio(out.machine);
     setStarted(true);
     if (timerRef.current === null) timerRef.current = window.setInterval(step, params.tickMs);
-  }, [applyActions, ensureDecks, ensureMeter, loadSegmentOn, makeMachine, opts, params, pushLog, step, syncAudio]);
+  }, [applyActions, ensureDecks, ensureMeter, getSpare, loadSegmentOn, makeMachine, opts, params, pushLog, step, syncAudio]);
 
   const start = useCallback((): void => {
     setStartError(null);
@@ -448,7 +517,9 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const stop = useCallback((): void => {
     if (timerRef.current !== null) { window.clearInterval(timerRef.current); timerRef.current = null; }
     const decks = decksRef.current;
-    if (decks) (['A', 'B'] as DeckId[]).forEach((id) => { decks[id].pause(); decks[id].removeAttribute('src'); decks[id].load(); });
+    if (decks) (['A', 'B'] as DeckId[]).forEach((id) => { decks[id].pause(); decks[id].removeAttribute('src'); decks[id].load(); clearEl(spareRef.current[id]); });
+    if (mixRef.current) { clearEl(mixRef.current.from); mixRef.current = null; }
+    prepRef.current = null;
     metaRef.current = { A: emptyMeta(), B: emptyMeta() };
     if (tapRef.current) { try { tapRef.current.node.disconnect(); } catch { /* gone */ } tapRef.current = null; }
     attemptRef.current = null; setMeterState('idle'); machineRef.current = null; setStarted(false);

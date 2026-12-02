@@ -1,2 +1,2 @@
 /** Shown at the bottom of the More menus so a screenshot or an audit says which drop-in is live. Bumped by hand with each drop-in; not telemetry. */
-export const BUILD_LABEL = 'Build 2026-11-15 · batch 6';
+export const BUILD_LABEL = 'Build 2026-12-02 · On Air song mix';

@@ -49,6 +49,7 @@ export function useCloudSync({ favorites, setFavorites, watchLater, setWatchLate
 
   const runSync = useCallback(async () => {
     const backend = backendRef.current; if (!backend) return;
+    console.debug('[ajn-sync] runSync', Date.now());
     if (runningRef.current) { againRef.current = true; return; }
     runningRef.current = true; setPhase('syncing'); setError(null);
     try {
@@ -79,6 +80,7 @@ export function useCloudSync({ favorites, setFavorites, watchLater, setWatchLate
   }, [persist, setFavorites, setWatchLater, setHistory]);
 
   const attach = useCallback(async () => {
+    console.debug('[ajn-sync] attach', Date.now());
     const { getFirebase, createFirestoreBackend, watchAuth } = await import('../sync/cloudBackend');
     const { db } = getFirebase();
     unsubRef.current?.();

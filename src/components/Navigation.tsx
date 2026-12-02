@@ -290,7 +290,7 @@ export function Navigation({
               </button>
               {myLibraryOpen && (
                 <div className="absolute left-0 top-full z-50 w-56 pt-2">
-                  <div id="nav-menu-my-library" role="menu" aria-label="My Library" className="rounded-xl border border-neutral-800 bg-neutral-950/95 p-1.5 shadow-xl backdrop-blur-md">
+                  <div id="nav-menu-my-library" role="menu" aria-label="My Library" className="rounded-xl border border-neutral-800 bg-neutral-950 p-1.5 shadow-xl backdrop-blur-md">
                     {MY_LIBRARY_ITEMS.map((item) => {
                       const Icon = item.icon;
                       const isActive = activeDestination === item.id;
@@ -343,7 +343,7 @@ export function Navigation({
               </button>
               {vaultOpen && (
                 <div className="absolute right-0 top-full z-50 w-[30rem] max-w-[calc(100vw-1rem)] pt-2">
-                  <div id="nav-menu-vault" role="menu" aria-label="More" className="grid grid-cols-2 gap-x-1 rounded-xl border border-neutral-800 bg-neutral-950/95 p-1.5 shadow-xl backdrop-blur-md">
+                  <div id="nav-menu-vault" role="menu" aria-label="More" className="grid grid-cols-2 gap-x-1 rounded-xl border border-neutral-800 bg-neutral-950 p-1.5 shadow-xl backdrop-blur-md">
                     {VAULT_GROUPS.map((group) => (
                       <div key={group.label} role="group" aria-label={group.label} className="flex flex-col">
                         <div aria-hidden="true" className="px-3 pb-1 pt-1.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500">{group.label}</div>
@@ -519,7 +519,7 @@ export function Navigation({
             <span className="whitespace-nowrap text-[10px] sm:text-[11px] leading-tight font-medium">More</span>
           </button>
           {mobileMoreOpen && createPortal(
-            <div ref={mobileSheetRef} role="menu" aria-label="More" className="fixed bottom-[4.5rem] right-2 z-[70] w-60 rounded-xl border border-neutral-800 bg-neutral-950/95 p-1.5 shadow-xl backdrop-blur-md">
+            <div ref={mobileSheetRef} role="menu" aria-label="More" className="fixed bottom-[4.5rem] right-2 z-[70] w-60 rounded-xl border border-neutral-800 bg-neutral-950 p-1.5 shadow-xl backdrop-blur-md">
               {MOBILE_MORE_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (

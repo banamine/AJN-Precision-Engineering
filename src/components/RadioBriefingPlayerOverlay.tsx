@@ -47,7 +47,7 @@ export function RadioBriefingPlayerOverlay({ stationId, logoUrl, playing = false
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {digest?.updatedAt && (
-                <span className="text-right text-[11px] text-neutral-300">
+                <span className="text-right text-xs md:text-[11px] text-neutral-300">
                   Updated {timeLabel(digest.updatedAt)}
                 </span>
               )}
@@ -70,7 +70,7 @@ export function RadioBriefingPlayerOverlay({ stationId, logoUrl, playing = false
             <NewsTicker news={news} />
           </div>
 
-          {notice && <p role="status" className="ajr-status m-0 shrink-0 text-[10px]">{notice.text}</p>}
+          {notice && <p role="status" className="ajr-status m-0 shrink-0 text-xs md:text-[10px]">{notice.text}</p>}
 
           <div
             ref={boxRef}
@@ -99,7 +99,7 @@ export function RadioBriefingPlayerOverlay({ stationId, logoUrl, playing = false
                   {block.theme ? ` · ${block.theme.toUpperCase()}` : ""}
                 </span>
                 <strong className="!text-xs">{block.headline}</strong>
-                {block.summary && <p className="!text-[11px] !leading-snug">{block.summary}</p>}
+                {block.summary && <p className="!text-xs md:!text-[11px] !leading-snug">{block.summary}</p>}
               </article>
             ))}
 
@@ -119,7 +119,7 @@ export function RadioBriefingPlayerOverlay({ stationId, logoUrl, playing = false
                 <span className="ajr-news-body !gap-1">
                   <span className="ajr-news-meta">{item.source.toUpperCase()}</span>
                   <span className="ajr-news-title !text-xs !leading-snug">{item.title}</span>
-                  {item.excerpt && <span className="ajr-news-excerpt !text-[10px] !leading-snug">{item.excerpt}</span>}
+                  {item.excerpt && <span className="ajr-news-excerpt !text-xs md:!text-[10px] !leading-snug">{item.excerpt}</span>}
                 </span>
               </a>
             ))}

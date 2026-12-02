@@ -227,7 +227,7 @@ export function EpgProgramBlock({
       )}
       {timelineLabel && (
         <span
-          className={`relative z-10 mb-0.5 inline-flex w-fit max-w-full min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider ${
+          className={`relative z-10 mb-0.5 inline-flex w-fit max-w-full min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-xs md:text-[10px] font-semibold uppercase tracking-wider ${
             timelineLabel === "In Rotation" ? "text-neutral-300" : mediaType === "audio" ? "text-amber-400" : "text-sky-400"
           }`}
         >
@@ -238,7 +238,7 @@ export function EpgProgramBlock({
           />
           <span className="min-w-0 truncate">{timelineLabel}</span>
           {mediaType !== "audio" && !isLiveStream(program) && (
-            <span data-testid="replay-tag" className="shrink-0 rounded bg-neutral-700/70 px-1 py-px text-[9px] font-bold tracking-wide text-neutral-200">
+            <span data-testid="replay-tag" className="shrink-0 rounded bg-neutral-700/70 px-1 py-px text-xs md:text-[9px] font-bold tracking-wide text-neutral-200">
               REPLAY
             </span>
           )}
@@ -260,13 +260,13 @@ export function EpgProgramBlock({
         <span className="relative z-10 truncate font-semibold text-neutral-100 group-hover:text-white">{displayProgramTitle}</span>
       </span>
       {program.description && width >= DESCRIPTION_MIN_BLOCK_PX && (
-        <span className="relative z-10 truncate text-[10px] text-neutral-400">{program.description}</span>
+        <span className="relative z-10 truncate text-xs md:text-[10px] text-neutral-400">{program.description}</span>
       )}
       {aired && (
         <span
           data-testid="epg-aired-time"
           title={aired.tooltip}
-          className="relative z-10 truncate text-[10px] font-medium text-amber-200"
+          className="relative z-10 truncate text-xs md:text-[10px] font-medium text-amber-200"
         >
           {aired.label}
         </span>
@@ -346,7 +346,7 @@ const MemoStationRow = memo(function MemoStationRow({
         <span
           data-testid="station-number"
           title={`Station ${stationNumber}`}
-          className="w-8 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-neutral-400"
+          className="w-8 shrink-0 text-right font-mono text-xs md:text-[11px] font-semibold tabular-nums text-neutral-400"
         >
           {stationLabel(stationNumber)}
         </span>
@@ -422,7 +422,7 @@ const MemoStationRow = memo(function MemoStationRow({
       {matchedShowTitle !== undefined && (
         <span
           data-testid="matched-show"
-          className="mt-0.5 truncate pl-10 text-[10px] text-sky-300"
+          className="mt-0.5 truncate pl-10 text-xs md:text-[10px] text-sky-300"
           title={cleanAjnDisplayTitle(matchedShowTitle)}
         >
           ↳ {cleanAjnDisplayTitle(matchedShowTitle)}
@@ -432,12 +432,12 @@ const MemoStationRow = memo(function MemoStationRow({
         {channel.highlight === "must-listen" && (
           <span
             data-testid="must-listen-badge"
-            className="shrink-0 rounded bg-fuchsia-500 px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wider text-white shadow shadow-fuchsia-500/40"
+            className="shrink-0 rounded bg-fuchsia-500 px-1.5 py-px text-xs md:text-[9px] font-extrabold uppercase tracking-wider text-white shadow shadow-fuchsia-500/40"
           >
             ★ Must listen
           </span>
         )}
-        <span className="truncate font-mono text-[10px] text-neutral-400" title={channel.group || undefined}>
+        <span className="truncate font-mono text-xs md:text-[10px] text-neutral-400" title={channel.group || undefined}>
           {channel.group || (isAudio ? "Audio Stream" : "Video Feed")}
         </span>
       </div>
@@ -445,7 +445,7 @@ const MemoStationRow = memo(function MemoStationRow({
         <span
           data-testid="news-stale-banner"
           title={newsFreshnessMessage}
-          className={`mt-0.5 truncate pl-10 text-[9px] font-medium ${
+          className={`mt-0.5 truncate pl-10 text-xs md:text-[9px] font-medium ${
             newsFreshness?.state === "stale" ? "text-amber-300" : "text-neutral-400"
           }`}
         >
@@ -565,7 +565,7 @@ const MemoTimelineRow = memo(function MemoTimelineRow({
                 onClick={() => {
                   void onEnsureChannelRows(channel.id);
                 }}
-                className="shrink-0 rounded border border-sky-600/70 bg-sky-950/60 px-2 py-1 text-[11px] font-semibold not-italic text-sky-100 hover:bg-sky-900/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
+                className="shrink-0 rounded border border-sky-600/70 bg-sky-950/60 px-2 py-1 text-xs md:text-[11px] font-semibold not-italic text-sky-100 hover:bg-sky-900/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
               >
                 Load episodes
               </button>
@@ -636,7 +636,7 @@ const MemoTimelineRow = memo(function MemoTimelineRow({
         <div
           role="status"
           data-channel-row-loading={channel.id}
-          className="absolute right-2 top-1 z-30 inline-flex items-center gap-1 rounded border border-sky-700/60 bg-neutral-950/95 px-2 py-1 text-[10px] text-sky-200"
+          className="absolute right-2 top-1 z-30 inline-flex items-center gap-1 rounded border border-sky-700/60 bg-neutral-950/95 px-2 py-1 text-xs md:text-[10px] text-sky-200"
         >
           <span className="h-2 w-2 animate-pulse rounded-full bg-sky-300" />
           {playNowLoading ? "Loading current program…" : "Loading full schedule…"}
@@ -646,7 +646,7 @@ const MemoTimelineRow = memo(function MemoTimelineRow({
         <div
           role="alert"
           data-channel-row-error={channel.id}
-          className="absolute right-2 top-1 z-30 inline-flex items-center gap-1.5 rounded border border-amber-700/70 bg-neutral-950/95 px-2 py-1 text-[10px] text-amber-200"
+          className="absolute right-2 top-1 z-30 inline-flex items-center gap-1.5 rounded border border-amber-700/70 bg-neutral-950/95 px-2 py-1 text-xs md:text-[10px] text-amber-200"
         >
           <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>{playNowStatus === "load-error" ? "Could not load the current program." : "Full schedule unavailable."}</span>
@@ -671,7 +671,7 @@ const MemoTimelineRow = memo(function MemoTimelineRow({
         <div
           role="alert"
           data-play-live-no-current={channel.id}
-          className="absolute right-2 top-1 z-30 inline-flex items-center gap-1.5 rounded border border-amber-700/70 bg-neutral-950/95 px-2 py-1 text-[10px] text-amber-200"
+          className="absolute right-2 top-1 z-30 inline-flex items-center gap-1.5 rounded border border-amber-700/70 bg-neutral-950/95 px-2 py-1 text-xs md:text-[10px] text-amber-200"
         >
           <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span>No current program was found in the full schedule.</span>
@@ -1554,14 +1554,14 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
             onClick={() => setOnNowOnly((v) => !v)}
             data-testid="epg-on-now"
             title="Only channels with a program on right now"
-            className={`flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
+            className={`flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs md:text-[11px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${
               onNowOnly ? "border-red-500/70 bg-red-500/20 text-red-100" : "border-neutral-700 text-neutral-300 hover:bg-neutral-800"
             }`}
           >
             <span className={`h-2 w-2 rounded-full ${onNowOnly ? "animate-pulse bg-red-400" : "bg-neutral-500"}`} />
             On now
           </button>
-          <span role="status" aria-live="polite" data-testid="epg-result-count" className="shrink-0 text-[11px] tabular-nums text-neutral-400">
+          <span role="status" aria-live="polite" data-testid="epg-result-count" className="shrink-0 text-xs md:text-[11px] tabular-nums text-neutral-400">
             {filtered.rows.length === numbered.length ? `${numbered.length} channels` : `${filtered.rows.length} of ${numbered.length}`}
           </span>
         </div>
@@ -1574,7 +1574,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
                 aria-pressed={category === c.id}
                 onClick={() => setCategory(c.id)}
                 data-category={c.id}
-                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:px-3.5 [@media(pointer:coarse)]:text-xs ${
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs md:text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:px-3.5 [@media(pointer:coarse)]:text-xs ${
                   category === c.id
                     ? "border-amber-500/70 bg-amber-500/15 text-amber-100"
                     : "border-neutral-700/80 bg-neutral-950/60 text-neutral-300 hover:border-amber-500/45 hover:bg-amber-500/10 hover:text-amber-50"
@@ -1586,12 +1586,12 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
           </div>
         )}
         {guideId === "classic-tv" && hasQuery && titleSearchState === "loading" && (
-          <p role="status" data-testid="classic-title-search-loading" className="text-[11px] text-sky-200">
+          <p role="status" data-testid="classic-title-search-loading" className="text-xs md:text-[11px] text-sky-200">
             Searching all Classic TV program titles…
           </p>
         )}
         {guideId === "classic-tv" && hasQuery && titleSearchState === "error" && (
-          <p role="alert" data-testid="classic-title-search-error" className="flex items-center gap-2 text-[11px] text-amber-200">
+          <p role="alert" data-testid="classic-title-search-error" className="flex items-center gap-2 text-xs md:text-[11px] text-amber-200">
             <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Full title search unavailable; results include channel names and currently loaded rows only.
             <button
@@ -1641,7 +1641,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
               data-testid={`epg-view-${tab.id}`}
               aria-pressed={viewMode === tab.id}
               onClick={() => setViewMode(tab.id)}
-              className={`cursor-pointer rounded-md px-2.5 py-0.5 text-[11px] font-semibold transition ${
+              className={`cursor-pointer rounded-md px-2.5 py-0.5 text-xs md:text-[11px] font-semibold transition ${
                 viewMode === tab.id ? "bg-sky-500/25 text-sky-100" : "text-neutral-400 hover:text-neutral-200"
               }`}
             >
@@ -1665,7 +1665,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
               data-testid={`epg-day-${day.id}`}
               aria-pressed={selectedDay === day.id}
               onClick={() => setSelectedDay(day.id)}
-              className={`cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+              className={`cursor-pointer rounded-md px-2 py-0.5 text-xs md:text-[10px] font-semibold transition ${
                 selectedDay === day.id ? "bg-neutral-800 text-neutral-100" : "text-neutral-400 hover:text-neutral-200"
               }`}
             >
@@ -1674,7 +1674,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
           ))}
         </div>
 
-        <span className="mr-auto text-[11px] text-neutral-400">
+        <span className="mr-auto text-xs md:text-[11px] text-neutral-400">
           {hourLabel(win.startHour)} – {hourLabel(win.endHour)} (PT) · follows the red line
         </span>
 
@@ -1694,7 +1694,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
               onClick={() => setPanStart(null)}
               aria-label="Jump to now"
               title="Jump to now"
-              className={`cursor-pointer rounded border px-1.5 text-[10px] font-semibold uppercase ${
+              className={`cursor-pointer rounded border px-1.5 text-xs md:text-[10px] font-semibold uppercase ${
                 panStart === null ? "border-red-500/50 text-red-300" : "border-neutral-600 text-neutral-200 hover:bg-neutral-800"
               }`}
             >
@@ -1713,7 +1713,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
               aria-label="Hours shown"
               value={preferredHours ?? "auto"}
               onChange={(e) => setPreferredHours(e.target.value === "auto" ? null : Number(e.target.value))}
-              className="h-6 cursor-pointer rounded border border-neutral-700 bg-neutral-900 px-1 text-[10px] text-neutral-300"
+              className="h-6 cursor-pointer rounded border border-neutral-700 bg-neutral-900 px-1 text-xs md:text-[10px] text-neutral-300"
             >
               <option value="auto">Auto</option>
               <option value="3">3h</option>

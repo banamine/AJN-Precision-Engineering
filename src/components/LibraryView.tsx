@@ -212,7 +212,7 @@ export function LibraryView({ onPlayProgram }: LibraryViewProps) {
         {heat?.map((c) => (
           <button key={c.categoryId} type="button" id={`lib-cat-btn-${c.categoryId}`} disabled={c.total === 0}
             onClick={() => { setCategory(c.categoryId); setShowId(''); setDecade(null); setShowFavorites(false); }}
-            className={`rounded-full px-4 py-1.5 text-xs font-medium disabled:opacity-40 ${category === c.categoryId && !showFavorites ? 'bg-emerald-500 text-neutral-950 font-semibold' : 'border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-neutral-200'}`}>
+            className={`rounded-full px-4 py-1.5 text-xs font-medium disabled:opacity-60 ${category === c.categoryId && !showFavorites ? 'bg-emerald-500 text-neutral-950 font-semibold' : 'border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-neutral-200'}`}>
             {c.categoryId === 'soaps' && <Tv className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}{c.label} ({c.total})
           </button>
         ))}
