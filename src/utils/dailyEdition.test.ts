@@ -39,7 +39,7 @@ test('show rules come from podcastSources.json: 19 daily shows in the owner\'s o
   assert.deepEqual(validateDailyConfig(sources), []);
   const order = RULES.filter((r) => r.mode !== 'exclude').map((r) => r.id);
   assert.deepEqual(order.slice(0, 7), ['red-eye-radio', 'fox-news-rundown', 'pat-gray', 'kuhner-report', 'kyle-seraphin', 'bannon-war-room', 'clay-buck']);
-  assert.equal(order.length, 19);
+  assert.equal(order.length, 18);
   // Shows added from the Conservative Ledger list (2026-11-25) are directory-only: excluded from the daily edition on purpose.
   const directoryOnly = (sources as unknown as Array<{ id: string; addedFrom?: string }>).filter((x) => x.addedFrom).map((x) => x.id);
   assert.ok(directoryOnly.length > 0);
@@ -56,7 +56,7 @@ test('config validation rejects unknown mode, bad regex, maxEpisodes < 1, duplic
 test('T01/T02 day order and Denver start times at 2026-11-20 01:30', () => {
   const ed = buildEdition(feedsFrom(), T0130);
   const titles = ed.loop.map((s) => `${s.showId}:${s.title}`);
-  assert.equal(titles.length, 22);
+  assert.equal(titles.length, 21);
   assert.deepEqual(titles.slice(0, 10), [
     'red-eye-radio:11-19-26 Part One - The Healthcare Is A Right Argument', "red-eye-radio:11-19-26 Part Two - Musk Says He's Not MAGA",
     'fox-news-rundown:Is America Ready For AI Attacks?', "fox-news-rundown:President Trump's Historic Talks With Xi and Putin", 'pat-gray:Pat Gray Unleashed (Nov 19)',
@@ -64,9 +64,9 @@ test('T01/T02 day order and Denver start times at 2026-11-20 01:30', () => {
   const firstStart: Record<string, string> = {};
   for (const s of ed.loop) firstStart[s.showId] ??= formatDenverClock(s.startMs);
   assert.deepEqual(firstStart, { 'red-eye-radio': '12:00 am', 'fox-news-rundown': '1:54 am', 'pat-gray': '2:46 am', 'kuhner-report': '4:27 am', 'kyle-seraphin': '6:58 am', 'bannon-war-room': '9:38 am',
-    'clay-buck': '1:18 pm', 'mats-trucking-great': '3:09 pm', 'trish-regan': '3:51 pm', 'charlie-kirk': '4:53 pm', 'coast-to-coast': '6:07 pm', 'ben-ferguson': '6:26 pm' });
-  assert.equal(formatDenverClock(ed.loopEndMs), '6:54 pm');
-  assert.equal(Math.round((ed.loopEndMs - ed.startMs) / 60000), 18 * 60 + 54);
+    'clay-buck': '1:18 pm', 'mats-trucking-great': '3:09 pm', 'trish-regan': '3:51 pm', 'coast-to-coast': '4:53 pm', 'ben-ferguson': '5:12 pm' });
+  assert.equal(formatDenverClock(ed.loopEndMs), '5:40 pm');
+  assert.equal(Math.round((ed.loopEndMs - ed.startMs) / 60000), 17 * 60 + 40);
 });
 test('T03 Red Eye Part One plays before Part Two although Part Two has the older timestamp', () => {
   const re = buildEdition(feedsFrom(), T0130).loop.filter((s) => s.showId === 'red-eye-radio');
@@ -131,9 +131,9 @@ test('T12 duplicate GUIDs and duplicate media URLs are counted once', () => {
   const sameUrl = feedsFrom().map((f) => ({ ...f, episodes: f.episodes.flatMap((e) => [e, { ...e, guid: `${e.guid}-other` }]) }));
   assert.deepEqual(loopIds(sameUrl, T0130), clean);
 });
-test('T13 tail: Yesterday episodes in the same order from 6:54 pm; the item crossing the end is not cut; then Replay', () => {
+test('T13 tail: Yesterday episodes in the same order from 5:40 pm; the item crossing the end is not cut; then Replay', () => {
   const ed = buildEdition(feedsFrom(), T0130);
-  assert.equal(formatDenverClock(ed.tail[0].startMs), '6:54 pm'); assert.equal(ed.tail[0].label, 'Yesterday'); assert.equal(ed.tail[0].showId, 'red-eye-radio');
+  assert.equal(formatDenverClock(ed.tail[0].startMs), '5:40 pm'); assert.equal(ed.tail[0].label, 'Yesterday'); assert.equal(ed.tail[0].showId, 'red-eye-radio');
   const last = ed.tail[ed.tail.length - 1];
   assert.ok(last.endMs >= ed.endMs, 'the tail fills the edition');
   assert.equal(last.endMs - last.startMs, last.durationSeconds * 1000, 'never cut');
