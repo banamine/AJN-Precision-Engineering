@@ -24,7 +24,7 @@ import { useTickerSpeed } from './useTickerSpeed';
 import { useOnAirFiller, poolSize } from './useOnAirFiller';
 import { DEFAULT_BACKFILL } from './backfill';
 import { stageVirtualSize, isPortraitSize, type StageSize } from './stageSize';
-import { comingUp, cycleStart, daypartRest, remainingLabel, stillToComeToday } from './scheduleView';
+import { comingUp, cycleStart, daypartRest, hmLabel, remainingLabel, stillToComeToday } from './scheduleView';
 import { nextAirings } from './nextAirings';
 import { denverDateKey, denverMidnight } from '../utils/dailyEdition';
 import { useDailyEdition } from '../hooks/useDailyEdition';
@@ -314,9 +314,16 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
             {next && <div className={machine?.state === 'CROSSFADING' ? 'plays-next-ticket blending-ticket' : 'plays-next-ticket'}><span>Plays next: {next.name}</span><span className="ticket-time">{hms(next.startMs)}</span></div>}
           </div>
         </div>
-        <div className="stage-side">
-          <div className="side-heading"><span>Coming up</span></div>
-          <div className="transcript-lines">{ups.length ? ups.map((u) => <div key={u} className="transcript-line single"><span>{u}</span></div>) : <div className="transcript-line single"><span>Nothing scheduled after this</span></div>}</div>
+        <div className="stage-side" style={{ background: '#111622', borderLeft: '2px solid #38bdf8', padding: '16px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div className="side-heading" style={{ color: '#38bdf8', borderColor: '#1e293b' }}><span>Coming up</span></div>
+          <div className="transcript-lines" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, overflow: 'hidden' }}>
+            {upRows.length ? upRows.map((r) => (
+              <div key={r.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, background: '#0a0e14', border: '1px solid #1e293b', padding: '8px 10px', borderRadius: '8px' }}>
+                <span style={{ fontFamily: 'monospace', color: '#38bdf8', fontWeight: 700, flexShrink: 0, fontSize: '13px' }}>{hmLabel(r.startMs)}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', color: '#f8fafc', minWidth: 0, flex: 1, textAlign: 'left' }}>{r.name}</span>
+              </div>
+            )) : <div className="transcript-line single"><span>Nothing scheduled after this</span></div>}
+          </div>
           <OnAirControls playout={playout} />
         </div>
       </>);
@@ -334,7 +341,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     const title = live ? (np.current?.title ?? (np.state === 'none' ? 'No song right now' : cur.musicStation ?? 'Live 109')) : (libTrack?.title ?? 'Library music');
     const artist = live ? (np.current?.artist ?? (np.state === 'none' ? 'Talk, news or ad break' : 'Live 109')) : (libTrack?.artist || 'Library');
     return (<>
-      <div className="stage-main">
+      <div className="stage-main" style={{ background: '#0d1117', borderLeft: '2px solid #e06d3b', padding: '16px', minWidth: 0 }}>
         <div className="stage-hero-center"><div className="hero-stack"><div className="cover-row">
           <div className="cover-box"><DeckPicture getEl={playout.activeVideo} fallback={<>{live && np.current?.artUrl ? <img key={np.current.artUrl} src={np.current.artUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <ShowArt label={live ? (cur.musicStation ?? '109') : 'Library'} mediaType="audio" src={live ? STATION_LOGO : undefined} className="h-full w-full" />}</>} /></div>
           <div className="meta-col">
@@ -354,18 +361,26 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
           {next && <div className={machine?.state === 'CROSSFADING' ? 'plays-next-ticket blending-ticket' : 'plays-next-ticket'}><span>Plays next: {next.name}</span><span className="ticket-time">{exitBy ? 'by ' : ''}{hms(exitMs)}</span></div>}
         </div>
       </div>
-      <div className="stage-side">
-        <div className="side-heading"><span>{live ? 'Recently Played' : 'This block'}</span></div>
-        <div className="transcript-lines side-recent">
+      <div className="stage-side" style={{ background: '#111622', borderLeft: '2px solid #38bdf8', padding: '16px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="side-heading" style={{ color: '#38bdf8', borderColor: '#1e293b' }}><span>{live ? 'Recently Played' : 'This block'}</span></div>
+        <div className="transcript-lines side-recent" style={{ minWidth: 0 }}>
           {live
-            ? (recent.length ? recent.map((r, i) => <div key={`${r.artist}|${r.title}|${i}`} className={r.artUrl ? 'transcript-line two-line has-art' : 'transcript-line two-line'}>{r.artUrl && <img className="row-art" src={r.artUrl} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}<div className="row-text"><span>{r.title}</span><span className="sub">{r.artist}</span></div></div>) : <div className="transcript-line single"><span>Song list unavailable</span></div>)
-            : (playout.blockTracks.length ? playout.blockTracks.slice(0, 3).map((t, i) => <div key={`${t.src}|${i}`} className="transcript-line two-line"><span>{t.title}</span><span className="sub">{t.artist || t.album}</span></div>) : <div className="transcript-line single"><span>Library tracks unavailable</span></div>)}
+            ? (recent.length ? recent.map((r, i) => <div key={`${r.artist}|${r.title}|${i}`} className={r.artUrl ? 'transcript-line two-line has-art' : 'transcript-line two-line'} style={{ minWidth: 0 }}>{r.artUrl && <img className="row-art" src={r.artUrl} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}<div className="row-text" style={{ minWidth: 0 }}><span>{r.title}</span><span className="sub">{r.artist}</span></div></div>) : <div className="transcript-line single"><span>Song list unavailable</span></div>)
+            : (playout.blockTracks.length ? playout.blockTracks.slice(0, 3).map((t, i) => <div key={`${t.src}|${i}`} className="transcript-line two-line" style={{ minWidth: 0 }}><span>{t.title}</span><span className="sub">{t.artist || t.album}</span></div>) : <div className="transcript-line single"><span>Library tracks unavailable</span></div>)}
         </div>
-        <div className="side-heading side-heading-sm"><span>Coming up</span></div>
-        <div className="upnext-lines">{upcomingPodcasts().length ? upcomingPodcasts().map((u) => <div key={u} className="upnext-line">{u}</div>) : <div className="upnext-line">Nothing scheduled after this</div>}</div>
+        <div className="side-heading side-heading-sm" style={{ color: '#38bdf8', borderColor: '#1e293b' }}><span>Coming up</span></div>
+        <div className="upnext-lines" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+          {upRows.length ? upRows.map((r) => (
+            <div key={r.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, background: '#0a0e14', border: '1px solid #1e293b', padding: '8px 10px', borderRadius: '8px' }}>
+              <span style={{ fontFamily: 'monospace', color: '#38bdf8', fontWeight: 700, flexShrink: 0, fontSize: '13px' }}>{hmLabel(r.startMs)}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '13px', color: '#f8fafc', minWidth: 0, flex: 1, textAlign: 'left' }}>{r.name}</span>
+            </div>
+          )) : <div className="upnext-line">Nothing scheduled after this</div>}
+        </div>
         <OnAirControls playout={playout} />
       </div>
     </>);
+
   };
 
   // Bottom row: NOW stays; the other two panels snap through the rest of today's daypart (after the three "Coming up" shows). Nothing left in the daypart: plain NEXT / LATER.

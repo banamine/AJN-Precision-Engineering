@@ -175,49 +175,52 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    gap: calc(18 * var(--u));
+    gap: calc(16 * var(--u));
     position: relative;
+    min-width: 0;
   }.onair-root .stage-main {
-    flex: 1.52;
+    flex: 1.35;
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: calc(16 * var(--u));
-    border: 1px solid var(--line);
-    border-radius: calc(18 * var(--u));
-    padding: calc(22 * var(--u));
-    background: rgba(11, 14, 24, 0.56);
+    border: 1px solid #1e293b;
+    border-left: 3px solid #e06d3b;
+    border-radius: calc(16 * var(--u));
+    padding: calc(16 * var(--u));
+    background: #0d1117;
     overflow: hidden;
   }.onair-root .stage-hero-center {
     flex: 1;
     min-height: 0;
     display: flex;
     align-items: center;
-    padding: calc(18 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: rgba(22, 27, 43, 0.36);
-    border: 1px solid rgba(43, 52, 80, 0.55);
+    padding: calc(16 * var(--u));
+    border-radius: calc(14 * var(--u));
+    background: rgba(17, 22, 34, 0.7);
+    border: 1px solid #1e293b;
   }.onair-root .stage-bottom {
     display: flex;
     flex-direction: column;
-    gap: calc(20 * var(--u));
-    padding: calc(18 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: rgba(22, 27, 43, 0.42);
-    border: 1px solid rgba(43, 52, 80, 0.55);
+    gap: calc(16 * var(--u));
+    padding: calc(16 * var(--u));
+    border-radius: calc(14 * var(--u));
+    background: rgba(17, 22, 34, 0.7);
+    border: 1px solid #1e293b;
     flex-shrink: 0;
   }.onair-root .stage-side {
-    flex: 0.5;
+    flex: 0.95;
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: calc(14 * var(--u));
-    border: 1px solid var(--line);
-    border-radius: calc(18 * var(--u));
-    padding: calc(20 * var(--u));
-    background: rgba(11, 14, 24, 0.44);
+    gap: calc(12 * var(--u));
+    border: 1px solid #1e293b;
+    border-left: 3px solid #38bdf8;
+    border-radius: calc(16 * var(--u));
+    padding: calc(16 * var(--u));
+    background: #111622;
     overflow: hidden;
   }.onair-root .cover-row {
     width: 100%;
@@ -863,13 +866,15 @@
 }
 
 .onair-root .frame-panel {
-  border-left: 6px solid var(--accent);
-  background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.18), rgba(10, 12, 20, 0.92) 55%);
-  border: 1px solid rgba(var(--accent-rgb), 0.4);
-  box-shadow: 0 0 calc(24 * var(--u)) rgba(var(--accent-rgb), 0.25);
-  border-radius: calc(20 * var(--u));
-  position: absolute; /* was relative: it overrode .frame-box and pushed the panel off its slot (gap + cut-off) */
+  border-left: 3px solid #f59e0b;
+  background: #141210;
+  border: 1px solid #1e293b;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  border-radius: calc(16 * var(--u));
+  position: absolute;
   overflow: hidden;
+  padding: calc(16 * var(--u));
+  min-width: 0;
 }
 
 .onair-root .frame-panel .panel-title {
