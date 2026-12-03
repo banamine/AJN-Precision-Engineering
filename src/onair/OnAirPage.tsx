@@ -33,7 +33,9 @@ import { ShowArt } from '../components/ShowArt';
 import { isReadableTitle } from './storyReadable';
 import OnAirCaptions, { archivePathOf } from './OnAirCaptions';
 import { useCaptionTrack } from '../news/captions/useCaptionTrack';
-import { buildPlannerDay, segmentsAfter, type PlannerBuild } from './plannerAdapter';
+import { buildPlannerDay, dayKeyAt, mergeNewPlan, rolloverAction, sameSchedule, segmentsAfter, segmentsFrom, type PlannerBuild } from './plannerAdapter';
+import TodaysLineup from './TodaysLineup';
+import { buildLineup, rowsOfDay } from './lineupView';
 import songsData from '../data/onAirSongs.json';
 import stationIdsData from '../data/stationIds.json';
 import type { MusicTrack } from './musicLibrary';
@@ -41,7 +43,9 @@ import './onair.css';
 
 // One ticker only: the headlines run along the bottom, so there is no Headlines panel. "Still to come" replaces the old Missed shows and Around the clock panels.
 /** How long the large right-hand panel holds each of its contents before it crossfades to the next. */
-const BIG_PANEL_DWELL_MS = 40_000;
+const BIG_PANEL_DWELL_MS = 45_000;
+/** The whole-day TV guide; it holds the big panel for three 15-second pages. */
+const LINEUP_TYPE = "Today's lineup";
 /* Board merge (2026-11-25): Last songs and Live now are inside the Now card and the music stage; Still to come duplicated Coming up; Homepage reel was never available. */
 const PANEL_CATALOG = ['Digest', 'Weather', 'On this day', 'Station ID card', 'Clock card', 'Show card'];
 const classicParams = DEFAULT_PARAMS;
@@ -70,6 +74,7 @@ const kindForPanel = (type: string): string => {
   if (type === 'Station ID card' || type === 'Still to come') return 'when';
   if (type === 'Digest') return 'digest';
   if (type === 'Weather') return 'weather';
+  if (type === LINEUP_TYPE) return 'lineup';
   return 'story';
 };
 
@@ -92,11 +97,14 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   const rosKey = `${ed?.editionId ?? 'none'}|${filler.pool?.builtAt ?? 'none'}`;
   // The day is planned from today's fresh podcasts (if any) plus real backfill clips. Without the pool: the old edition-only list.
   const wantPlanner = useMemo(plannerWanted, []);
+  // The day to plan is the broadcast day (05:00 to 05:00 Denver) that now is in, not the edition's calendar date: between midnight and 05:00 the edition is already tomorrow's.
+  const [dayNow, setDayNow] = useState(() => dayKeyAt(Date.now()));
+  useEffect(() => { const id = window.setInterval(() => { if (!startedRef.current) setDayNow(dayKeyAt(Date.now())); }, 30_000); return () => window.clearInterval(id); }, []);
   const plannerBuild = useMemo<PlannerBuild | null>(() => {
     if (!wantPlanner) return null;
-    try { return buildPlannerDay({ edition: ed, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS }); }
+    try { return buildPlannerDay({ edition: ed, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS, dateKey: dayNow }); }
     catch (e) { return { ok: false, reason: `the day planner failed: ${e instanceof Error ? e.message : String(e)}`, plan: null, segments: [], summary: null, notes: [] }; }
-  }, [rosKey, wantPlanner]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rosKey, wantPlanner, dayNow]); // eslint-disable-line react-hooks/exhaustive-deps
   // Once the player has started, the mode never flips under it.
   const startedRef = useRef(false);
   const modeRef = useRef(false);
@@ -125,25 +133,47 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   // A newer edition while on air: append it after the music block that is playing; the current episode always finishes untouched.
   const adopted = useRef<string | null>(null);
   const pendingEd = useRef<typeof ed>(null);
+  const failedEd = useRef<string | null>(null);
   useEffect(() => {
     if (!ed) return;
     const base = adopted.current ?? built.edId;      // the edition the on-air list was built from (null when it started on backfill alone)
     if (base !== ed.editionId) pendingEd.current = ed;
   }, [ed, built.edId]);
+  const lastRollCheck = useRef(0);
   useEffect(() => {
+    const planFor = (e: NonNullable<typeof ed>, dateKey: string): PlannerBuild => buildPlannerDay({ edition: e, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS, dateKey });
     const id = window.setInterval(() => {
-      const p = pendingEd.current; if (!p || !playout.started) return;
-      const done = playout.replaceFromNextBlock((after) => {
-        if (plannerActive) {
-          const b = buildPlannerDay({ edition: p, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS });
-          if (b.ok) return segmentsAfter(b, after);
-        }
-        return buildRunOfShowFromEdition(p, params, after, after + 48 * 3600 * 1000, 1000 + Date.now() % 100000, filler.pool);
-      });
-      if (done) { adopted.current = p.editionId; pendingEd.current = null; }
+      if (!playout.started) return;
+      // 1. A newer edition for the broadcast day that is on air: replace only what is still to come, after the music block that is playing.
+      const p = pendingEd.current;
+      if (p && p.editionId !== failedEd.current) {
+        const done = playout.replaceFromNextBlock((after) => {
+          if (plannerActive) {
+            const day = dayKeyAt(after);
+            if (p.dateKey !== day) return [];   // another broadcast day's edition: the day roll-over below handles a later one, an older one is ignored
+            const b = planFor(p, day);
+            if (!b.ok) { failedEd.current = p.editionId; return []; }
+            const cut = segmentsAfter(b, after);
+            if (sameSchedule(cut, playout.ros.filter((x) => x.startMs >= after - 60_000))) { adopted.current = p.editionId; pendingEd.current = null; return []; } // nothing still to come changes
+            // Audio that already played is never played again; a gap keeps the new plan on its Denver times (stand-in music).
+            return mergeNewPlan(playout.ros.filter((x) => x.endMs <= after + 1000), cut, after, BACKUP_STATIONS[0] ?? 'Classic Rock 109');
+          }
+          // Classic mode: the same clock-anchored list the page started from, cut at `after`. Never a fresh loop from the first show (that replayed Red Eye).
+          const H = 48 * 3600 * 1000;
+          return segmentsFrom(buildRunOfShowFromEdition(p, params, p.startMs, p.startMs + H, 1, filler.pool), after);
+        });
+        if (done) { adopted.current = p.editionId; pendingEd.current = null; }
+      }
+      // 2. Day roll-over (planner mode): the list never runs out and wraps to an old day's first show. The next day's plan is added when its edition exists; a live-station stand-in covers a late edition.
+      if (plannerActive && Date.now() - lastRollCheck.current >= 5000) {
+        lastRollCheck.current = Date.now();
+        const act = rolloverAction(playout.ros, Date.now(), ed, planFor, playout.machine?.segmentId ?? null, BACKUP_STATIONS[0] ?? 'Classic Rock 109');
+        if (act.kind === 'next-day') { if (playout.extendRunOfShow(() => act.segments) && ed) { adopted.current = ed.editionId; if (pendingEd.current?.dateKey === act.dayKey) pendingEd.current = null; } }
+        else if (act.kind === 'bridge') playout.extendRunOfShow((ros) => [...ros, act.segment]);
+      }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [playout, filler.pool, plannerActive]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playout, filler.pool, plannerActive, ed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Active live station: its own song feed drives the "now playing" text and the music block's exit on a song change.
   const seg = machine?.activeSegment ?? null;
@@ -226,6 +256,9 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   // Captions for news clips: the same Archive caption pipeline as the player; only TV News files match, everything else stays 'off'.
   const capPath = cur && cur.type === 'podcast' && cur.filler ? archivePathOf(cur.src) : undefined;
   const captionState = useCaptionTrack(capPath, () => playout.activeVideo() as HTMLVideoElement | null);
+  const lineupAll = useMemo(() => buildLineup(list, drift), [list, drift]);
+  const dayKeyNow = dayKeyAt(nowMs);
+  const lineupRows = useMemo(() => rowsOfDay(lineupAll, nowMs), [lineupAll, dayKeyNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const upRows = comingUp(list, nowMs, curName, drift);
   const upcomingPodcasts = (): string[] => upRows.map((r) => `~${r.label}`);
   const stillLines = stillToComeToday(list, nowMs, 5, drift);
@@ -255,7 +288,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     ...lastSongs.slice(0, 3),
   ];
   const panelTitle = (t: string): string =>
-    ({ 'Still to come': 'Tonight on AJN', 'Clock card': 'Now', 'Station ID card': 'When does it play' } as Record<string, string>)[t] ?? t;
+    ({ 'Still to come': 'Tonight on AJN', 'Clock card': 'Now', 'Station ID card': 'When does it play', [LINEUP_TYPE]: "Today's Lineup · Denver time" } as Record<string, string>)[t] ?? t;
   const panelLines = (type: string): string[] => {
     if (!cur) return [type];
     if (type === 'Show card') return [cur.showName, [cur.networkTag, cur.publishedDate].filter(Boolean).join(' · ') || (next ? `Next: ${next.name}` : ''), cur.episodeTitle ?? ''].filter(Boolean);
@@ -269,7 +302,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     if (type === 'Clock card') return nowLines;
     return [type];
   };
-  const panelTag = (t: string): string => ({ 'Show card': 'SHOW META', 'On this day': 'LIBRARY', Weather: 'WEATHER', 'Live now': 'LIVE 109', 'Last songs': 'MUSIC LOG', Digest: 'DIGEST', 'Still to come': 'TODAY' } as Record<string, string>)[t] ?? 'AJN';
+  const panelTag = (t: string): string => ({ 'Show card': 'SHOW META', 'On this day': 'LIBRARY', Weather: 'WEATHER', 'Live now': 'LIVE 109', 'Last songs': 'MUSIC LOG', Digest: 'DIGEST', 'Still to come': 'TODAY', [LINEUP_TYPE]: 'TV GUIDE' } as Record<string, string>)[t] ?? 'AJN';
 
   // Banners (all truthful engine state).
   const banners: string[] = [];
@@ -394,7 +427,10 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   const tickerSecs = Math.max(45, Math.round(tickerText.length * 0.28));
   const tickerSpeed = useTickerSpeed(tickerText);
   const gateVisible = !onAir;
-  const canStart = list.length > 0;
+  // The day must be settled before audio starts: waiting for today's podcasts and the filler pool, so a day never begins on a stand-in schedule that is replaced a moment later.
+  const settling = edition.status === 'loading' || filler.status === 'loading';
+  const plannerReady = !wantPlanner || !!plannerBuild?.ok;
+  const canStart = list.length > 0 && !settling;
   // No playable edition (server still building after a restart): keep asking every 10 s so nobody is stranded on the start screen.
   useEffect(() => {
     if (canStart || edition.status === 'loading') return undefined;
@@ -464,7 +500,10 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
             const storiesOn = rankedStories.length > 0 || data.archiveItems.length > 0;
             const bigOthers = bigTypes.filter((t) => t !== 'On this day');
             /* Stories hold the big panel 3 of every 4 turns; the 4th turn is a Board card (Now, Tonight, Weather...). With no stories, the Board rotates as before. */
-            const type = pi === 0 ? panelTypes[0] : storiesOn ? ((bigStep % 4 === 3 && bigOthers.length) ? bigOthers[Math.floor(bigStep / 4) % bigOthers.length] : 'On this day') : (bigTypes.length ? bigTypes[bigStep % bigTypes.length] : undefined);
+            /* Turn pattern with stories: story, TV guide, story, Board card. Without stories the Board cards and the TV guide take turns. */
+            const lineupOn = lineupRows.length > 0;
+            const noStory = [...bigTypes, ...(lineupOn ? [LINEUP_TYPE] : [])];
+            const type = pi === 0 ? panelTypes[0] : storiesOn ? ((bigStep % 4 === 3 && bigOthers.length) ? bigOthers[Math.floor(bigStep / 4) % bigOthers.length] : (bigStep % 4 === 1 && lineupOn) ? LINEUP_TYPE : 'On this day') : (noStory.length ? noStory[bigStep % noStory.length] : undefined);
             const rect = pi === 0 ? lay.panels[0] : lay.panels[1];
             const changed = lastPanels.current[pi] !== null && lastPanels.current[pi] !== type;
             lastPanels.current[pi] = type ?? null;
@@ -484,6 +523,8 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
                     ? (photo || !cur.artUrl ? null : <div className="panel-art"><img src={cur.artUrl} alt="" referrerPolicy="no-referrer" /></div>)
                     : hasLib
                     ? <div className="panel-lines arch-lines"><ArchiveOnThisDay headlines={data.newsItems} items={data.archiveItems} rush={data.onThisDay} stories={rankedStories} nowMs={nowMs} compact={compact} big={pi === 1} captionHost={pi === 1 ? capHost : null} onOpenStory={(item, label, el) => setOpenStory({ item, label, el })} /></div>
+                    : type === LINEUP_TYPE
+                      ? <div className="panel-lines lineup-lines"><TodaysLineup rows={lineupRows} nowMs={nowMs} turnStartMs={Math.floor(nowMs / BIG_PANEL_DWELL_MS) * BIG_PANEL_DWELL_MS} /></div>
                     : type === 'Digest'
                       ? <div className="panel-lines pc-lines"><PanelCarousel items={lines.map((l) => l.replace(/^[•\s]+/, ''))} nowMs={nowMs} /></div>
                       : <div className={`panel-lines${type === 'Show card' ? ' pl-show' : ''}`}>{(compact && type === 'Show card' ? [lines[0], lines[2] ?? lines[1]] : lines.slice(0, compact ? 2 : lines.length)).map((l, i) => <div key={i} className="panel-line-item">{l}</div>)}</div>}
@@ -511,7 +552,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
           {gateVisible && (
             <div className="gate-banner" role="region" aria-label="Start On Air" data-testid="on-air-gate">
               <span className="role-tag">AUDIO ONLY</span>
-              <span className="gate-banner-text">{canStart ? 'Click Start to let this page play audio.' : 'Waiting for today\'s podcasts…'}</span>
+              <span className="gate-banner-text">{canStart ? (plannerReady ? 'Click Start to let this page play audio.' : `The day planner is not available (${plannerBuild?.reason ?? 'no reason given'}). Start plays the Classic run of show.`) : 'Waiting for today\'s podcasts…'}</span>
               {!canStart && <button type="button" onClick={() => edition.refresh()} data-testid="on-air-retry">Check again</button>}
               <button type="button" disabled={!canStart} onClick={() => playout.start()} data-testid="on-air-start">{canStart ? 'Start On Air' : 'Loading…'}</button>
             </div>

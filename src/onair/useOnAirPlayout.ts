@@ -34,6 +34,7 @@ interface TickOut { machine: Machine; runOfShow: Segment[]; actions: EngineActio
 interface LogEntry { at: string; nowMs: number; state: string; segmentId: string; msg: string; detail: string | null }
 
 type CaptureEl = HTMLMediaElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+import { musicSilenceVerdict } from './musicSilence';
 const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const LEVELS_KEY = 'ajn-onair-levels-v1';
@@ -49,7 +50,7 @@ export interface DeckLevels { now: { gain: number | null; target: number | null 
 export interface NowTrack { title: string; artist: string }
 export interface OnAirPlayout {
   machine: Machine; ros: Segment[]; nowMs: number; logRing: LogEntry[]; started: boolean; blockTrack: NowTrack | null; blockTracks: LibTrack[];
-  startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; levels: DeckLevels; master: number; setMaster: (gain: number) => void; canSkipPodcast: boolean; skipPodcast: () => boolean; seekBy: (sec: number) => boolean; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean;
+  startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; levels: DeckLevels; master: number; setMaster: (gain: number) => void; canSkipPodcast: boolean; skipPodcast: () => boolean; seekBy: (sec: number) => boolean; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean; extendRunOfShow: (build: (ros: Segment[], activeId: string | null) => Segment[] | null) => boolean;
   /** Planner mode: plain-words state of the library music (null while it is fine). Shown as a badge; never claims Library music while a backup plays. */
   musicBackup: { message: string; station: string | null } | null;
 }
@@ -85,6 +86,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const attemptRef = useRef<{ deck: DeckId; src: string; at: number } | null>(null);
   const [meterState, setMeterState] = useState<MeterState>('idle');
   const stallRef = useRef<number | null>(null);
+  /** Silence watchdog state for the planned Library song on the active deck (see musicSilence.ts). */
+  const quietRef = useRef<{ src: string; lastTime: number; lastAdvanceMs: number; kicked: boolean } | null>(null);
   const timerRef = useRef<number | null>(null);
   const [, setFrame] = useState(0);
   const [started, setStarted] = useState(false);
@@ -396,6 +399,21 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       // Live music that stays in "waiting" past the watchdog is a real failure: report it so the engine fails over to the Library (same path as a hard ERROR).
       stallRef.current = null; eventsRef.current.push({ type: 'ERROR', deck: 'active' });
     }
+    // Silence watchdog for planned Library songs: the song must keep advancing. Nudge play() once, then report it as failed through the normal error path (skip, then Live 109 backup after two in a row).
+    {
+      const d = decksRef.current, id = m.activeDeck, el = d ? d[id] : null, meta = metaRef.current[id];
+      const isSong = !!el && m.state === 'PLAYING' && m.activeSegment?.type === 'music' && meta.planned && meta.kind === 'library' && !!el.getAttribute('src') && el.src !== SILENT_WAV;
+      if (!isSong || !el) { quietRef.current = null; }
+      else {
+        const key = el.currentSrc || el.src;
+        if (!quietRef.current || quietRef.current.src !== key) quietRef.current = { src: key, lastTime: el.currentTime, lastAdvanceMs: nowMs, kicked: false };
+        const q = quietRef.current;
+        const verdict = musicSilenceVerdict({ expected: !document.hidden && !el.seeking, currentTime: el.currentTime, lastTime: q.lastTime, lastAdvanceMs: q.lastAdvanceMs, nowMs, kicked: q.kicked });
+        if (Math.abs(el.currentTime - q.lastTime) > 0.05) { q.lastTime = el.currentTime; q.lastAdvanceMs = nowMs; q.kicked = false; }
+        else if (verdict === 'kick') { q.kicked = true; pushLog(nowMs, `library: song silent for 4 s (paused=${el.paused}, readyState=${el.readyState}, network=${el.networkState}), nudging play()`); void el.play().catch(() => undefined); }
+        else if (verdict === 'fail') { pushLog(nowMs, `library: song never started or stopped advancing (readyState=${el.readyState}, network=${el.networkState}, error=${el.error?.code ?? 'none'}), skipping it`); quietRef.current = null; el.dispatchEvent(new Event('error')); }
+      }
+    }
     // The foreground deck changes at the end of a crossfade without a new "playing" event, and a deck may change source: (re)point the meter, at most once every 2 s per attempt.
     {
       if (!analyserRef.current) ensureMeter();
@@ -566,6 +584,20 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     return true;
   }, [pushLog]);
 
+  /** Rewrite the part of the list that has not started (the next day's plan, a stand-in). The segment on air is never touched; false when it is not safely playing. */
+  const extendRunOfShow = useCallback((build: (ros: Segment[], activeId: string | null) => Segment[] | null): boolean => {
+    const m = machineRef.current; const ros = rosRef.current;
+    if (!m || m.state !== 'PLAYING') return false;
+    const next = build(ros, m.segmentId); if (!next || !next.length) return false;
+    const idx = next.findIndex((s) => s.id === m.segmentId); if (idx < 0) return false;
+    const wasLast = ros.findIndex((s) => s.id === m.segmentId) === ros.length - 1;   // on the last segment the engine's "next" is a wrap to the first one: that is what this replaces
+    if (!wasLast && m.nextSegment && m.nextSegment.id !== (next[idx + 1]?.id ?? null)) return false; // a segment already queued must not change
+    rosRef.current = next;
+    m.nextSegment = next[idx + 1] ?? null; m.afterNextSegment = next[idx + 2] ?? null;
+    pushLog(Date.now(), 'run of show extended (next day or stand-in)');
+    return true;
+  }, [pushLog]);
+
   const machine = machineRef.current ?? (rosRef.current.length ? makeMachine(rosRef.current, segmentIndexAt(rosRef.current, Date.now()), false, opts.albumsFailed, 'crossfade') : null);
   const activeMeta = machine ? metaRef.current[machine.activeDeck] : null;
   const blockTracks = activeMeta && activeMeta.kind === 'library' ? activeMeta.tracks : [];
@@ -582,5 +614,5 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const canSkipPodcast = !!machine && machine.state === 'PLAYING' && machine.activeSegment?.type === 'podcast' && machine.decks[machine.activeDeck === 'A' ? 'B' : 'A'].readyState >= 3;
   const fo = failoverRef.current.status(Date.now());
   const musicBackup = fo.state === 'archive-ok' ? null : { message: fo.message, station: fo.backupStation };
-  return { musicBackup, levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
+  return { extendRunOfShow, musicBackup, levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
 }

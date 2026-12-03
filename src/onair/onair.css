@@ -1152,3 +1152,23 @@
 .onair-root button.ticker-speed-btn { appearance: none; border: 0; cursor: pointer; pointer-events: auto; display: inline-flex; align-items: center; gap: calc(8 * var(--u)); line-height: inherit; }
 .onair-root button.ticker-speed-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .onair-root .ticker-speed-tag { font-size: 0.7em; font-weight: 700; background: rgba(0, 0, 0, 0.28); border-radius: 999px; padding: 0 calc(8 * var(--u)); }
+
+/* Today's Lineup: whole broadcast day as a TV guide. One column, big type, the show on air lit; music stretches are thin rows. */
+.onair-root .lineup { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: calc(6 * var(--u)); }
+.onair-root .lineup-list { flex: 1 1 auto; min-height: 0; display: grid; gap: calc(4 * var(--u)); }
+.onair-root .lineup-row { display: flex; align-items: center; gap: calc(14 * var(--u)); min-width: 0; min-height: 0; padding: 0 calc(12 * var(--u)); border-radius: calc(8 * var(--u)); background: rgba(255, 255, 255, 0.06); border-left: calc(6 * var(--u)) solid transparent; overflow: hidden; }
+.onair-root .lineup-time { flex: 0 0 auto; font-size: calc(30 * var(--u)); font-weight: 800; font-variant-numeric: tabular-nums; color: #ffe08a; width: 5.7em; white-space: nowrap; }
+.onair-root .lineup-main { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1 1 auto; }
+.onair-root .lineup-title { font-size: calc(36 * var(--u)); font-weight: 800; line-height: 1.05; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.onair-root .lineup-sub { font-size: calc(21 * var(--u)); line-height: 1.1; color: #c9d3ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.onair-root .lineup-music { background: rgba(255, 255, 255, 0.025); }
+.onair-root .lineup-music .lineup-title { font-size: calc(20 * var(--u)); font-weight: 600; color: #b9c3de; }
+.onair-root .lineup-music .lineup-time { font-size: calc(20 * var(--u)); color: #c9b777; }
+.onair-root .lineup-clip .lineup-title { font-weight: 700; color: #e8eeff; }
+.onair-root .lineup-row.is-past { opacity: 0.45; }
+.onair-root .lineup-row.is-now { opacity: 1; background: #ffe08a; border-left-color: #d62828; box-shadow: 0 0 0 calc(2 * var(--u)) #ffe08a; }
+.onair-root .lineup-row.is-now .lineup-time, .onair-root .lineup-row.is-now .lineup-title { color: #101522; }
+.onair-root .lineup-row.is-now .lineup-sub { color: #2b3350; }
+.onair-root .lineup-onair { flex: 0 0 auto; font-size: calc(20 * var(--u)); font-weight: 900; letter-spacing: 0.06em; color: #fff; background: #d62828; border-radius: calc(6 * var(--u)); padding: calc(3 * var(--u)) calc(10 * var(--u)); }
+.onair-root .lineup-foot { flex: 0 0 auto; display: flex; justify-content: space-between; font-size: calc(20 * var(--u)); color: #aab6d8; }
+.onair-root .lineup-empty { font-size: calc(34 * var(--u)); color: #c9d3ee; padding: calc(12 * var(--u)); }

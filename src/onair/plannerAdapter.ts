@@ -9,7 +9,7 @@ import { planDay, summarizeDay, type Clip, type DayInputs, type DayPlan, type Da
 import type { MusicTrack } from './musicLibrary';
 import type { LibTrack } from './libraryTracks';
 import { tidyShowName, type Segment } from './runOfShow';
-import { denverParts } from './denverClock';
+import { denverParts, denverMs } from './denverClock';
 import { splitArtistTitle } from './popLibrary';
 import type { SpecialtyKey } from './weekdayRotation';
 
@@ -172,9 +172,121 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
   return { ok: true, reason: '', plan, segments: segs, summary: summarizeDay(plan), notes: [...notes, ...plan.warnings.map((w) => `plan: ${w}`)] };
 }
 
-/** Segments of a build that start at or after `afterMs` (used when a newer edition is appended after the current music block). */
-export function segmentsAfter(build: PlannerBuild, afterMs: number): Segment[] {
-  const out = build.segments.filter((s) => s.startMs >= afterMs - 60_000);
+/** Segments that start at or after `afterMs`, moved so the first one starts exactly at `afterMs`. Used when a newer plan is appended after the music block that is playing. */
+export function segmentsFrom(segs: readonly Segment[], afterMs: number): Segment[] {
+  const out = segs.filter((s) => s.startMs >= afterMs - 60_000);
   const shift = out.length ? Math.max(0, afterMs - out[0].startMs) : 0;
   return out.map((s, i) => ({ ...s, index: i + 1, startMs: s.startMs + shift, endMs: s.endMs + shift, plannedStartMs: s.startMs + shift, plannedEndMs: s.endMs + shift, origPlannedStartMs: s.startMs + shift, origPlannedEndMs: s.endMs + shift }));
+}
+/** Segments of a build that start at or after `afterMs` (used when a newer edition is appended after the current music block). */
+export function segmentsAfter(build: PlannerBuild, afterMs: number): Segment[] { return segmentsFrom(build.segments, afterMs); }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Broadcast-day rules (05:00 to 05:00 Denver). The list that is playing must never wrap back to the first show of an old day,
+// and a page load at any hour must plan the day that `now` is in.
+
+/** The broadcast day a planner segment belongs to (from its id), or null for any other segment. */
+export function dayKeyOfSegment(s: Segment): string | null { const m = /^seg-pln-(\d{4}-\d{2}-\d{2})-\d+$/.exec(s.id); return m ? m[1] : null; }
+/** The broadcast day after `key`. */
+export function nextDayKey(key: string): string { return dayKeyAt(denverMs(key, 29) + 1000); }
+
+/** Same audio in the same order (start times are not compared: the engine slides them): used to leave the schedule alone when a newer edition changes nothing that is still to come. */
+export function sameSchedule(a: readonly Segment[], b: readonly Segment[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]; const y = b[i];
+    if (x.type !== y.type || x.guid !== y.guid || x.durationMs !== y.durationMs || x.startOffsetSec !== y.startOffsetSec || x.endOffsetSec !== y.endOffsetSec) return false;
+    const tx = (x.plannedTracks ?? []).map((t) => t.src).join('|'); const ty = (y.plannedTracks ?? []).map((t) => t.src).join('|');
+    if (tx !== ty) return false;
+  }
+  return true;
+}
+
+/**
+ * Put the next broadcast day after the list that is playing. Everything that starts before the new day's first segment stays, plus the segment
+ * on air (`keepThroughId`) even if it started late; the old day's overshoot past 05:00 is dropped so the new day starts on the clock.
+ */
+export function appendNextDay(ros: readonly Segment[], next: readonly Segment[], keepThroughId: string | null): Segment[] {
+  if (!next.length) return [...ros];
+  const boundary = next[0].startMs;
+  const activeIdx = keepThroughId ? ros.findIndex((s) => s.id === keepThroughId) : -1;
+  const keep = ros.filter((s, i) => s.startMs < boundary || i <= activeIdx);
+  return [...keep, ...next].map((s, i) => ({ ...s, index: i + 1 }));
+}
+
+/** A live-station stand-in that bridges a gap when the next day's podcasts are not published yet. Never a replay of an old episode. */
+export function bridgeSegment(startMs: number, durMs: number, station: string, n: number): Segment {
+  return {
+    id: `seg-bridge-${startMs}-${n}`, index: 0, type: 'music', name: `Live 109 backup (${station})`, showName: station, episodeTitle: null, networkTag: 'LIVE 109',
+    publishedDate: denverParts(startMs).dateKey, editionTag: 'BACKUP', musicStation: station, musicSource: 'Live 109', plannedSource: 'Live 109', durationMs: durMs, musicSec: Math.round(durMs / 1000), plannerKind: 'backup',
+    startMs, endMs: startMs + durMs, plannedStartMs: startMs, plannedEndMs: startMs + durMs, origPlannedStartMs: startMs, origPlannedEndMs: startMs + durMs, actualStartMs: null, actualEndMs: null, driftMs: 0,
+  } as unknown as Segment;
+}
+
+export const ROLLOVER_LEAD_MS = 3 * 3600_000;
+export const BRIDGE_LEAD_MS = 20 * 60_000;
+export const BRIDGE_MS = 40 * 60_000;
+export type RolloverAction = { kind: 'none' } | { kind: 'next-day'; segments: Segment[]; dayKey: string } | { kind: 'bridge'; segment: Segment };
+
+/**
+ * What the list that is playing needs so it never runs out and wraps back to an old day's first show.
+ *  - Within 3 h of the end, with the next day's edition in hand: append that day's plan (it starts on the clock at 05:00).
+ *  - Within 20 min of the end and no plan for the next day: a 40-minute live-station stand-in. It is replaced when the edition arrives.
+ * `buildFor` plans one day from an edition (the page passes buildPlannerDay with its songs, pool and station IDs).
+ */
+export function rolloverAction(ros: readonly Segment[], nowMs: number, edition: Edition | null, buildFor: (ed: Edition, dayKey: string) => PlannerBuild, activeId: string | null, station: string): RolloverAction {
+  if (!ros.length) return { kind: 'none' };
+  const last = ros[ros.length - 1];
+  let lastKey: string | null = null;
+  for (let i = ros.length - 1; i >= 0 && !lastKey; i--) lastKey = dayKeyOfSegment(ros[i]);
+  if (!lastKey) return { kind: 'none' };
+  const nextKey = nextDayKey(lastKey);
+  if (ros.some((s) => dayKeyOfSegment(s) === nextKey)) return { kind: 'none' };
+  const untilEnd = last.endMs - nowMs;
+  if (untilEnd > ROLLOVER_LEAD_MS) return { kind: 'none' };
+  if (edition && edition.dateKey === nextKey) {
+    const b = buildFor(edition, nextKey);
+    if (b.ok && b.segments.length) return { kind: 'next-day', segments: appendNextDay(ros, b.segments, activeId), dayKey: nextKey };
+  }
+  if (untilEnd <= BRIDGE_LEAD_MS) return { kind: 'bridge', segment: bridgeSegment(last.endMs, BRIDGE_MS, station, ros.length) };
+  return { kind: 'none' };
+}
+
+/**
+ * Join a newer plan onto what has already played, with the clock kept.
+ *  - Audio that already played (or is playing) is never played again: a part of an episode that overlaps played audio is replaced by a stand-in of the same length
+ *    (the unplayed rest of the episode still plays, ending when the plan said); a fully played one becomes a stand-in.
+ *  - A gap between the cut and the new plan's first segment is covered by a stand-in, so every later segment stays on its planned Denver time.
+ * Stand-ins are live-station music (bridgeSegment), labelled as backup; they are never an old episode.
+ */
+export function mergeNewPlan(played: readonly Segment[], fresh: readonly Segment[], afterMs: number, station: string): Segment[] {
+  const ledger = new Map<string, [number, number][]>();
+  const note = (s: Segment): void => {
+    if (s.type !== 'podcast' || !s.guid || s.plannerKind === 'station-id') return;
+    const a = s.startOffsetSec ?? 0; const b = typeof s.endOffsetSec === 'number' ? s.endOffsetSec : a + s.durationMs / 1000;
+    const l = ledger.get(s.guid) ?? []; l.push([a, b]); ledger.set(s.guid, l);
+  };
+  for (const s of played) note(s);
+  const out: Segment[] = []; let n = 0; let cursor = afterMs;
+  const standIn = (from: number, to: number): void => { if (to - from > 1000) out.push(bridgeSegment(from, to - from, station, n++)); };
+  for (const f of fresh) {
+    if (f.startMs > cursor) standIn(cursor, f.startMs);
+    cursor = f.endMs;
+    if (f.type === 'podcast' && f.guid && f.plannerKind !== 'station-id') {
+      const a = f.startOffsetSec ?? 0; const b = typeof f.endOffsetSec === 'number' ? f.endOffsetSec : a + f.durationMs / 1000;
+      let playedEnd = a;
+      for (const [x, y] of ledger.get(f.guid) ?? []) if (x < b && y > a) playedEnd = Math.max(playedEnd, Math.min(y, b));
+      const removedSec = playedEnd - a;
+      if (removedSec > 0.5) {
+        if (b - playedEnd < 30) { standIn(f.startMs, f.endMs); continue; }
+        const cutMs = Math.round(removedSec * 1000);
+        standIn(f.startMs, f.startMs + cutMs);
+        const t: Segment = { ...f, startMs: f.startMs + cutMs, plannedStartMs: f.startMs + cutMs, origPlannedStartMs: f.startMs + cutMs, durationMs: f.durationMs - cutMs, startOffsetSec: playedEnd, endOffsetSec: b };
+        note(t); out.push(t); continue;
+      }
+      note(f);
+    }
+    out.push(f);
+  }
+  return out.map((s, i) => ({ ...s, index: i + 1 }));
 }
