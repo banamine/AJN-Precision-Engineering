@@ -11,3 +11,7 @@ test('quiet past the nudge point: nudge play() once', () => {
 });
 test('quiet past the fail point: report the song as failed', () => assert.equal(musicSilenceVerdict({ ...base, nowMs: 1000 + MUSIC_FAIL_AFTER_MS, kicked: true }), 'fail'));
 test('nothing is expected (podcast, idle, hidden tab): never fails', () => assert.equal(musicSilenceVerdict({ ...base, expected: false, nowMs: 999999 }), 'ok'));
+test('a longer fail point can be passed in (podcasts)', () => {
+  assert.equal(musicSilenceVerdict({ ...base, nowMs: 1000 + MUSIC_FAIL_AFTER_MS, kicked: true, failAfterMs: 30000 }), 'ok');
+  assert.equal(musicSilenceVerdict({ ...base, nowMs: 1000 + 30000, kicked: true, failAfterMs: 30000 }), 'fail');
+});

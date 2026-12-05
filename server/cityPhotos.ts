@@ -1,5 +1,5 @@
 /* On Air weather-card backgrounds: one Wikimedia Commons photo per city.
- * The browser never names a category: it sends one of the 12 city keys below and the server maps it to categories chosen here.
+ * The browser never names a category: it sends one of the city keys below and the server maps it to categories chosen here.
  * Only photos under a licence on the allowlist (public domain, CC0, CC BY) are used; the credit is returned with the photo and shown on the card.
  * Lookups are cached for a day, concurrent misses share one lookup, and any failure is reported as such (status 'error' / 'empty'), never as a photo. */
 import { fnv1a } from '../src/utils/roundRobinSchedule';
@@ -12,6 +12,17 @@ export const CITY_CATEGORIES: Record<string, { name: string; category: string }>
   'boston': { name: 'Boston', category: 'Boston' },
   // "Category:Miami" is an empty redirect-style page on Commons; the photos are under "Miami, Florida" (checked against the live API).
   'miami': { name: 'Miami', category: 'Miami, Florida' },
+  'denver': { name: 'Denver', category: 'Denver, Colorado' },
+  'seattle': { name: 'Seattle', category: 'Seattle' },
+  'phoenix': { name: 'Phoenix', category: 'Phoenix, Arizona' },
+  'austin': { name: 'Austin', category: 'Austin, Texas' },
+  'atlanta': { name: 'Atlanta', category: 'Atlanta' },
+  'salt-lake-city': { name: 'Salt Lake City', category: 'Salt Lake City' },
+  'washington-dc': { name: 'Washington DC', category: 'Washington, D.C.' },
+  'orlando': { name: 'Orlando', category: 'Orlando, Florida' },
+  'charlotte': { name: 'Charlotte', category: 'Charlotte, North Carolina' },
+  'houston': { name: 'Houston', category: 'Houston' },
+  'nashville': { name: 'Nashville', category: 'Nashville, Tennessee' },
   'toronto': { name: 'Toronto', category: 'Toronto' },
   'vancouver': { name: 'Vancouver', category: 'Vancouver' },
   'montreal': { name: 'Montreal', category: 'Montreal' },

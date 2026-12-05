@@ -72,20 +72,60 @@ function FullShowShortcuts({ onPlayProgram, className = '', testId }: { onPlayPr
   const latest = useLatestFullShows();
   if (latest.status === 'loading') return null;
   if (latest.status === 'error') return <p data-testid={testId} className={`text-xs text-neutral-400 ${className}`}>Latest Alex Jones and War Room shows are unavailable right now.</p>;
+  const btn = 'group flex items-center gap-3 rounded-2xl border border-[var(--ajn-accent)]/60 bg-[var(--ajn-card)]/80 p-2.5 pr-4 text-left text-[var(--ajn-text)] backdrop-blur-md transition hover:border-[var(--ajn-accent)] hover:bg-[var(--ajn-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]';
+  const slugs = [...new Set([...latest.hours.map((h) => h.showSlug), ...latest.shows.map((s) => s.showSlug)])];
   return (
     <div data-testid={testId} className={`flex flex-col gap-2 ${className}`}>
-      {latest.shows.map((s) => (
-        <button key={s.showSlug} type="button" data-testid={`shortcut-${s.showSlug}`}
-          onClick={() => onPlayProgram(s.url, s.title, `Full show · ${s.showName} · ${s.dateLabel}`, 'audio', 'ajn-radio', 'ajn-radio', s.id)}
-          aria-label={`Play full show: ${s.showName}, ${s.dateLabel}${s.dayKind === 'special' ? ', special broadcast' : ''}`}
-          className="group flex items-center gap-3 rounded-2xl border border-[var(--ajn-accent)]/60 bg-[var(--ajn-card)]/80 p-2.5 pr-4 text-left text-[var(--ajn-text)] backdrop-blur-md transition hover:border-[var(--ajn-accent)] hover:bg-[var(--ajn-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ajn-accent)] text-[#0F1117]"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-[11px] font-black uppercase tracking-wider">{s.showName} · FULL SHOW</span>
-            <span className="truncate text-xs font-semibold text-neutral-300">{s.dateLabel}{s.dayKind === 'special' ? ' · SPECIAL' : ''}</span>
-          </span>
-        </button>
-      ))}
+      {slugs.map((slug) => {
+        const h = latest.hours.find((x) => x.showSlug === slug);
+        const s = latest.shows.find((x) => x.showSlug === slug);
+        return (
+          <div key={slug} className="flex flex-col gap-1.5">
+            {h && h.hours.length > 0 && (
+              <div data-testid={`shortcut-hours-${slug}`} className={`${btn} flex-col !items-stretch gap-2`}>
+                <button type="button" data-testid={`shortcut-${slug}`}
+                  onClick={() => onPlayProgram(h.hours[0].url, h.hours[0].title, `${h.showName} · Hour ${h.hours[0].hour} · ${h.dateLabel}`, 'audio', 'ajn-radio', 'ajn-radio', h.hours[0].id)}
+                  aria-label={`Play ${h.showName}, hour ${h.hours[0].hour}, ${h.dateLabel}`}
+                  className="flex items-center gap-3 text-left focus-visible:outline-none">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ajn-accent)] text-[#0F1117]"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[11px] font-black uppercase tracking-wider">{h.showName} · {h.isToday ? 'TODAY' : 'NEWEST HOURS'}</span>
+                    <span className="truncate text-xs font-semibold text-neutral-300">{h.dateLabel} · {h.hours.length} hour{h.hours.length === 1 ? '' : 's'} so far</span>
+                  </span>
+                </button>
+                <span className="flex flex-wrap gap-1.5" aria-label={`${h.showName} hours`}>
+                  {h.hours.map((x) => (
+                    <button key={x.id} type="button" data-testid={`shortcut-hour-${slug}-${x.hour}`}
+                      onClick={() => onPlayProgram(x.url, x.title, `${h.showName} · Hour ${x.hour} · ${h.dateLabel}`, 'audio', 'ajn-radio', 'ajn-radio', x.id)}
+                      aria-label={`Play ${h.showName} hour ${x.hour}, ${h.dateLabel}`}
+                      className="rounded-lg border border-white/15 bg-black/30 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide hover:border-[var(--ajn-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]">
+                      Hr {x.hour}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            )}
+            {s && (
+              <button type="button" data-testid={h ? `shortcut-full-${slug}` : `shortcut-${slug}`}
+                onClick={() => onPlayProgram(s.url, s.title, `Full show · ${s.showName} · ${s.dateLabel}`, 'audio', 'ajn-radio', 'ajn-radio', s.id)}
+                aria-label={`Play full show: ${s.showName}, ${s.dateLabel}${s.dayKind === 'special' ? ', special broadcast' : ''}`}
+                className={h ? 'flex items-center gap-2 rounded-xl border border-white/10 bg-[var(--ajn-card)]/60 px-3 py-1.5 text-left text-[var(--ajn-text)] backdrop-blur-md transition hover:border-[var(--ajn-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ajn-accent)]' : btn}>
+                {h ? (
+                  <><Play className="h-3.5 w-3.5 shrink-0 fill-current" /><span className="truncate text-[11px] font-bold uppercase tracking-wide">Full show · {s.dateLabel}{s.dayKind === 'special' ? ' · SPECIAL' : ''}</span></>
+                ) : (
+                  <>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ajn-accent)] text-[#0F1117]"><Play className="ml-0.5 h-5 w-5 fill-current" /></span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-[11px] font-black uppercase tracking-wider">{s.showName} · FULL SHOW</span>
+                      <span className="truncate text-xs font-semibold text-neutral-300">{s.dateLabel}{s.dayKind === 'special' ? ' · SPECIAL' : ''}</span>
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -204,7 +244,7 @@ export function HomeView({ onNavigate, onPlayProgram, nowPlaying, recentlyPlayed
           <FullShowShortcuts onPlayProgram={onPlayProgram} testId="full-show-shortcuts-overlay" />
         </div>
 
-        <div className="relative z-10 min-h-[330px] flex flex-col justify-end p-6 pt-28 sm:p-8 sm:pt-28 lg:p-10 lg:pt-28">
+        <div className="relative z-10 min-h-[330px] flex flex-col justify-end p-6 pt-28 sm:p-8 sm:pt-28 lg:p-10 lg:pt-28 2xl:min-h-[420px] 2xl:pr-[19.5rem]">
           <div className="max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300 border border-emerald-500/20">

@@ -34,3 +34,42 @@ export function pickLatestFullShows(itemsByFeed: Partial<Record<'Alex' | 'WarRoo
   }
   return out;
 }
+
+/* ---- Newer-than-the-full-show hours ----
+ * The full-show feeds publish the evening after the broadcast, so on the day itself the newest whole show is yesterday's.
+ * The hourly feed carries today's hours as they are cut. When a show has hours from a day later than its newest whole show,
+ * Home leads with those hours (earliest first); the older whole show stays available. Dates come from filenames only. */
+export interface HourItem { hour: number; id: string; url: string; title: string }
+export interface LatestHours {
+  showSlug: AjnShowSlug; showName: string; airDate: string; dateLabel: string; hours: HourItem[];
+  /** True when airDate is the given "today" (Denver). */
+  isToday: boolean;
+}
+export type HourlyFeedItems = readonly FeedItemLike[];
+
+/** Per show: the newest air day that has audio hours, only when that day is later than the newest whole show of the show. */
+export function pickNewerHours(
+  hourly: HourlyFeedItems,
+  fullShows: readonly LatestFullShow[],
+  todayIso: string | null,
+): LatestHours[] {
+  const out: LatestHours[] = [];
+  for (const show of SHORTCUT_SHOWS) {
+    const byDay = new Map<string, Map<number, HourItem>>();
+    for (const item of hourly) {
+      if (!item.url || item.mediaType === 'video') continue;
+      const c = classifyAjnMedia({ url: item.url, title: item.title });
+      if (c.showSlug !== show.slug || !c.airDate || c.needsReview || c.hourNumber === null || c.kind !== 'audio') continue;
+      const day = byDay.get(c.airDate) ?? new Map<number, HourItem>();
+      if (!day.has(c.hourNumber)) day.set(c.hourNumber, { hour: c.hourNumber, id: item.id, url: item.url, title: c.cleanTitle });
+      byDay.set(c.airDate, day);
+    }
+    const newest = [...byDay.keys()].sort().pop();
+    if (!newest) continue;
+    const full = fullShows.find((f) => f.showSlug === show.slug);
+    if (full && full.airDate >= newest) continue;          // the whole show is as new as the hours: it wins, nothing to add
+    const hours = [...(byDay.get(newest) as Map<number, HourItem>).values()].sort((a, b) => a.hour - b.hour);
+    out.push({ showSlug: show.slug, showName: show.name, airDate: newest, dateLabel: formatAirDate(newest), hours, isToday: todayIso === newest });
+  }
+  return out;
+}

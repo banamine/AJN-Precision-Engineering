@@ -5,7 +5,7 @@
  * the doors stay shut and an error shows. No silent fallbacks. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadYouTubeApi, YT_ENDED, YT_HOST } from '../music-wall/ytPlayer';
-import { canOpen, CLOSE_MS, LEAD_SEC, LOAD_TIMEOUT_MS, OPEN_MS } from './engine';
+import { canOpen, CLOSE_MS, CONFIRM_SEC, LEAD_SEC, LOAD_TIMEOUT_MS, MIN_CLOSED_SEC, OPEN_MS } from './engine';
 
 interface Player {
   loadVideoById(id: string): void; playVideo(): void; pauseVideo(): void; stopVideo(): void; destroy(): void;
@@ -19,6 +19,15 @@ const other = (k: Key): Key => (k === 'A' ? 'B' : 'A');
 
 export interface DoorStageOptions {
   soundOn: boolean;
+  /** extra pause (ms) after the next clip is confirmed playing and BEFORE the doors start to open. Default 0 = unchanged. */
+  openDelayMs?: number;
+  /** extra pause (ms) with the doors SHUT, after they have closed and BEFORE the next clip starts loading/playing (go). Default 0 = unchanged. */
+  startDelayMs?: number;
+  /** later clips only: how long (s) the next clip must already have been playing, behind the shut doors, before the doors start to open. Default = engine CONFIRM_SEC. */
+  openAfterSec?: number;
+  /** later clips only: the next clip's sound is on from the moment it starts behind the shut doors (and the old clip is stopped when the doors are shut),
+   *  instead of being muted until the doors open and faded in. Default false = unchanged. */
+  audioBehindDoors?: boolean;
   /** the front clip is within LEAD_SEC of its end (or ended): the page should call go() with the next target */
   onLead: () => void;
   /** a target is now on air (called while the doors are still shut, or at once for startNow) */
@@ -43,8 +52,8 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const S = useRef({ phase: 'IDLE' as StagePhase, front: 'A' as Key, leadFired: false });
-  const ctx = useRef<{ k: Key; target: DoorTarget; loadAt: number; closedAt: number } | null>(null);
+  const S = useRef({ phase: 'IDLE' as StagePhase, front: 'A' as Key, leadFired: false, swapping: false });
+  const ctx = useRef<{ k: Key; target: DoorTarget; loadAt: number; closedAt: number; first?: boolean } | null>(null);
   const timers = useRef<number[]>([]);
   const sounds = useRef<{ close: HTMLAudioElement | null; open: HTMLAudioElement | null }>({ close: null, open: null });
 
@@ -58,17 +67,36 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
     if (!p) { fail('The second player is not ready.'); return; }
     ctx.current = { k, target: t, loadAt: performance.now(), closedAt: ctx.current?.closedAt || performance.now() };
     setError(null); setPhase('CLOSED');
-    p.mute(); p.loadVideoById(t.vid);
+    if (o.current.audioBehindDoors) {
+      try { players.current[S.current.front]?.stopVideo(); } catch { /* old player gone */ }   // doors are shut: the old clip's last seconds are not shown, so do not let them be heard under the new one
+      p.unMute(); p.setVolume(100);
+    } else p.mute();
+    p.loadVideoById(t.vid);
   }, [fail, setPhase]);
 
   const swap = useCallback(() => {
-    const c = ctx.current; if (!c) return;
+    const c = ctx.current; if (!c || S.current.swapping) return;   // swapping: the open is already scheduled (tick runs every 250 ms)
+    S.current.swapping = true;
     const old = S.current.front; const np = players.current[c.k];
     S.current.front = c.k; S.current.leadFired = false; setFront(c.k);
     try { players.current[old]?.stopVideo(); } catch { /* old player gone */ }
     o.current.onSwapped(c.target);
     later(() => {
-      setPhase('OPENING'); setClosed(false); play('open');
+      S.current.swapping = false; setPhase('OPENING'); setClosed(false); play('open');
+      if (np && !o.current.audioBehindDoors) { np.setVolume(0); np.unMute(); const st = performance.now(); const ramp = () => { const x = Math.min(1, (performance.now() - st) / OPEN_MS); try { np.setVolume(Math.round(100 * x)); } catch { /* gone */ } if (x < 1) requestAnimationFrame(ramp); }; ramp(); }
+      later(() => { ctx.current = null; setPhase('PLAYING'); }, OPEN_MS);
+    }, 120 + Math.max(0, o.current.openDelayMs ?? 0));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setPhase]);
+
+  /** the very first clip is playing behind the shut doors: report it, then open the doors onto it */
+  const openFirst = useCallback(() => {
+    const c = ctx.current; if (!c || S.current.swapping) return;
+    S.current.swapping = true;
+    const np = players.current[c.k];
+    o.current.onSwapped(c.target);
+    later(() => {
+      S.current.swapping = false; setPhase('OPENING'); setClosed(false); play('open');
       if (np) { np.setVolume(0); np.unMute(); const st = performance.now(); const ramp = () => { const x = Math.min(1, (performance.now() - st) / OPEN_MS); try { np.setVolume(Math.round(100 * x)); } catch { /* gone */ } if (x < 1) requestAnimationFrame(ramp); }; ramp(); }
       later(() => { ctx.current = null; setPhase('PLAYING'); }, OPEN_MS);
     }, 120);
@@ -90,9 +118,9 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
     } else if (ph === 'CLOSED' && ctx.current && ctx.current.loadAt > 0) {
       const c = ctx.current; const bp = players.current[c.k]; if (!bp) return;
       if (performance.now() - c.loadAt > LOAD_TIMEOUT_MS) { backFailed(-1); return; }
-      if (canOpen({ closedForSec: (performance.now() - c.closedAt) / 1000, nextState: bp.getPlayerState(), nextTime: bp.getCurrentTime() || 0 })) swap();
+      if (canOpen({ closedForSec: (performance.now() - c.closedAt) / 1000, nextState: bp.getPlayerState(), nextTime: (bp.getCurrentTime() || 0) + (c.first ? 0 : CONFIRM_SEC - (o.current.openAfterSec ?? CONFIRM_SEC)) })) { if (c.first) openFirst(); else swap(); }
     }
-  }, [backFailed, swap]);
+  }, [backFailed, swap, openFirst]);
 
   useEffect(() => {
     if (!enabled || !frameA.current || !frameB.current) return;
@@ -120,7 +148,7 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
       });
     }).catch((e: unknown) => { if (!dead) setSetupError(e instanceof Error ? e.message : String(e)); });
     return () => {
-      dead = true; window.clearInterval(t); timers.current.forEach((x) => window.clearTimeout(x)); timers.current = [];
+      dead = true; S.current.swapping = false; window.clearInterval(t); timers.current.forEach((x) => window.clearTimeout(x)); timers.current = [];
       (['A', 'B'] as Key[]).forEach((k) => { try { players.current[k]?.destroy(); } catch { /* already gone */ } players.current[k] = null; });
       readyCount.current = 0; sounds.current = { close: null, open: null };
     };
@@ -141,12 +169,23 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
     if (ph !== 'PLAYING') return false;
     ctx.current = { k: other(S.current.front), target: t, loadAt: 0, closedAt: 0 };
     setPhase('CLOSING'); setClosed(true); play('close');
-    later(() => { if (ctx.current) ctx.current.closedAt = performance.now(); loadBack(t); }, CLOSE_MS);
+    later(() => { if (ctx.current) ctx.current.closedAt = performance.now(); }, CLOSE_MS);
+    later(() => { if (ctx.current) loadBack(t); }, CLOSE_MS + Math.max(0, o.current.startDelayMs ?? 0));   // doors shut, short pause, THEN the clip starts
     return true;
   }, [loadBack, setPhase]);
+
+
+  /** first clip with doors that start SHUT: it starts behind the closed doors (muted), and the doors open once it is really playing */
+  const startBehind = useCallback((t: DoorTarget) => {
+    const p = players.current[S.current.front]; if (!p) return;
+    S.current.leadFired = false; setError(null); setClosed(true);
+    const now = performance.now();
+    ctx.current = { k: S.current.front, target: t, loadAt: now, closedAt: now - MIN_CLOSED_SEC * 1000, first: true };
+    setPhase('CLOSED'); p.mute(); p.loadVideoById(t.vid);
+  }, [setPhase]);
 
   const pause = useCallback(() => { try { players.current[S.current.front]?.pauseVideo(); } catch { /* gone */ } }, []);
   const resume = useCallback(() => { try { players.current[S.current.front]?.playVideo(); } catch { /* gone */ } }, []);
 
-  return { frameA, frameB, ready, phase, front, closed, error, setupError, startNow, go, pause, resume };
+  return { frameA, frameB, ready, phase, front, closed, error, setupError, startNow, startBehind, go, pause, resume };
 }

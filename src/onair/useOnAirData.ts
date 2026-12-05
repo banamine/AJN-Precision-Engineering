@@ -23,26 +23,38 @@ export interface OnAirData {
 }
 const WEATHER_POLL_MS = 15 * 60_000;
 const DIGEST_MAX_LINES = 12;
-/** The weather panel rotates through these cities (chosen by the owner), one at a time. */
+/** The weather panel rotates through these cities, one per appearance of the panel. Mostly U.S. cities with a Canadian one every few turns; neighbours in the list are in different parts of the country. */
+const place = (name: string, region: string, country: 'United States' | 'Canada', latitude: number, longitude: number): WeatherPlace => ({ name, region, country, latitude, longitude });
 export const WEATHER_CITIES: readonly WeatherPlace[] = [
-  { name: 'New York City', region: 'New York', country: 'United States', latitude: 40.7128, longitude: -74.006 },
-  { name: 'Toronto', region: 'Ontario', country: 'Canada', latitude: 43.6532, longitude: -79.3832 },
-  { name: 'Los Angeles', region: 'California', country: 'United States', latitude: 34.0522, longitude: -118.2437 },
-  { name: 'Vancouver', region: 'British Columbia', country: 'Canada', latitude: 49.2827, longitude: -123.1207 },
-  { name: 'Chicago', region: 'Illinois', country: 'United States', latitude: 41.8781, longitude: -87.6298 },
-  { name: 'Montreal', region: 'Quebec', country: 'Canada', latitude: 45.5017, longitude: -73.5673 },
-  { name: 'San Francisco', region: 'California', country: 'United States', latitude: 37.7749, longitude: -122.4194 },
-  { name: 'Ottawa', region: 'Ontario', country: 'Canada', latitude: 45.4215, longitude: -75.6972 },
-  { name: 'Boston', region: 'Massachusetts', country: 'United States', latitude: 42.3601, longitude: -71.0589 },
-  { name: 'Calgary', region: 'Alberta', country: 'Canada', latitude: 51.0447, longitude: -114.0719 },
-  { name: 'Miami', region: 'Florida', country: 'United States', latitude: 25.7617, longitude: -80.1918 },
-  { name: 'Quebec City', region: 'Quebec', country: 'Canada', latitude: 46.8139, longitude: -71.208 },
+  place('New York City', 'New York', 'United States', 40.7128, -74.006),
+  place('Denver', 'Colorado', 'United States', 39.7392, -104.9903),
+  place('Seattle', 'Washington', 'United States', 47.6062, -122.3321),
+  place('Toronto', 'Ontario', 'Canada', 43.6532, -79.3832),
+  place('Miami', 'Florida', 'United States', 25.7617, -80.1918),
+  place('Chicago', 'Illinois', 'United States', 41.8781, -87.6298),
+  place('Phoenix', 'Arizona', 'United States', 33.4484, -112.074),
+  place('Vancouver', 'British Columbia', 'Canada', 49.2827, -123.1207),
+  place('Boston', 'Massachusetts', 'United States', 42.3601, -71.0589),
+  place('Austin', 'Texas', 'United States', 30.2672, -97.7431),
+  place('San Francisco', 'California', 'United States', 37.7749, -122.4194),
+  place('Montreal', 'Quebec', 'Canada', 45.5017, -73.5673),
+  place('Atlanta', 'Georgia', 'United States', 33.749, -84.388),
+  place('Salt Lake City', 'Utah', 'United States', 40.7608, -111.891),
+  place('Los Angeles', 'California', 'United States', 34.0522, -118.2437),
+  place('Ottawa', 'Ontario', 'Canada', 45.4215, -75.6972),
+  place('Washington DC', 'District of Columbia', 'United States', 38.9072, -77.0369),
+  place('Houston', 'Texas', 'United States', 29.7604, -95.3698),
+  place('Orlando', 'Florida', 'United States', 28.5383, -81.3792),
+  place('Calgary', 'Alberta', 'Canada', 51.0447, -114.0719),
+  place('Charlotte', 'North Carolina', 'United States', 35.2271, -80.8431),
+  place('Nashville', 'Tennessee', 'United States', 36.1627, -86.7816),
+  place('Quebec City', 'Quebec', 'Canada', 46.8139, -71.208),
 ];
-/** A new city every 5 minutes, in list order (US and Canada alternate). Pure: the city is a function of the clock. */
-export const WEATHER_CITY_MS = 5 * 60_000;
-export const weatherCityAt = (ms: number): WeatherPlace => WEATHER_CITIES[Math.floor(ms / WEATHER_CITY_MS) % WEATHER_CITIES.length];
+/** The city for the Nth appearance of the weather panel (0, 1, 2, ...). Pure; wraps. */
+export const weatherCityForTurn = (turn: number): WeatherPlace => WEATHER_CITIES[((turn % WEATHER_CITIES.length) + WEATHER_CITIES.length) % WEATHER_CITIES.length];
 
-export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMaxAgeHours: number): OnAirData {
+/** `weatherTurn`: which appearance of the weather panel is next (the page advances it each time the panel leaves the screen, so the next city is already loaded when it comes round). */
+export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMaxAgeHours: number, weatherTurn = 0): OnAirData {
   const digest = useDigest();
   const [weather, setWeather] = useState<{ report: WeatherReport; label: string; units: 'us' | 'metric' } | null>(null);
   const weatherCache = useRef(new Map<string, { report: WeatherReport }>());
@@ -52,8 +64,8 @@ export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMa
   const photoCache = useRef(new Map<string, CityPhoto | null>());
   const [weatherPhoto, setWeatherPhoto] = useState<CityPhoto | null>(null);
 
-  // Weather: rotates through WEATHER_CITIES (a new city every 5 minutes). Each city's forecast is fetched when it comes up and re-fetched after 15 minutes.
-  const city = weatherCityAt(nowMs);
+  // Weather: one city per appearance of the weather panel (WEATHER_CITIES in order). The forecast is fetched as soon as the city is next in line and re-fetched after 15 minutes.
+  const city = weatherCityForTurn(weatherTurn);
   const cityKey = placeLabel(city);
   useEffect(() => {
     let units: 'us' | 'metric' = defaultUnits(navigator.language);

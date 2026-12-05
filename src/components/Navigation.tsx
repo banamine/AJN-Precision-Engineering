@@ -22,6 +22,7 @@ import {
   RadioTower,
   FileSearch,
   Music,
+  Landmark,
 } from 'lucide-react';
 import { Destination, NowPlayingMedia, PlayProgramCallback } from '../types';
 import { SuggestInput } from './SuggestInput';
@@ -88,6 +89,7 @@ const MOBILE_MORE_ITEMS: NavItemConfig[] = [
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
   { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
+  { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
 ];
 const VAULT_ITEMS: NavItemConfig[] = [
   PRIMARY_DESTINATIONS[2],
@@ -99,6 +101,7 @@ const VAULT_ITEMS: NavItemConfig[] = [
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
   { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
+  { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
 ];
 
 const VAULT_GROUPS: { label: string; items: NavItemConfig[] }[] = [

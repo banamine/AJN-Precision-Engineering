@@ -35,6 +35,7 @@ interface LogEntry { at: string; nowMs: number; state: string; segmentId: string
 
 type CaptureEl = HTMLMediaElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
 import { musicSilenceVerdict } from './musicSilence';
+import { deadAirStep, newDeadAirState, DEAD_AIR_DB, DEAD_AIR_TAIL_SEC, type DeadAirState } from './deadAir';
 const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=';
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const LEVELS_KEY = 'ajn-onair-levels-v1';
@@ -87,6 +88,11 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const [meterState, setMeterState] = useState<MeterState>('idle');
   const stallRef = useRef<number | null>(null);
   /** Silence watchdog state for the planned Library song on the active deck (see musicSilence.ts). */
+  /** Dead-air detector state for the podcast on the active deck (see deadAir.ts) and the segment it already ended early. */
+  /** Not-advancing watchdog for the podcast on the active deck: currentTime must keep moving (see musicSilence.ts). */
+  const podQuietRef = useRef<{ src: string; lastTime: number; lastAdvanceMs: number; kicked: boolean } | null>(null);
+  const deadAirRef = useRef<DeadAirState | null>(null);
+  const deadAirSentRef = useRef<string | null>(null);
   const quietRef = useRef<{ src: string; lastTime: number; lastAdvanceMs: number; kicked: boolean } | null>(null);
   const timerRef = useRef<number | null>(null);
   const [, setFrame] = useState(0);
@@ -414,6 +420,24 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
         else if (verdict === 'fail') { pushLog(nowMs, `library: song never started or stopped advancing (readyState=${el.readyState}, network=${el.networkState}, error=${el.error?.code ?? 'none'}), skipping it`); quietRef.current = null; el.dispatchEvent(new Event('error')); }
       }
     }
+    // Not-advancing watchdog for podcasts: playback that is supposed to be running must keep moving. The "waiting" event above misses a freeze that raises no event.
+    // Nudge play() after 4 s; after max(12 s, watchdogSec) report a STALL, which the engine retries (3 times) and then skips.
+    {
+      const id = m.activeDeck, el = decksRef.current?.[id];
+      const isPod = !!el && m.state === 'PLAYING' && m.activeSegment?.type === 'podcast' && !!el.getAttribute('src') && el.src !== SILENT_WAV;
+      if (!isPod || !el) { podQuietRef.current = null; }
+      else {
+        const key = el.currentSrc || el.src;
+        if (!podQuietRef.current || podQuietRef.current.src !== key) podQuietRef.current = { src: key, lastTime: el.currentTime, lastAdvanceMs: nowMs, kicked: false };
+        const q = podQuietRef.current;
+        const expected = !document.hidden && !el.seeking && !el.ended && !(Number.isFinite(el.duration) && el.duration - el.currentTime < 1);
+        if (!expected) q.lastAdvanceMs = nowMs;
+        const verdict = musicSilenceVerdict({ expected, currentTime: el.currentTime, lastTime: q.lastTime, lastAdvanceMs: q.lastAdvanceMs, nowMs, kicked: q.kicked, failAfterMs: Math.max(12000, params.watchdogSec * 1000) });
+        if (Math.abs(el.currentTime - q.lastTime) > 0.05) { q.lastTime = el.currentTime; q.lastAdvanceMs = nowMs; q.kicked = false; }
+        else if (verdict === 'kick') { q.kicked = true; pushLog(nowMs, `podcast: not advancing for 4 s (paused=${el.paused}, readyState=${el.readyState}, network=${el.networkState}), nudging play()`); void el.play().catch(() => undefined); }
+        else if (verdict === 'fail') { pushLog(nowMs, `podcast: stopped advancing (readyState=${el.readyState}, network=${el.networkState}, error=${el.error?.code ?? 'none'}), reporting a stall`); podQuietRef.current = null; stallRef.current = null; eventsRef.current.push({ type: 'STALL', deck: 'active' }); }
+      }
+    }
     // The foreground deck changes at the end of a crossfade without a new "playing" event, and a deck may change source: (re)point the meter, at most once every 2 s per attempt.
     {
       if (!analyserRef.current) ensureMeter();
@@ -446,6 +470,29 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       const el = decksRef.current?.[m.activeDeck];
       const sbDeck = m.decks[m.activeDeck === 'A' ? 'B' : 'A'];
       if (el && !el.paused && el.currentTime >= m.activeSegment.endOffsetSec - 0.05 && (sbDeck.readyState >= 3 || el.currentTime >= m.activeSegment.endOffsetSec + 20)) { stopSentRef.current = m.segmentId; eventsRef.current.push({ type: 'ENDED' }); pushLog(nowMs, `planned stop at ${Math.round(m.activeSegment.endOffsetSec)} s`); }
+    }
+    // Dead air at the end of a podcast: the meter hears the deck before the element volume. When the tail of an episode (last 3 min) has been below the floor for 3 s and the
+    // episode was heard at a normal level earlier, end it now instead of letting the file run out. Only with a live tap, so an unreadable source can never trigger it.
+    {
+      const id = m.activeDeck, el = decksRef.current?.[id], an = analyserRef.current, tap = tapRef.current;
+      const onPodcast = !!el && m.state === 'PLAYING' && m.activeSegment?.type === 'podcast' && deadAirSentRef.current !== m.segmentId && el.src !== SILENT_WAV && !!el.getAttribute('src');
+      if (!onPodcast || !el) { deadAirRef.current = null; }
+      else {
+        const key = `${m.segmentId}|${el.currentSrc || el.src}`;
+        if (!deadAirRef.current || deadAirRef.current.key !== key) deadAirRef.current = newDeadAirState(key);
+        const tapLive = !!an && !!tap && tap.deck === id && !el.paused && !el.seeking && el.readyState >= 3 && ctxRef.current?.state === 'running' && !document.hidden;
+        let levelDb = 0;
+        if (tapLive && an) {
+          const buf = levelBufRef.current && levelBufRef.current.length === an.fftSize ? levelBufRef.current : (levelBufRef.current = new Float32Array(an.fftSize));
+          an.getFloatTimeDomainData(buf); levelDb = rmsDb(buf);
+        }
+        const remaining = Number.isFinite(el.duration) && el.duration > 0 ? el.duration - el.currentTime : null;
+        const sb = m.decks[id === 'A' ? 'B' : 'A'];
+        if (deadAirStep(deadAirRef.current, { levelDb, nowMs, remainingSec: remaining, standbyReady: sb.readyState >= 3, tapLive }) === 'skip') {
+          deadAirSentRef.current = m.segmentId; deadAirRef.current = null; eventsRef.current.push({ type: 'ENDED' });
+          pushLog(nowMs, `dead air: below ${DEAD_AIR_DB} dBFS for 3 s with ${Math.round(remaining ?? 0)} s left (tail window ${DEAD_AIR_TAIL_SEC} s), ending the episode early`);
+        }
+      }
     }
     // Library music: blend each song into the next on the deck's spare element so there is no gap between songs.
     {

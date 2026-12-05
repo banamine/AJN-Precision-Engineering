@@ -13,15 +13,14 @@ export interface SilenceInput {
   /** When currentTime last moved, or when this song was pointed at the element. */
   lastAdvanceMs: number;
   nowMs: number;
-  kicked: boolean;
-}
+  kicked: boolean; failAfterMs?: number }
 export type SilenceVerdict = 'ok' | 'kick' | 'fail';
 
 export function musicSilenceVerdict(i: SilenceInput): SilenceVerdict {
   if (!i.expected) return 'ok';
   if (Math.abs(i.currentTime - i.lastTime) > 0.05) return 'ok'; // a seek counts as movement too
   const quietMs = i.nowMs - i.lastAdvanceMs;
-  if (quietMs >= MUSIC_FAIL_AFTER_MS) return 'fail';
+  if (quietMs >= (i.failAfterMs ?? MUSIC_FAIL_AFTER_MS)) return 'fail';
   if (quietMs >= MUSIC_KICK_AFTER_MS && !i.kicked) return 'kick';
   return 'ok';
 }

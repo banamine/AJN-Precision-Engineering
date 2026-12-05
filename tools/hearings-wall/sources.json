@@ -1,0 +1,28 @@
+{
+  "_note": "Edit this file, then run resolve.py. 'url' is the outlet's YouTube channel page. If an outlet is reported as FAILED, fix its url here (open the channel in a browser and copy the address). 'aliases' are lowercase fragments of the channel name used to give search results the same outlet name.",
+  "max_sec": 720,
+  "min_sec": 10,
+  "days": 30,
+  "per_outlet": 60,
+  "per_search": 60,
+  "outlets": [
+    { "name": "CNN", "url": "https://www.youtube.com/@CNN", "aliases": ["cnn"] },
+    { "name": "TIME", "url": "https://www.youtube.com/@TIME", "aliases": ["time"] },
+    { "name": "USA Today", "url": "https://www.youtube.com/@usatoday", "aliases": ["usa today", "usatoday"] },
+    { "name": "ABC News", "url": "https://www.youtube.com/@ABCNews", "aliases": ["abc news"] },
+    { "name": "Agenda Free TV", "url": "https://www.youtube.com/@AgendaFreeTV", "aliases": ["agenda free"] },
+    { "name": "New York Post", "url": "https://www.youtube.com/@nypost", "aliases": ["new york post", "nypost"] },
+    { "name": "DRM News", "url": "https://www.youtube.com/@DRMNewsInternational", "aliases": ["drm news"] },
+    { "name": "CBS News", "url": "https://www.youtube.com/@CBSNews", "aliases": ["cbs news"] },
+    { "name": "Forbes Breaking News", "url": "https://www.youtube.com/@ForbesBreakingNews", "aliases": ["forbes"] },
+    { "name": "Yahoo Finance", "url": "https://www.youtube.com/@YahooFinance", "aliases": ["yahoo finance"] },
+    { "name": "MS NOW", "url": "https://www.youtube.com/@MSNOW", "aliases": ["ms now", "msnow", "msnbc"] },
+    { "name": "Right Side Broadcasting", "url": "https://www.youtube.com/@RightSideBroadcasting", "aliases": ["right side broadcasting", "rsbn"] }
+  ],
+  "searches": [
+    "hearings on capitol hill today highlights",
+    "senate hearing highlights",
+    "house hearing highlights",
+    "congressional hearing today"
+  ]
+}

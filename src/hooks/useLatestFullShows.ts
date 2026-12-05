@@ -1,10 +1,19 @@
 import { useMemo } from 'react';
 import { useAjnFeeds } from './useAjnFeeds';
-import { pickLatestFullShows, SHORTCUT_SHOWS, type FeedItemLike, type LatestFullShow } from '../utils/latestFullShows';
+import { pickLatestFullShows, pickNewerHours, SHORTCUT_SHOWS, type FeedItemLike, type LatestFullShow, type LatestHours } from '../utils/latestFullShows';
 
-export type LatestFullShowsState = { status: 'loading' } | { status: 'ready'; shows: LatestFullShow[] } | { status: 'error'; message: string };
+export type LatestFullShowsState =
+  | { status: 'loading' }
+  | { status: 'ready'; shows: LatestFullShow[]; hours: LatestHours[] }
+  | { status: 'error'; message: string };
 
-/** Reads the shared AJN feed store (no own fetch), picks the newest whole show of each. */
+/** Today's date in Denver (the AJN broadcast timezone), as YYYY-MM-DD. */
+export function denverIsoDate(ms: number = Date.now()): string {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  return p;
+}
+
+/** Reads the shared AJN feed store (no own fetch). Newest whole show of each, plus any hours that are newer than that whole show. */
 export function useLatestFullShows(): LatestFullShowsState {
   const feeds = useAjnFeeds();
   return useMemo<LatestFullShowsState>(() => {
@@ -12,7 +21,8 @@ export function useLatestFullShows(): LatestFullShowsState {
       const byFeed: Record<string, FeedItemLike[]> = {};
       for (const s of SHORTCUT_SHOWS) byFeed[s.feedId] = feeds.data.items.filter((i) => i.feedId === s.feedId);
       const shows = pickLatestFullShows(byFeed);
-      if (shows.length > 0) return { status: 'ready', shows };
+      const hours = pickNewerHours(feeds.data.items.filter((i) => i.feedId === 'AJNHourlyAudio'), shows, denverIsoDate());
+      if (shows.length > 0 || hours.length > 0) return { status: 'ready', shows, hours };
     }
     if (feeds.status === 'loading') return { status: 'loading' };
     return { status: 'error', message: feeds.error ?? 'AJN feeds are unavailable.' };

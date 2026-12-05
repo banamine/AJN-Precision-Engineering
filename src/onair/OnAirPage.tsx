@@ -19,7 +19,11 @@ import type { DeskItem } from '../desk/useDesk';
 import PanelCarousel from './PanelCarousel';
 import DeckPicture from './DeckPicture';
 import { loadLibraryAlbums, type LibAlbum } from './libraryTracks';
-import { useOnAirData } from './useOnAirData';
+import { useOnAirData, WEATHER_CITIES } from './useOnAirData';
+import { useAjnFeeds } from '../hooks/useAjnFeeds';
+import { bigPanelAt } from './bigPanelPlan';
+import { areaPanel, availableAreas, isAreaType, type AreaInputs } from './aroundTheApp';
+import AroundTheApp from './AroundTheApp';
 import { useTickerSpeed } from './useTickerSpeed';
 import { useOnAirFiller, poolSize } from './useOnAirFiller';
 import { DEFAULT_BACKFILL } from './backfill';
@@ -75,6 +79,7 @@ const kindForPanel = (type: string): string => {
   if (type === 'Digest') return 'digest';
   if (type === 'Weather') return 'weather';
   if (type === LINEUP_TYPE) return 'lineup';
+  if (isAreaType(type)) return 'area';
   return 'story';
 };
 
@@ -128,7 +133,9 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
 
   const playout = useOnAirPlayout({ ros, albums, albumsFailed, params, onStart: () => { startedRef.current = true; stopExistingPlayback?.(); } });
   const { machine, nowMs } = playout;
-  const data = useOnAirData(ed, nowMs, params.headlineMaxAgeHours);
+  // Weather: one city per appearance of the weather panel. The turn advances when the panel leaves the screen, so the next city is already loaded when it comes round.
+  const [weatherTurn, setWeatherTurn] = useState(() => Math.floor(Math.random() * WEATHER_CITIES.length));
+  const data = useOnAirData(ed, nowMs, params.headlineMaxAgeHours, weatherTurn);
 
   // A newer edition while on air: append it after the music block that is playing; the current episode always finishes untouched.
   const adopted = useRef<string | null>(null);
@@ -272,6 +279,22 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     'On this day': data.onThisDay !== null || data.archiveItems.length > 0 || rankedStories.length > 0, 'Live now': false, 'Homepage reel': false, 'Still to come': false,
     'Station ID card': true, 'Clock card': true,
   };
+  // Other-app panels: built only from data the page already has; an area with nothing real to show is left out of the rotation.
+  const ajnFeeds = useAjnFeeds();
+  const ajnAudio = useMemo(() => (ajnFeeds.data?.items ?? []).filter((i) => i.mediaType === 'audio' && (i.feedId === 'Alex' || i.feedId === 'WarRoom' || i.feedId === 'SundayLive' || i.feedId === 'AJNHourlyAudio')), [ajnFeeds.data]);
+  const bigTurn = Math.floor(nowMs / BIG_PANEL_DWELL_MS);
+  const areaInputs: AreaInputs = {
+    todayIso: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs)),
+    turn: bigTurn,
+    ajnAudio,
+    newEpisodes: ed ? ed.shelves.new.map((e) => ({ showName: e.showName, title: e.title, publishedMs: e.publishedMs })) : [],
+    stations: Object.keys(LIVE_STATIONS),
+    liveStation: liveStationId && seg ? seg.musicStation : null,
+    liveNow: np.current ? { artist: np.current.artist, title: np.current.title } : null,
+    liveRecent: np.recent.map((r) => ({ artist: r.artist, title: r.title })),
+    albums: (albums ?? []).map((a) => ({ t: a.t, g: a.g, n: a.tr.length })),
+  };
+  const areaTypesOn = availableAreas(areaInputs);
   const panelTypes = cur ? (E.pickPanels({ dwellSec: params.panelDwellSec, libraryUnreachable: !!machine?.libraryUnreachable && rankedStories.length === 0 && data.archiveItems.length === 0 }, PANEL_CATALOG, availability, dp, cur.type, nowMs) as string[]) : [];
 
   const whenLinesAll = nextAirings(list, nowMs, [
@@ -288,7 +311,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     ...lastSongs.slice(0, 3),
   ];
   const panelTitle = (t: string): string =>
-    ({ 'Still to come': 'Tonight on AJN', 'Clock card': 'Now', 'Station ID card': 'When does it play', [LINEUP_TYPE]: "Today's Lineup · Denver time" } as Record<string, string>)[t] ?? t;
+    ({ 'Still to come': 'Tonight on AJN', 'Clock card': 'Now', 'Station ID card': 'When does it play', [LINEUP_TYPE]: "Today's Lineup · Denver time", 'Music library': 'From the Music Library' } as Record<string, string>)[t] ?? t;
   const panelLines = (type: string): string[] => {
     if (!cur) return [type];
     if (type === 'Show card') return [cur.showName, [cur.networkTag, cur.publishedDate].filter(Boolean).join(' · ') || (next ? `Next: ${next.name}` : ''), cur.episodeTitle ?? ''].filter(Boolean);
@@ -302,7 +325,15 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     if (type === 'Clock card') return nowLines;
     return [type];
   };
-  const panelTag = (t: string): string => ({ 'Show card': 'SHOW META', 'On this day': 'LIBRARY', Weather: 'WEATHER', 'Live now': 'LIVE 109', 'Last songs': 'MUSIC LOG', Digest: 'DIGEST', 'Still to come': 'TODAY', [LINEUP_TYPE]: 'TV GUIDE' } as Record<string, string>)[t] ?? 'AJN';
+  const panelTag = (t: string): string => ({ 'Show card': 'SHOW META', 'On this day': 'LIBRARY', Weather: 'WEATHER', 'Live now': 'LIVE 109', 'Last songs': 'MUSIC LOG', Digest: 'DIGEST', 'Still to come': 'TODAY', [LINEUP_TYPE]: 'TV GUIDE', 'Fresh on AJN': 'AJN', 'New in Podcasts': 'PODCASTS', 'On the radio': 'RADIO', 'Music library': 'MUSIC' } as Record<string, string>)[t] ?? 'AJN';
+
+  // The weather panel just left the screen: queue the next city now (its forecast and photo load while it is off screen).
+  const prevBigType = useRef<string | null>(null);
+  useEffect(() => {
+    const t = lastPanels.current[1];
+    if (prevBigType.current === 'Weather' && t !== 'Weather') setWeatherTurn((n) => n + 1);
+    prevBigType.current = t;
+  });
 
   // Banners (all truthful engine state).
   const banners: string[] = [];
@@ -498,12 +529,15 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
             const bigTypes = [1, 2, 3].map((k) => panelTypes[k]).filter((t): t is string => !!t);
             const bigStep = Math.floor(nowMs / BIG_PANEL_DWELL_MS);
             const storiesOn = rankedStories.length > 0 || data.archiveItems.length > 0;
-            const bigOthers = bigTypes.filter((t) => t !== 'On this day');
-            /* Stories hold the big panel 3 of every 4 turns; the 4th turn is a Board card (Now, Tonight, Weather...). With no stories, the Board rotates as before. */
-            /* Turn pattern with stories: story, TV guide, story, Board card. Without stories the Board cards and the TV guide take turns. */
-            const lineupOn = lineupRows.length > 0;
-            const noStory = [...bigTypes, ...(lineupOn ? [LINEUP_TYPE] : [])];
-            const type = pi === 0 ? panelTypes[0] : storiesOn ? ((bigStep % 4 === 3 && bigOthers.length) ? bigOthers[Math.floor(bigStep / 4) % bigOthers.length] : (bigStep % 4 === 1 && lineupOn) ? LINEUP_TYPE : 'On this day') : (noStory.length ? noStory[bigStep % noStory.length] : undefined);
+            /* Even turns are stories ("On this day"). The turns between them cycle through lineup, weather, other-app panels and a board card (see bigPanelPlan.ts);
+               each group walks its own list, so nothing repeats back to back. With no stories every turn is one of those. */
+            const type = pi === 0 ? panelTypes[0] : bigPanelAt(bigStep, {
+              story: storiesOn ? 'On this day' : null,
+              lineup: lineupRows.length > 0 ? LINEUP_TYPE : null,
+              weather: availability.Weather ? 'Weather' : null,
+              board: bigTypes.filter((t) => t !== 'On this day' && t !== 'Weather'),
+              areas: areaTypesOn,
+            });
             const rect = pi === 0 ? lay.panels[0] : lay.panels[1];
             const changed = lastPanels.current[pi] !== null && lastPanels.current[pi] !== type;
             lastPanels.current[pi] = type ?? null;
@@ -523,6 +557,8 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
                     ? (photo || !cur.artUrl ? null : <div className="panel-art"><img src={cur.artUrl} alt="" referrerPolicy="no-referrer" /></div>)
                     : hasLib
                     ? <div className="panel-lines arch-lines"><ArchiveOnThisDay headlines={data.newsItems} items={data.archiveItems} rush={data.onThisDay} stories={rankedStories} nowMs={nowMs} compact={compact} big={pi === 1} captionHost={pi === 1 ? capHost : null} onOpenStory={(item, label, el) => setOpenStory({ item, label, el })} /></div>
+                    : isAreaType(type)
+                      ? <div className="panel-lines area-lines"><AroundTheApp panel={areaPanel(type, areaInputs)} /></div>
                     : type === LINEUP_TYPE
                       ? <div className="panel-lines lineup-lines"><TodaysLineup rows={lineupRows} nowMs={nowMs} turnStartMs={Math.floor(nowMs / BIG_PANEL_DWELL_MS) * BIG_PANEL_DWELL_MS} /></div>
                     : type === 'Digest'

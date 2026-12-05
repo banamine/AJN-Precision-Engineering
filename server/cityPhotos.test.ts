@@ -16,7 +16,7 @@ assert.equal(photoFromPage(page({}, { lic: 'Public domain', artist: '' }))?.auth
 const L = [1, 2, 3, 4, 5].map((i) => ({ ...photoFromPage(page())!, pageUrl: `https://commons.wikimedia.org/wiki/File:${i}.jpg` }));
 assert.equal(pickPhoto(L, 'a', 'miami', '2026-11-23'), pickPhoto(L, 'a', 'miami', '2026-11-23'));
 assert.equal(pickPhoto([], 'a', 'miami', 'd'), null);
-assert.equal(Object.keys(CITY_CATEGORIES).length, 12);
+assert.equal(Object.keys(CITY_CATEGORIES).length, 23);   // one per weather city (see weatherCities.test.ts)
 assert.equal(CITY_CATEGORIES.miami.category, 'Miami, Florida');
 assert.ok(subScore('Chicago skyline') < subScore('Photographs of Chicago') && subScore('Cityscapes of Quebec City') === 0 && subScore('Politics of Boston') === -1);
 
