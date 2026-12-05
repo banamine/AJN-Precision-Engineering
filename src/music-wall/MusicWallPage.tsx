@@ -11,10 +11,11 @@ import { advance, buildOrder, filterTracks, genreCounts } from './queue';
 import type { PlayMode, WallLoad, WallTrack } from './types';
 import { errorText, YT_BUFFERING, YT_ENDED, YT_PAUSED, YT_PLAYING } from './ytPlayer';
 import DoorLeaves from '../barn-doors/DoorLeaves';
-import { useDoorStage, type DoorTarget } from '../barn-doors/useDoorStage';
+import type { DoorTarget } from '../barn-doors/useDoorStage';
+import { startWallClip, useDoorSoundPref, useWallDoors, WALL_MAX_FAILS_IN_A_ROW, WALL_READY_TIMEOUT_MS } from '../barn-doors/wallTemplate';
 
-const MAX_FAILS_IN_A_ROW = 5;
-const READY_TIMEOUT_MS = 12000;
+const MAX_FAILS_IN_A_ROW = WALL_MAX_FAILS_IN_A_ROW;   // door timing and these limits live in src/barn-doors/wallTemplate.ts (shared by every wall page)
+const READY_TIMEOUT_MS = WALL_READY_TIMEOUT_MS;
 
 const NO_TRACKS: WallTrack[] = [];
 interface LogLine { at: string; text: string }
@@ -34,10 +35,9 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
   const [diag, setDiag] = useState('player: waiting for song list');
   const pendingRef = useRef<string | null>(null);
   const [plateTitle, setPlateTitle] = useState('');
-  const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('ajn.barnDoors.sound') !== '0'; } catch { return true; } });
-  const toggleSound = () => setSoundOn((v) => { const n = !v; try { localStorage.setItem('ajn.barnDoors.sound', n ? '1' : '0'); } catch { /* storage blocked */ } return n; });
+  const [soundOn, toggleSound] = useDoorSoundPref();
   const cb = useRef<{ lead: () => void; swapped: (t: DoorTarget) => void; backErr: (c: number, t: DoorTarget) => DoorTarget | null; frontErr: (c: number) => void; state: (n: number) => void }>({ lead: () => {}, swapped: () => {}, backErr: () => null, frontErr: () => {}, state: () => {} });
-  const doors = useDoorStage({ soundOn, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
+  const doors = useWallDoors({ soundOn, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
   const pickRef = useRef(0);
   const failsRef = useRef(0);
   const live = useRef({ order, currentId, mode, byId: new Map<string, WallTrack>(), visible: NO_TRACKS });
@@ -65,6 +65,9 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
     setOrder(mode === 'shuffle' ? smartOrder(visible, { firstId: live.current.currentId, recent: loadRecent() }) : buildOrder(visible.map((t) => t.id), mode, Math.random, null));
   }, [visible, mode]);
 
+  // before Start the doors are shut and the brass plate names the first song
+  useEffect(() => { if (currentId || !order[0]) return; const t = byId.get(order[0]); if (t) setPlateTitle(`${t.artist} – ${t.title}`); }, [currentId, order, byId]);
+
   const targetFor = useCallback((id: string, pickIdx: number): DoorTarget | null => {
     const t = live.current.byId.get(id); const pick = t?.picks[pickIdx];
     return t && pick ? { id, vid: pick.vid, title: `${t.artist} – ${t.title}`, label: 'UP NEXT', pickIdx } : null;
@@ -77,7 +80,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
     setPlayerError(null);
     pendingRef.current = id;
     setPlateTitle(tg.title);
-    if (doors.phase === 'IDLE') doors.startNow(tg); else doors.go(tg);
+    startWallClip(doors, tg);
   }, [doors, stopExistingPlayback, targetFor]);
 
   const step = useCallback((dir: 1 | -1, auto: boolean) => {
@@ -249,7 +252,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
                   className="absolute inset-0 h-full w-full border-0" style={{ zIndex: doors.front === k ? 2 : 1 }}
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
               ))}
-              <DoorLeaves closed={doors.closed} label="UP NEXT" title={plateTitle} />
+              <DoorLeaves closed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} label="UP NEXT" title={plateTitle} />
               <ClickShield locked={locked} />
             </div>
             <div className="flex flex-wrap items-center gap-2">

@@ -25,6 +25,8 @@ export interface DoorStageOptions {
   startDelayMs?: number;
   /** later clips only: how long (s) the next clip must already have been playing, behind the shut doors, before the doors start to open. Default = engine CONFIRM_SEC. */
   openAfterSec?: number;
+  /** first clip of a wall (started behind the shut start-screen doors): same idea. Default = engine CONFIRM_SEC (the old behaviour). */
+  openFirstAfterSec?: number;
   /** later clips only: the next clip's sound is on from the moment it starts behind the shut doors (and the old clip is stopped when the doors are shut),
    *  instead of being muted until the doors open and faded in. Default false = unchanged. */
   audioBehindDoors?: boolean;
@@ -118,7 +120,7 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
     } else if (ph === 'CLOSED' && ctx.current && ctx.current.loadAt > 0) {
       const c = ctx.current; const bp = players.current[c.k]; if (!bp) return;
       if (performance.now() - c.loadAt > LOAD_TIMEOUT_MS) { backFailed(-1); return; }
-      if (canOpen({ closedForSec: (performance.now() - c.closedAt) / 1000, nextState: bp.getPlayerState(), nextTime: (bp.getCurrentTime() || 0) + (c.first ? 0 : CONFIRM_SEC - (o.current.openAfterSec ?? CONFIRM_SEC)) })) { if (c.first) openFirst(); else swap(); }
+      if (canOpen({ closedForSec: (performance.now() - c.closedAt) / 1000, nextState: bp.getPlayerState(), nextTime: (bp.getCurrentTime() || 0) + (CONFIRM_SEC - ((c.first ? o.current.openFirstAfterSec : o.current.openAfterSec) ?? CONFIRM_SEC)) })) { if (c.first) openFirst(); else swap(); }
     }
   }, [backFailed, swap, openFirst]);
 

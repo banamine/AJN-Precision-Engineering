@@ -12,13 +12,11 @@ import { ClickShield, HoldLockButton } from '../music-wall/ShieldControls';
 import { advance } from '../music-wall/queue';
 import { errorText, YT_BUFFERING, YT_ENDED, YT_PAUSED, YT_PLAYING } from '../music-wall/ytPlayer';
 import DoorLeaves from '../barn-doors/DoorLeaves';
-import { useDoorStage, type DoorTarget } from '../barn-doors/useDoorStage';
+import type { DoorTarget } from '../barn-doors/useDoorStage';
+import { startWallClip, useDoorSoundPref, useWallDoors, WALL_MAX_FAILS_IN_A_ROW, WALL_READY_TIMEOUT_MS } from '../barn-doors/wallTemplate';
 
-const MAX_FAILS_IN_A_ROW = 5;
-const READY_TIMEOUT_MS = 12000;
-/** user decision 2026-12-05: hold the doors shut a little longer once the next clip is playing (0.5 to 1 s extra) */
-export const HEARINGS_START_DELAY_MS = 500;   // pause with the doors shut, after they close and before the next clip starts
-export const HEARINGS_OPEN_AFTER_SEC = 1.5;   // later clips: playing this long behind the shut doors (sound on) before the doors start to open
+const MAX_FAILS_IN_A_ROW = WALL_MAX_FAILS_IN_A_ROW;   // door timing and these limits live in src/barn-doors/wallTemplate.ts (shared by every wall page)
+const READY_TIMEOUT_MS = WALL_READY_TIMEOUT_MS;
 const NO_CLIPS: HearingClip[] = [];
 interface LogLine { at: string; text: string }
 
@@ -42,10 +40,9 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
   const [skipped, setSkipped] = useState(0);
   const [diag, setDiag] = useState('player: waiting for clip list');
   const [plateTitle, setPlateTitle] = useState('');
-  const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('ajn.barnDoors.sound') !== '0'; } catch { return true; } });
-  const toggleSound = () => setSoundOn((v) => { const n = !v; try { localStorage.setItem('ajn.barnDoors.sound', n ? '1' : '0'); } catch { /* storage blocked */ } return n; });
+  const [soundOn, toggleSound] = useDoorSoundPref();
   const cb = useRef<{ lead: () => void; swapped: (t: DoorTarget) => void; backErr: (c: number, t: DoorTarget) => DoorTarget | null; frontErr: (c: number) => void; state: (n: number) => void }>({ lead: () => {}, swapped: () => {}, backErr: () => null, frontErr: () => {}, state: () => {} });
-  const doors = useDoorStage({ soundOn, startDelayMs: HEARINGS_START_DELAY_MS, openAfterSec: HEARINGS_OPEN_AFTER_SEC, audioBehindDoors: true, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
+  const doors = useWallDoors({ soundOn, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
   const failsRef = useRef(0);
   const kiosk = useMemo(() => readKiosk(window.location.search, window.location.hash), []);
   const [locked, setLocked] = useState(kiosk);   // click shield: on in ?kiosk=1, off otherwise (same rule as the Music Wall)
@@ -88,7 +85,7 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
     stopExistingPlayback?.();
     setPlayerError(null);
     setPlateTitle(tg.title);
-    if (doors.phase === 'IDLE') doors.startBehind(tg); else doors.go(tg);
+    startWallClip(doors, tg);
   }, [doors, stopExistingPlayback, targetFor]);
 
   const step = useCallback((dir: 1 | -1, auto: boolean) => {

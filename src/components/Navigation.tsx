@@ -23,6 +23,7 @@ import {
   FileSearch,
   Music,
   Landmark,
+  Film,
 } from 'lucide-react';
 import { Destination, NowPlayingMedia, PlayProgramCallback } from '../types';
 import { SuggestInput } from './SuggestInput';
@@ -90,6 +91,7 @@ const MOBILE_MORE_ITEMS: NavItemConfig[] = [
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
   { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
   { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
+  { id: 'classic-tv', label: 'CLASSIC TV', icon: Film, description: 'Classic TV shows, season by season' },
 ];
 const VAULT_ITEMS: NavItemConfig[] = [
   PRIMARY_DESTINATIONS[2],
@@ -102,6 +104,7 @@ const VAULT_ITEMS: NavItemConfig[] = [
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
   { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
   { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
+  { id: 'classic-tv', label: 'CLASSIC TV', icon: Film, description: 'Classic TV shows, season by season' },
 ];
 
 const VAULT_GROUPS: { label: string; items: NavItemConfig[] }[] = [

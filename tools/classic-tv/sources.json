@@ -1,0 +1,13 @@
+{
+  "_note": "Add a link under 'sources', then run:  python resolve.py --only \"<name>\"   (name = exactly what you wrote in 'name'). Link types: a channel (https://www.youtube.com/@name) = one show per playlist; a playlist link (youtube.com/playlist?list=...) = one show; a channel /videos link = ONE big show of its uploads (newest first, capped by max_videos). Free, public, embeddable videos only: members-only, paid, private, deleted and embedding-disabled videos are dropped.",
+  "min_sec": 120,
+  "max_videos": 300,
+  "skip_playlist_regex": "^(favorites|liked videos|watch later|popular uploads|trailers?|promos?)$",
+  "sources": [
+    { "name": "Classic TV Channel", "url": "https://www.youtube.com/@classictvchannels" },
+    { "name": "UFOTV", "url": "https://www.youtube.com/@UFOTV" },
+    { "name": "My Playlists", "url": "https://www.youtube.com/playlist?list=PLcMQY4cjTMtMEkofK1_hh-R9RVSsoT5VB" },
+    { "name": "Best Documentaries", "url": "https://www.youtube.com/@BestDoc/videos" },
+    { "name": "Best History Documentaries", "url": "https://www.youtube.com/@BestHistoryDocumentariesHH/videos" }
+  ]
+}
