@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Heart, Play, Tv, Radio, Sparkles, Clock, ArrowRight, Archive, Headphones, Rocket } from 'lucide-react';
 import { useLatestFullShows } from '../hooks/useLatestFullShows';
 import { useHomeNow } from '../hooks/useHomeNow';
@@ -6,6 +6,7 @@ import { RecentCarousel } from './RecentCarousel';
 import { HomeBroadcastHub } from './HomeBroadcastHub';
 import { loadSchedule } from '../guide/loadSchedule';
 import { LiveRadioBand } from './LiveRadioBand';
+const MiniGuide = lazy(() => import('../mainGuide/MiniGuide'));
 import { AjnResourcePanel } from './AjnResourcePanel';
 import { ajnArtFor } from '../utils/ajnArt';
 import { HERO_POOL, PROGRAM_POOL, type ProgramTile } from '../data/homeFeatures';
@@ -295,6 +296,7 @@ export function HomeView({ onNavigate, onPlayProgram, nowPlaying, recentlyPlayed
         </div>
       </section>
 
+      <div className="min-w-0 space-y-4" data-testid="home-right-column">
       <section aria-labelledby="live-now-heading" className="min-w-0 space-y-3" data-testid="home-live-now">
         <div className="flex items-center justify-between gap-3">
           <h2 id="live-now-heading" className="text-xl font-semibold tracking-tight text-neutral-100">Live Now</h2>
@@ -317,9 +319,13 @@ export function HomeView({ onNavigate, onPlayProgram, nowPlaying, recentlyPlayed
           </div>
         )}
       </section>
+      <LiveRadioBand compact />
+      <Suspense fallback={<p role="status" className="text-xs text-neutral-500">Loading guide…</p>}>
+        <MiniGuide onNavigate={onNavigate} onPlayProgram={onPlayProgram} nowPlaying={nowPlaying} />
+      </Suspense>
+      </div>
       </div>
 
-      <LiveRadioBand />
       <HomeBroadcastHub onPlayProgram={onPlayProgram} onNavigate={onNavigate} />
 
       <section aria-labelledby="collections-heading" className="space-y-4">

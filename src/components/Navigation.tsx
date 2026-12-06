@@ -90,6 +90,7 @@ const MOBILE_MORE_ITEMS: NavItemConfig[] = [
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
   { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
+  { id: 'main-guide', label: 'MAIN GUIDE VIEW', icon: Tv, description: 'Pluto-style guide: Live TV, Cable, Classic TV' },
   { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
   { id: 'classic-tv', label: 'CLASSIC TV', icon: Film, description: 'Classic TV shows, season by season' },
 ];
@@ -103,6 +104,7 @@ const VAULT_ITEMS: NavItemConfig[] = [
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
   { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
+  { id: 'main-guide', label: 'MAIN GUIDE VIEW', icon: Tv, description: 'Pluto-style guide: Live TV, Cable, Classic TV' },
   { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
   { id: 'classic-tv', label: 'CLASSIC TV', icon: Film, description: 'Classic TV shows, season by season' },
 ];
