@@ -1,0 +1,134 @@
+{
+ "_note": "Approved by the user 2026-12-05 (claude/AJN_CrossRef_Candidates_2026-12-05.md). One entry = one Classic TV show that is the same show as one or more Archive shows. Data stays separate; this file only says which shows are the same. Not linked on purpose: Dragnet, Gang Busters. Add an entry only after the user approves it.",
+ "schema": 1,
+ "links": [
+  {
+   "classic": {
+    "source": "Classic TV Channel",
+    "show": "Dick Tracy"
+   },
+   "archive": [
+    "dick-tracy"
+   ]
+  },
+  {
+   "classic": {
+    "source": "Classic TV Channel",
+    "show": "Man with a Camera"
+   },
+   "archive": [
+    "man-with-a-camera"
+   ]
+  },
+  {
+   "classic": {
+    "source": "Classic TV Channel",
+    "show": "Sherlock Holmes"
+   },
+   "archive": [
+    "sherlock-holmes"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "All in the Family"
+   },
+   "archive": [
+    "all-in-the-family"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Charlie's Angels"
+   },
+   "archive": [
+    "charlie-s-angels"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Columbo"
+   },
+   "archive": [
+    "columbo"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Diff'rent Strokes"
+   },
+   "archive": [
+    "diff-rent-strokes"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Hart to Hart"
+   },
+   "archive": [
+    "hart-to-hart"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "The Jeffersons"
+   },
+   "archive": [
+    "the-jeffersons"
+   ]
+  },
+  {
+   "classic": {
+    "source": "Classic TV Channel",
+    "show": "Petticoat Junction"
+   },
+   "archive": [
+    "petticoat-junction-season-1-petticoat-junction",
+    "petticoat-junction-season-3-50th-anniversary-edition-petticoat-junctio"
+   ]
+  },
+  {
+   "classic": {
+    "source": "Classic TV Channel",
+    "show": "The Beverly Hillbillies"
+   },
+   "archive": [
+    "the-beverly-hillbillies-season-2"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Highway to Heaven"
+   },
+   "archive": [
+    "highway-to-heaven-1984-1989-season-1-5"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Terminator: The Sarah Connor Chronicles"
+   },
+   "archive": [
+    "terminator-the-sarah-connor-chronicles-complete-blu-ray-hq"
+   ]
+  },
+  {
+   "classic": {
+    "source": "YouTube Primetime",
+    "show": "Unsolved Mysteries with Robert Stack"
+   },
+   "archive": [
+    "unsolved-mysteries",
+    "unsolved-mysteries-season-11-cbs-broadcasts"
+   ]
+  }
+ ]
+}

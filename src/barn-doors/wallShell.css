@@ -1,0 +1,51 @@
+/* Shared layout for the wall pages (Hearings, Music Wall, Classic TV). Three tiers:
+ *  - wide (>= 900 px and not tall): video left, side panel right. Video width comes from the height left in the window.
+ *  - tablet / tall (600-899 px, or a tall window): video full width, controls under it, side panel below in two columns.
+ *  - phone (< 600 px): video full width, everything stacked.
+ * --wall-top, --wall-pad and --wall-chrome are set in px by WallShell.tsx (ResizeObserver); the 100dvh part is done here. */
+.wall-shell { position: relative; min-width: 0; --wall-top: 6rem; --wall-pad: 5rem; --wall-chrome: 8rem; }
+.wall-grid { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.wall-left { min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+.wall-box { width: 100%; min-width: 0; display: flex; flex-direction: column; }
+.wall-box > .bd-stage { width: 100%; }
+.wall-side { min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+.wall-fs-strip { display: none; }
+.wall-np-title { margin-top: .25rem; font-size: clamp(1.25rem, 1rem + 1vw, 2.25rem); font-weight: 700; line-height: 1.15; color: #f5f5f5; overflow-wrap: anywhere; }
+
+@media (min-width: 600px) and (max-width: 899px), (min-width: 900px) and (max-aspect-ratio: 5/4) {
+  .wall-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  /* WIDE: the video gets the whole height of the window. Title, buttons, controls and the Now playing card live in a small column beside it. */
+  .wall-shell { --wall-vw: max(22rem, calc((100dvh - var(--wall-top) - var(--wall-pad) - .5rem) * 16 / 9)); --wall-side: clamp(14rem, 20vw, 23rem); }
+  .wall-left { display: contents; }
+  .wall-grid { display: grid; gap: .5rem .75rem; align-items: start; justify-content: start;
+    grid-template-columns: min(var(--wall-vw), calc(100% - var(--wall-side) - .75rem)) var(--wall-side);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: "box head" "box trans" "box notes" "box side"; }
+  .wall-box { grid-area: box; width: 100%; }
+  .wall-head { grid-area: head; }
+  .wall-trans { grid-area: trans; }
+  .wall-notes { grid-area: notes; }
+  .wall-side { grid-area: side; min-height: 0; align-self: stretch; overflow-y: auto; overscroll-behavior: contain; }
+  .wall-side > :first-child { flex: 0 0 auto; }
+  .wall-has-drawer { padding-right: 3rem; }
+}
+
+/* Full screen: the wrapper (stage + a slim control strip) goes full screen, so the doors stay in view. The strip sits under the video, never over it. */
+.wall-box:fullscreen { background: #000; }
+.wall-box:fullscreen > .bd-stage { flex: 1 1 auto; min-height: 0; aspect-ratio: auto !important; border-radius: 0; border: 0; }
+.wall-box:fullscreen .wall-fs-strip { display: flex; }
+.wall-box:-webkit-full-screen { background: #000; width: 100%; height: 100%; }
+.wall-box:-webkit-full-screen > .bd-stage { flex: 1 1 auto; min-height: 0; aspect-ratio: auto !important; border-radius: 0; border: 0; }
+.wall-box:-webkit-full-screen .wall-fs-strip { display: flex; }
+
+/* The page's bottom padding follows what is really fixed to the bottom of the window (WallShell measures it); nothing fixed = a small gap. */
+main#canonical-main-viewport:has(.wall-shell) { padding-bottom: var(--wall-bottom-reserve, 6rem); }
+
+/* Phone held sideways (about 780 x 340 on a Galaxy S25): the full-width video would be taller than the window, so size it by height.
+   It stays small there on purpose: the Full screen button is the real way to watch in this position. */
+@media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
+  .wall-box { width: min(100%, max(14rem, calc((100dvh - var(--wall-top) - var(--wall-pad) - var(--wall-chrome) - .5rem) * 16 / 9))); }
+}

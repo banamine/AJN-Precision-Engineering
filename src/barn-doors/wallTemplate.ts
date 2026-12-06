@@ -40,3 +40,12 @@ export function useDoorSoundPref(): [boolean, () => void] {
   const toggle = useCallback(() => setSoundOn((v) => { const n = !v; try { localStorage.setItem('ajn.barnDoors.sound', n ? '1' : '0'); } catch { /* storage blocked */ } return n; }), []);
   return [soundOn, toggle];
 }
+
+
+/** The address every wall page puts on its two YouTube iframes. One place, so the pages cannot drift.
+ *  fs=0 hides YouTube's own full-screen button (and its f key): full screen is our own button on the stage wrapper, so the barn doors stay in view.
+ *  `kiosk` (?kiosk=1) also hides the player controls and keyboard. Returns '' until there is a first video id. */
+export function wallFrameSrc(vid: string | null | undefined, kiosk: boolean, origin: string): string {
+  if (!vid) return '';
+  return `https://www.youtube-nocookie.com/embed/${vid}?enablejsapi=1&playsinline=1&rel=0&fs=0${kiosk ? '&controls=0&disablekb=1&iv_load_policy=3' : ''}&origin=${encodeURIComponent(origin)}`;
+}

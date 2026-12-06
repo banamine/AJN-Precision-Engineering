@@ -6,13 +6,13 @@ import { loadWall } from './data';
 import { readKiosk } from './kiosk';
 import { artistKey, loadRecent, recordPlay, smartOrder } from './picker';
 import GenreDrawer from './GenreDrawer';
-import { ClickShield, HoldLockButton } from './ShieldControls';
+import { HoldLockButton } from './ShieldControls';
 import { advance, buildOrder, filterTracks, genreCounts } from './queue';
 import type { PlayMode, WallLoad, WallTrack } from './types';
 import { errorText, YT_BUFFERING, YT_ENDED, YT_PAUSED, YT_PLAYING } from './ytPlayer';
-import DoorLeaves from '../barn-doors/DoorLeaves';
+import WallShell from '../barn-doors/WallShell';
 import type { DoorTarget } from '../barn-doors/useDoorStage';
-import { startWallClip, useDoorSoundPref, useWallDoors, WALL_MAX_FAILS_IN_A_ROW, WALL_READY_TIMEOUT_MS } from '../barn-doors/wallTemplate';
+import { wallFrameSrc, startWallClip, useDoorSoundPref, useWallDoors, WALL_MAX_FAILS_IN_A_ROW, WALL_READY_TIMEOUT_MS } from '../barn-doors/wallTemplate';
 
 const MAX_FAILS_IN_A_ROW = WALL_MAX_FAILS_IN_A_ROW;   // door timing and these limits live in src/barn-doors/wallTemplate.ts (shared by every wall page)
 const READY_TIMEOUT_MS = WALL_READY_TIMEOUT_MS;
@@ -51,7 +51,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
   const hasWall = !!wall && !wall.error;
   const firstVid = tracks[0]?.picks[0]?.vid;
   // same approach as the News wall: a plain youtube-nocookie iframe, then attach the API to it
-  const frameSrc = useMemo(() => (firstVid ? `https://www.youtube-nocookie.com/embed/${firstVid}?enablejsapi=1&playsinline=1&rel=0${kiosk ? '&controls=0&disablekb=1&fs=0&iv_load_policy=3' : ''}&origin=${encodeURIComponent(window.location.origin)}` : ''), [firstVid, kiosk]);
+  const frameSrc = useMemo(() => wallFrameSrc(firstVid, kiosk, window.location.origin), [firstVid, kiosk]);
   live.current = { order, currentId, mode, byId, visible };
 
   const addLog = useCallback((text: string) => setLog((l) => [{ at: new Date().toLocaleTimeString(), text }, ...l].slice(0, 8)), []);
@@ -224,14 +224,8 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
 
   const qToggle = () => setQOpen((o) => !o);
   return (
-    <section aria-label="Music wall" className="w-full min-w-0 max-w-full overflow-x-hidden">
-      <div className="relative min-w-0">
-        {/* wide screens: video on the left (as big as the window height allows), Now playing on the right.
-            Narrow screens: stacked. The far-right strip stays free for the queue tab. */}
-        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:pr-12"
-          style={{ '--mw-video': 'min(66%, max(24rem, calc((100dvh - 13rem) * 16 / 9)))' } as React.CSSProperties}>
-          <div className="flex min-w-0 flex-col gap-2 lg:w-[var(--mw-video)] lg:shrink-0">
-            <header className="flex flex-wrap items-center gap-2">
+    <WallShell label="Music wall" stageTestId="music-wall-player"
+      header={<>
               <h1 className="text-lg font-semibold text-neutral-100">MUSIC WALL</h1>
               <div className="ml-auto flex items-center gap-1" role="group" aria-label="Play mode">
                 {(['shuffle', 'order'] as const).map((m) => (
@@ -240,22 +234,15 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
                     {m === 'shuffle' ? 'Shuffle' : 'In order'}
                   </button>
                 ))}
-                <span className="ml-1 lg:hidden">
+                <span className="ml-1 min-[900px]:hidden">
                   <button type="button" onClick={qToggle} aria-expanded={qOpen} aria-controls="mw-queue-drawer"
                     className="ck-key ck-key--sm">QUEUE <span aria-hidden>{qOpen ? '▴' : '▾'}</span></button>
                 </span>
               </div>
-            </header>
-            <div className="bd-stage relative aspect-video w-full overflow-hidden rounded-xl border border-neutral-800 bg-black" data-testid="music-wall-player">
-              {(['A', 'B'] as const).map((k) => (
-                <iframe key={k} ref={k === 'A' ? doors.frameA : doors.frameB} src={frameSrc} title={`Music wall player ${k}`} tabIndex={locked ? -1 : undefined}
-                  className="absolute inset-0 h-full w-full border-0" style={{ zIndex: doors.front === k ? 2 : 1 }}
-                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-              ))}
-              <DoorLeaves closed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} label="UP NEXT" title={plateTitle} />
-              <ClickShield locked={locked} />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+      </>}
+      frames={{ refA: doors.frameA, refB: doors.frameB, front: doors.front, src: frameSrc, title: 'Music wall player' }}
+      doorsClosed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} plateTitle={plateTitle} locked={locked}
+      transport={<>
               <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
               <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">
                 {!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}
@@ -264,21 +251,27 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
               <button type="button" onClick={toggleSound} aria-pressed={soundOn} className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300">Door sound {soundOn ? 'on' : 'off'}</button>
               <HoldLockButton locked={locked} onToggle={() => setLocked((v) => !v)} />
               <span role="status" aria-live="polite" className="ml-2 text-xs text-neutral-400">{status === 'loading' ? 'Loading player…' : status} · {played} finished this session</span>
-            </div>
+
+      </>}
+      fsTransport={<>
+                <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
+                <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">{!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}</button>
+                <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
+      </>}
+      notes={<>
             {diag !== 'players: both ready' && <p className="text-[11px] text-neutral-600" data-testid="music-wall-diag">{diag}</p>}
             {playerError && <p role="alert" className="text-sm text-amber-300">{playerError}</p>}
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2 lg:flex-1">
+      </>}
+      side={<>
             <div className="rounded-lg border border-neutral-800 bg-neutral-950 p-4 text-center sm:p-5">
               <p className="text-sm uppercase tracking-wider text-neutral-400">Now playing</p>
-              <p className="mt-1 break-words text-3xl font-bold leading-tight text-neutral-100 sm:text-4xl xl:text-5xl">{current ? `${current.artist} – ${current.title}` : 'Press Start'}</p>
+              <p className="mt-1 break-words text-2xl font-bold leading-tight text-neutral-100 sm:text-3xl">{current ? `${current.artist} – ${current.title}` : 'Press Start'}</p>
               {current && <p className="mt-2 text-base text-neutral-400 sm:text-lg">{current.genre}</p>}
               {upNext.length > 0 && (
                 <div className="mt-4 border-t border-neutral-800 pt-3">
                   <p className="text-sm uppercase tracking-wider text-neutral-500">Up next</p>
                   <ol className="mt-1 space-y-0.5">
-                    {upNext.map((t, i) => <li key={t.id} className={`truncate text-xl sm:text-2xl ${i === 0 ? 'text-neutral-100' : 'text-neutral-400'}`}>{t.artist} – {t.title}</li>)}
+                    {upNext.map((t, i) => <li key={t.id} className={`truncate text-base sm:text-lg ${i === 0 ? 'text-neutral-100' : 'text-neutral-400'}`}>{t.artist} – {t.title}</li>)}
                   </ol>
                 </div>
               )}
@@ -289,15 +282,13 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
                 <ul className="mt-1 space-y-0.5">{log.map((l, i) => <li key={i}>{l.at} {l.text}</li>)}</ul>
               </details>
             )}
-          </div>
-        </div>
-
-        {/* slide-in queue on the far-right edge of the page, never over the video on wide screens */}
+      </>}
+      drawer={(
         <div ref={qBox}
           onPointerEnter={(e) => { if (e.pointerType === 'mouse') qHover(true); }}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') qHover(false); }}
           className={`absolute inset-y-0 right-0 z-30 w-[min(26rem,92vw)] transition-transform duration-200 ease-out ${qOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-          <div className="absolute -left-9 top-2 hidden lg:block">
+          <div className="absolute -left-9 top-2 hidden min-[900px]:block">
             <button type="button" onClick={qToggle} aria-expanded={qOpen} aria-controls="mw-queue-drawer"
               className="ck-key h-32 w-9 justify-center rounded-r-none px-0 py-2 [writing-mode:vertical-rl]">
               <span className="text-xs tracking-widest">{qOpen ? 'CLOSE ▸' : '◂ QUEUE'}</span>
@@ -316,7 +307,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
             )}
           </aside>
         </div>
-      </div>
-    </section>
+      )}
+    />
   );
 }

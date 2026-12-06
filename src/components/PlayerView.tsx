@@ -33,6 +33,7 @@ import { StationBanner } from "./StationBanner";
 import { isArchiveMusicPlayback } from "../utils/isArchiveMusicPlayback";
 import { deckQueueFor, ensureDeckQueue } from "../utils/deckQueue";
 import type { Program, RecentlyPlayedItem } from "../types";
+import "./playerWide.css";
 
 /** Readable, stable id for a show title: "<channelId>/<title-slug>". Used in logs
  *  and telemetry so a failing playback can be found by name. */

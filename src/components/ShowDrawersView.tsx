@@ -6,6 +6,9 @@ import { ShowDetailPanel } from './ShowDetailPanel';
 import { GenreTiles } from './GenreTiles';
 import { genreTiles } from '../shows/genreTiles';
 import { useAjnSkin } from './ajn-platform-redesign/AppearanceProvider';
+import AreaCards from '../shows/AreaCards';
+import { countText, linkForArchive, readShowParam, showHash } from '../shows/crossRef';
+import { loadTcClassics } from '../classic-tv/data';
 
 /** Shows: genre channels with show "drawers". Additive; the timeline TV Guide is untouched.
  *  Data comes from tools/build-show-drawers.py (real Archive.org file lengths; a show is "verified" only
@@ -45,9 +48,10 @@ interface Props { onSelectProgram: PlayProgramCallback }
 export function ShowDrawersView({ onSelectProgram }: Props) {
   const skin = useAjnSkin();
   const saved = useMemo(() => readJson<{ channel?: string; pill?: string }>(VIEW_KEY, {}), []);
-  const [channelId, setChannelId] = useState<string>(CHANNELS.some((c) => c.id === saved.channel) ? saved.channel! : CHANNELS[0].id);
+  const deep = useMemo(() => { const id = readShowParam(window.location.hash); return id ? SHOWS.find((s) => s.id === id) : undefined; }, []);   // opened from a Classic TV link: #shows?show=ID
+  const [channelId, setChannelId] = useState<string>(deep ? deep.channelId : CHANNELS.some((c) => c.id === saved.channel) ? saved.channel! : CHANNELS[0].id);
   const channel = CHANNELS.find((c) => c.id === channelId) ?? CHANNELS[0];
-  const [pill, setPill] = useState<string>(channel.pills.includes(saved.pill ?? '') ? saved.pill! : channel.pills[0]);
+  const [pill, setPill] = useState<string>(deep && channel.pills.includes(deep.pill) ? deep.pill : channel.pills.includes(saved.pill ?? '') ? saved.pill! : channel.pills[0]);
   const [stars, setStars] = useState<string[]>(() => readJson<string[]>(STARS_KEY, []));
   const [cont, setCont] = useState<Record<string, ContinueEntry>>(() => readJson<Record<string, ContinueEntry>>(CONTINUE_KEY, {}));
   const [openId, setOpenId] = useState<string | null>(null);
@@ -57,6 +61,10 @@ export function ShowDrawersView({ onSelectProgram }: Props) {
   const [epFilter, setEpFilter] = useState('');
 
   useEffect(() => { writeJson(VIEW_KEY, { channel: channelId, pill }); }, [channelId, pill]);
+
+  // episode counts of the Classic TV shows we link to (real counts from tc_classics.json; none shown if it cannot be read)
+  const [tcCounts, setTcCounts] = useState<Map<string, number>>(() => new Map());
+  useEffect(() => { let on = true; loadTcClassics().then((w) => { if (on && !w.error) setTcCounts(new Map(w.shows.map((s) => [s.id, s.episodes.length]))); }).catch(() => {}); return () => { on = false; }; }, []);
 
   const pickChannel = (id: string) => {
     const next = CHANNELS.find((c) => c.id === id) ?? CHANNELS[0];
@@ -86,6 +94,8 @@ export function ShowDrawersView({ onSelectProgram }: Props) {
     loadEpisodes(show.id).then(setEpisodes).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
   };
 
+  useEffect(() => { if (!deep) return; toggleOpen(deep); window.setTimeout(() => document.querySelector(`[data-show-id="${deep.id}"]`)?.scrollIntoView({ block: 'center' }), 50); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const continueRows = useMemo(() => Object.entries(cont)
     .map(([id, c]) => ({ show: SHOWS.find((s) => s.id === id), c }))
     .filter((r): r is { show: ShowRow; c: ContinueEntry } => !!r.show)
@@ -110,6 +120,8 @@ export function ShowDrawersView({ onSelectProgram }: Props) {
       <h1 className="text-xl font-semibold mb-1">Shows</h1>
       <p className="text-sm text-neutral-400 mb-1">Browse by channel. The timeline guide is still under Live TV Guide.</p>
       <p className="text-xs text-neutral-500 mb-4" data-testid="shows-total">{SHOWS.length.toLocaleString()} shows · {SHOWS.reduce((n, s) => n + s.episodes, 0).toLocaleString()} episodes</p>
+
+      <AreaCards />
 
       {continueRows.length > 0 && (
         <section className="mb-5" aria-label="Continue watching">
@@ -154,7 +166,7 @@ export function ShowDrawersView({ onSelectProgram }: Props) {
           const open = openId === show.id;
           const starred = stars.includes(show.id);
           return (
-            <li key={show.id} className="rounded-md border border-neutral-800 bg-neutral-900">
+            <li key={show.id} data-show-id={show.id} className="rounded-md border border-neutral-800 bg-neutral-900">
               <div className="flex items-center gap-2 px-3 py-2">
                 <button onClick={() => toggleOpen(show)} aria-expanded={open} className="flex items-center gap-2 flex-1 min-w-0 text-left">
                   {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -166,6 +178,8 @@ export function ShowDrawersView({ onSelectProgram }: Props) {
                     </span>
                   )}
                 </button>
+                {(() => { const x = linkForArchive(show.id); if (!x) return null; const n = countText(tcCounts.get(x.classicId));
+                  return <a href={showHash('classic-tv', x.classicId)} data-testid="shows-also-classic" className="max-w-[8.5rem] sm:max-w-none truncate rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-300 hover:text-white whitespace-nowrap" title={`The same show on Classic TV (${x.classicSource})`}>Also on Classic TV{n ? ` · ${n}` : ''}</a>; })()}
                 <span className="text-xs text-neutral-400 whitespace-nowrap">{show.episodes} ep{show.hours === null ? '' : ` • ${show.hours} h`}</span>
                 <button onClick={() => playNext(show)} className="rounded border border-neutral-700 px-2 py-1 text-xs hover:bg-neutral-800 inline-flex items-center gap-1" aria-label={`${cont[show.id] ? 'Next episode' : 'Play'} of ${show.title}`}>
                   <Play size={12} />{cont[show.id] ? 'Next' : 'Play'}

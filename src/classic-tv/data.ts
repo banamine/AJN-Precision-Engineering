@@ -2,6 +2,8 @@ import type { TcEpisode, TcLoad, TcSeason, TcShow } from './types';
 
 const VID = /^[A-Za-z0-9_-]{11}$/;
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'show';
+/** The id a Classic TV show gets (source + title). Cross-links use it, so it lives in one place. */
+export const showIdFor = (source: string, title: string): string => `${slug(source)}--${slug(title)}`;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Parse the resolver output. Never invents episodes: bad rows are counted and dropped. Same show title in two places is merged. */
@@ -17,7 +19,7 @@ export function parseTcJson(text: string): TcLoad {
     if (!isObj(s) || typeof s.show !== 'string' || !s.show.trim() || !Array.isArray(s.seasons)) { skipped++; continue; }
     const title = s.show.trim();
     const source = typeof s.source === 'string' && s.source.trim() ? s.source.trim() : 'Other';   // which channel/playlist it came from (set by resolve.py)
-    const sid = `${slug(source)}--${slug(title)}`;
+    const sid = showIdFor(source, title);
     const entry = byShow.get(sid) ?? { title, source, seasons: new Map() };
     byShow.set(sid, entry);
     for (const se of s.seasons) {
