@@ -49,6 +49,7 @@ export const onPlayerPage = (hash: string): boolean => hash === '#player';
  *  elsewhere they act on the playing media element directly. A button that has nothing to act on says so; it never pretends. */
 export function remotePlan(id: RemoteId, ctx: RemoteCtx): RemoteStep {
   const player = onPlayerPage(ctx.hash);
+  const guide = ctx.hash === '#tv-guide' || ctx.hash === '#main-guide';
   const keyOr = (key: string, media: RemoteStep): RemoteStep => (player ? { kind: 'key', key } : ctx.hasMedia ? media : { kind: 'none', reason: 'Nothing is playing' });
   switch (id) {
     case 'up': return player ? { kind: 'key', key: 'ArrowUp' } : { kind: 'focus', dir: 'up' };
@@ -64,8 +65,8 @@ export function remotePlan(id: RemoteId, ctx: RemoteCtx): RemoteStep {
     case 'volup': return keyOr('ArrowUp', { kind: 'media', op: 'vol+' });
     case 'voldown': return keyOr('ArrowDown', { kind: 'media', op: 'vol-' });
     case 'mute': return keyOr('m', { kind: 'media', op: 'mute' });
-    case 'chup': return ctx.hash === '#tv-guide' ? { kind: 'channel', dir: -1 } : { kind: 'none', reason: 'Channel keys work in the TV Guide' };
-    case 'chdown': return ctx.hash === '#tv-guide' ? { kind: 'channel', dir: 1 } : { kind: 'none', reason: 'Channel keys work in the TV Guide' };
+    case 'chup': return guide ? { kind: 'channel', dir: -1 } : { kind: 'none', reason: 'Channel keys work in the TV Guide and Main Guide' };
+    case 'chdown': return guide ? { kind: 'channel', dir: 1 } : { kind: 'none', reason: 'Channel keys work in the TV Guide and Main Guide' };
     case 'full':
       if (player) return ctx.isVideo ? { kind: 'key', key: 'f' } : { kind: 'none', reason: 'Full screen is for video' };
       return ctx.hasMedia && ctx.isVideo ? { kind: 'hash', value: '#player' } : { kind: 'none', reason: 'No video is playing' };

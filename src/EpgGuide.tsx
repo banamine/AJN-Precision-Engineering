@@ -19,6 +19,7 @@ import { getNewsFreshness, newsFreshnessBanner, newsTimelineLabel } from "./guid
 import { computeWindow, panBy, intersects, clipToWindow, redLineLeft, type TimeWindow } from "./guide/timeWindow";
 import { loadLastView, saveLastView, VALID_DESTINATIONS } from "./nav/lastView";
 import { loadFilterPrefs, saveFilterPrefs } from "./guide/filterPrefs";
+import { matchesTitle, bookmarkId, loadWatchLater, saveWatchLater, addWatchLater, removeWatchLater, isInWatchLater, type WatchLaterItem } from "./guide/guideTools";
 import { ajnArtFor } from "./utils/ajnArt";
 import {
   buildLiveKey,
@@ -887,6 +888,28 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
     return () => clearInterval(interval);
   }, [active]);
 
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement;
+      const isInput = activeEl?.tagName === "INPUT" || activeEl?.tagName === "TEXTAREA" || activeEl?.tagName === "SELECT";
+      if (isInput) {
+        if (e.key === "Escape") (activeEl as HTMLElement)?.blur();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        guideRootRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      } else if (e.key === "N" || e.key === "n") {
+        e.preventDefault();
+        setPanStart(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active]);
+
   const channelRowRequests = useRef(
     new Map<string, { controller: AbortController; promise: Promise<ScheduleChannel | null> }>(),
   );
@@ -1564,6 +1587,15 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
           >
             <span className={`h-2 w-2 rounded-full ${onNowOnly ? "animate-pulse bg-red-400" : "bg-neutral-500"}`} />
             On now
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanStart(null)}
+            data-testid="epg-jump-now"
+            title="Jump timeline to now (N)"
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 text-xs md:text-[11px] font-semibold text-neutral-200 hover:bg-neutral-800"
+          >
+            Jump to now
           </button>
           <span role="status" aria-live="polite" data-testid="epg-result-count" className="shrink-0 text-xs md:text-[11px] tabular-nums text-neutral-400">
             {filtered.rows.length === numbered.length ? `${numbered.length} channels` : `${filtered.rows.length} of ${numbered.length}`}

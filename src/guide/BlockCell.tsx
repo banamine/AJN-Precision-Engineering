@@ -6,6 +6,8 @@ import type { Program, ScheduleChannel, PlayProgramCallback } from "../types";
 import type { GridBlock, GridItem } from "./groupProgramsForGrid";
 import { windowItems } from "./groupProgramsForGrid";
 import { LazyThumb } from "../components/LazyThumb";
+import { loadWatchLater, saveWatchLater, addWatchLater, removeWatchLater, isInWatchLater, bookmarkId, type WatchLaterItem } from "./guideTools";
+import type { NowPlayingMedia } from "../types";
 
 export function fmtClock(hour: number): string {
   const total = Math.round(Math.max(0, Math.min(24, hour)) * 60);
@@ -108,6 +110,29 @@ export function TrackDrawer({ channel, block, guideId, nowHour, opener, onClose,
   const [scrollTop, setScrollTop] = useState(0);
   const [viewH, setViewH] = useState(400);
   const [focusIdx, setFocusIdx] = useState(0);
+  const [watchList, setWatchList] = useState<WatchLaterItem[]>(() => loadWatchLater());
+
+  const toggleBookmark = (p: Program) => {
+    const bId = bookmarkId(guideId, channel.id, p.id);
+    const bookmarked = isInWatchLater(watchList, bId);
+    const media: NowPlayingMedia = {
+      title: p.title,
+      channelName: channel.name,
+      src: p.archivePath || p.mediaUrl || '',
+      mediaType: p.mediaType || channel.mediaType || (guideId === 'audio-podcasts' ? 'audio' : 'video'),
+      channelId: channel.id,
+      programId: p.id,
+    };
+    let next: WatchLaterItem[];
+    if (bookmarked) {
+      next = removeWatchLater(watchList, bId);
+    } else {
+      const res = addWatchLater(watchList, bId, media, Date.now(), { reason: 'manual' });
+      next = res.list;
+    }
+    setWatchList(next);
+    saveWatchLater(next);
+  };
 
   useLayoutEffect(() => {
     const el = listRef.current; if (!el) return;
@@ -186,6 +211,17 @@ export function TrackDrawer({ channel, block, guideId, nowHour, opener, onClose,
                     <span className={`block truncate font-semibold ${isLive ? "text-amber-200" : "text-neutral-100"}`}>{p.title}</span>
                     <span className="block text-[10px] font-mono tabular-nums text-neutral-400">{fmtClock(it.sHour)} · {fmtDur((it.eHour - it.sHour) * 3600)}{isLive ? " · now playing" : ""}</span>
                   </span>
+                  {(() => {
+                    const bId = bookmarkId(guideId, channel.id, p.id);
+                    const bookmarked = isInWatchLater(watchList, bId);
+                    return (
+                      <button type="button" aria-label={bookmarked ? `Remove bookmark: ${p.title}` : `Bookmark program: ${p.title}`}
+                        onClick={() => toggleBookmark(p)}
+                        className={`flex shrink-0 items-center justify-center rounded border px-2 py-1 text-[10px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${bookmarked ? 'border-amber-500 bg-amber-500/20 text-amber-200' : 'border-neutral-700 text-neutral-300 hover:bg-neutral-800'}`}>
+                        {bookmarked ? '★' : '☆'}
+                      </button>
+                    );
+                  })()}
                   <button id={`track-play-${channel.id}-${it.index}`} type="button" tabIndex={i === focusIdx ? 0 : -1}
                     aria-label={`Play from here: ${p.title}`} onClick={() => play(p)}
                     className="flex shrink-0 items-center gap-1 rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-200 hover:bg-neutral-800 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">

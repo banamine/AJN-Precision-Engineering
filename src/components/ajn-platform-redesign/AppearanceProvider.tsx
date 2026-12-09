@@ -4,6 +4,7 @@ import { TelemetryAudit } from './TelemetryAudit';
 import { skyForDate, type SkyChoice, type SkyPhase } from './skins/sky';
 import './skins/duskMarquee.css';
 import { LeanBackLayer } from '../LeanBackLayer';
+import FloatingRemote from '../FloatingRemote';
 import { LEANBACK_SCALE } from '../../leanback/leanNav';
 
 type BackgroundChoice = 'contrast' | 'paper' | 'white' | 'slate';
@@ -172,6 +173,7 @@ export function AjnAppearanceProvider({ children }: { children: ReactNode }) {
         {children}
       </div>
       {leanOn && <LeanBackLayer />}
+      <FloatingRemote />
       {open && (
         <div className="ajn-appearance-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section ref={panelRef} className="ajn-appearance-panel" role="dialog" aria-modal="true" aria-labelledby="ajn-appearance-title">

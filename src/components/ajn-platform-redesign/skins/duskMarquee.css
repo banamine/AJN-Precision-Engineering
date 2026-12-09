@@ -155,27 +155,12 @@
 .ajn-platform-shell[data-ajn-skin="dusk"] [data-testid="playback-retry"] { min-height: 44px; padding: 0 16px !important; border-radius: 999px !important; background: #f3c15a !important; color: #0b0e18 !important; }
 
 /* ---- Stage 5: lean-back (TV) mode. Only applies when data-ajn-leanback="true" (Dusk skin + user toggle). ---- */
-[data-ajn-leanback="true"] :is(button, a[href], [role="button"], [role="tab"], select, input:not([type="range"]):not([type="checkbox"]):not([type="radio"])):not([data-epg-block]):not([data-epg-channel-row] *):not(.ajn-remote__btn) {
+[data-ajn-leanback="true"] :is(button, a[href], [role="button"], [role="tab"], select, input:not([type="range"]):not([type="checkbox"]):not([type="radio"])):not([data-epg-block]):not([data-epg-channel-row] *):not([data-ajn-remote] *) {
   min-height: 64px;
 }
 [data-ajn-leanback="true"] :is(button, a[href], [role="button"], [role="tab"], select, input, textarea, [tabindex]):focus,
-.ajn-remote__btn:focus, .ajn-remote-toggle:focus {
+[data-ajn-remote] button:focus {
   outline: 4px solid #f3c15a;
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--ajn-bg, #0b0e18);
 }
-.ajn-remote-toggle {
-  position: fixed; right: 16px; bottom: 96px; z-index: 60; min-height: 64px; padding: 0 20px;
-  border-radius: 14px; border: 2px solid var(--ajn-border, #3a3f55); background: var(--ajn-surface, #141827); color: var(--ajn-text, #fff); font-weight: 700;
-}
-.ajn-remote-toggle[aria-pressed="true"] { background: #f3c15a; color: #0b0e18; }
-.ajn-remote {
-  position: fixed; right: 16px; bottom: 176px; z-index: 60; padding: 14px; border-radius: 18px;
-  background: var(--ajn-surface, #141827); border: 2px solid var(--ajn-border, #3a3f55); box-shadow: 0 12px 40px rgba(0,0,0,.55);
-}
-.ajn-remote__grid { display: grid; grid-template-columns: repeat(4, 84px); gap: 8px; }
-.ajn-remote__btn {
-  min-height: 64px; border-radius: 12px; border: 1px solid var(--ajn-border, #3a3f55); background: var(--ajn-card, #1b2033); color: var(--ajn-text, #fff); font-size: 0.8rem; font-weight: 700;
-}
-.ajn-remote__btn[data-remote="ok"] { background: #f3c15a; color: #0b0e18; }
-.ajn-remote__readout { margin: 10px 2px 0; font-size: 0.85rem; color: var(--ajn-muted, #aab); min-height: 1.4em; }
