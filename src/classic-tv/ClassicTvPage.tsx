@@ -61,7 +61,7 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
   const doors = useWallDoors({ soundOn, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
   const failsRef = useRef(0);
   const kiosk = useMemo(() => readKiosk(window.location.search, window.location.hash), []);
-  const [locked, setLocked] = useState(kiosk);   // click shield: on in ?kiosk=1, off otherwise (same rule as the Music Wall)
+  const [locked, setLocked] = useState(true);   // click shield: ON at every fresh load on every wall; the padlock (hold 1 s) turns it off while the page is open
 
   const shows = wall?.shows ?? NO_SHOWS;   // stable reference
   const order = useMemo(() => showByShowOrder(shows), [shows]);

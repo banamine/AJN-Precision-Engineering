@@ -1,4 +1,5 @@
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { isWallStation, lastWallStation, type WallStationId } from './walls/stations';
 import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Destination, NowPlayingMedia, RecentlyPlayedItem, PlayProgramCallback } from './types';
 import { Navigation } from './components/Navigation';
@@ -38,9 +39,7 @@ import { InfoModal } from './components/InfoModal';
 const WeatherView = lazy(() => import('./components/WeatherView').then((m) => ({ default: m.WeatherView })));
 const NewsCubePage = lazy(() => import('./news-cube/NewsCubePage'));
 const OnAirPage = lazy(() => import('./onair/OnAirPage'));
-const MusicWallPage = lazy(() => import('./music-wall/MusicWallPage'));
-const HearingsWallPage = lazy(() => import('./hearings-wall/HearingsWallPage'));
-const ClassicTvPage = lazy(() => import('./classic-tv/ClassicTvPage'));
+const WallsPage = lazy(() => import('./walls/WallsPage'));
 const MainGuidePage = lazy(() => import('./mainGuide/MainGuidePage'));
 const DeskView = lazy(() => import('./desk/DeskView'));
 
@@ -95,6 +94,8 @@ function getDestinationFromHash(): Destination {
     case 'weather': return 'weather';
     case 'on-air':
     case 'onair': return 'on-air';
+    case 'walls':
+    case 'wall': return lastWallStation();
     case 'music-wall':
     case 'musicwall': return 'music-wall';
     case 'hearings':
@@ -103,6 +104,9 @@ function getDestinationFromHash(): Destination {
     case 'classic-tv':
     case 'classictv':
     case 'tc-classics': return 'classic-tv';
+    case 'retro-tv':
+    case 'retrotv':
+    case 'retro': return 'retro-tv';
     case 'main-guide':
     case 'mainguide':
     case 'guide-plus': return 'main-guide';
@@ -219,6 +223,7 @@ export default function App() {
   }, [recentlyPlayed]);
 
   const navigateTo = useCallback((dest: Destination) => {
+    if (dest === 'walls') dest = lastWallStation();   // the one WALLS menu item opens the station used last
     setDestination(dest);
     if (dest === 'tv-guide') setHasVisitedTvGuide(true);
     if (dest !== 'player' && dest !== 'dev') saveLastView({ destination: dest });
@@ -407,7 +412,7 @@ export default function App() {
     <ToastProvider>
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
       <Navigation radioOpen={radioTopOpen} onToggleRadio={() => setRadioTopOpen((v) => !v)} currentDestination={destination} onNavigate={navigateTo} onOpenStartGuide={openStartGuide} onOpenInfo={openInfo} nowPlaying={nowPlaying} onPlayProgram={handlePlayProgram} suggestions={suggestCandidates} onSearch={(q) => { recordSearch(q); setExternalSearch((prev) => ({ q, n: prev.n + 1 })); navigateTo('search'); }} />
-      <main id="canonical-main-viewport" className={`flex-1 w-full ${(destination === 'on-air' || destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'main-guide') ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : (destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'main-guide') ? 'px-3 sm:px-4 pt-3' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','music-wall','hearings','classic-tv','main-guide','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
+      <main id="canonical-main-viewport" className={`flex-1 w-full ${(destination === 'on-air' || destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'retro-tv' || destination === 'main-guide') ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : (destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'retro-tv' || destination === 'main-guide') ? 'px-3 sm:px-4 pt-3' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','music-wall','hearings','classic-tv','retro-tv','main-guide','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
         {destination === 'home' && (
           <div key="view-home" className="view-fade-in w-full ajn-scroll-region" data-testid="scroll-region">
             <HomeView
@@ -528,24 +533,14 @@ export default function App() {
             </Suspense></ErrorBoundary>
           </div>
         )}
-        {destination === 'music-wall' && (
-          <div key="view-music-wall" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
-            <ErrorBoundary label="Music Wall"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Music Wall…</p>}><MusicWallPage stopExistingPlayback={pauseExistingPlayerForCube} /></Suspense></ErrorBoundary>
+        {isWallStation(destination) && (
+          <div key="view-walls" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
+            <WallsPage station={destination as WallStationId} onStation={navigateTo} stopExistingPlayback={pauseExistingPlayerForCube} />
           </div>
         )}
         {destination === 'main-guide' && (
           <div key="view-main-guide" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
             <ErrorBoundary label="Main Guide View"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Main Guide View…</p>}><MainGuidePage onSelectProgram={handleMainGuideSelect} onNavigate={navigateTo} nowPlaying={nowPlaying} active={destination === 'main-guide'} /></Suspense></ErrorBoundary>
-          </div>
-        )}
-        {destination === 'hearings' && (
-          <div key="view-hearings" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
-            <ErrorBoundary label="Hearings"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Hearings…</p>}><HearingsWallPage stopExistingPlayback={pauseExistingPlayerForCube} /></Suspense></ErrorBoundary>
-          </div>
-        )}
-        {destination === 'classic-tv' && (
-          <div key="view-classic-tv" data-testid="scroll-region" className="ajn-scroll-region view-fade-in w-full">
-            <ErrorBoundary label="Classic TV"><Suspense fallback={<p role="status" className="text-sm text-neutral-400">Loading Classic TV…</p>}><ClassicTvPage stopExistingPlayback={pauseExistingPlayerForCube} /></Suspense></ErrorBoundary>
           </div>
         )}
         {destination === 'desk' && (

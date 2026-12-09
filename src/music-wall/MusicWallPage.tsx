@@ -42,7 +42,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
   const failsRef = useRef(0);
   const live = useRef({ order, currentId, mode, byId: new Map<string, WallTrack>(), visible: NO_TRACKS });
   const kiosk = useMemo(() => readKiosk(window.location.search, window.location.hash), []);
-  const [locked, setLocked] = useState(kiosk);   // click shield: on in ?kiosk=1, off otherwise
+  const [locked, setLocked] = useState(true);   // click shield: ON at every fresh load on every wall; the padlock (hold 1 s) turns it off while the page is open
 
   const tracks = wall?.tracks ?? NO_TRACKS; // stable reference: a fresh [] each render caused an update loop
   const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);

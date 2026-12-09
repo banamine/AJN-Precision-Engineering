@@ -89,10 +89,8 @@ const MOBILE_MORE_ITEMS: NavItemConfig[] = [
   { id: 'weather', label: 'WEATHER', icon: CloudSun, description: 'Current conditions and 5-day forecast' },
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
-  { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
+  { id: 'walls', label: 'WALLS', icon: Music, description: 'Music, Hearings, Classic TV and Retro TV, one key row' },
   { id: 'main-guide', label: 'MAIN GUIDE VIEW', icon: Tv, description: 'Pluto-style guide: Live TV, Cable, Classic TV' },
-  { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
-  { id: 'classic-tv', label: 'CLASSIC TV', icon: Film, description: 'Classic TV shows, season by season' },
 ];
 const VAULT_ITEMS: NavItemConfig[] = [
   PRIMARY_DESTINATIONS[2],
@@ -103,10 +101,8 @@ const VAULT_ITEMS: NavItemConfig[] = [
   { id: 'weather', label: 'WEATHER', icon: CloudSun, description: 'Current conditions and 5-day forecast' },
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
-  { id: 'music-wall', label: 'MUSIC WALL', icon: Music, description: 'YouTube favorites, shuffle and search' },
+  { id: 'walls', label: 'WALLS', icon: Music, description: 'Music, Hearings, Classic TV and Retro TV, one key row' },
   { id: 'main-guide', label: 'MAIN GUIDE VIEW', icon: Tv, description: 'Pluto-style guide: Live TV, Cable, Classic TV' },
-  { id: 'hearings', label: 'HEARINGS', icon: Landmark, description: 'Capitol Hill hearing clips, shuffled' },
-  { id: 'classic-tv', label: 'CLASSIC TV', icon: Film, description: 'Classic TV shows, season by season' },
 ];
 
 const VAULT_GROUPS: { label: string; items: NavItemConfig[] }[] = [
@@ -184,7 +180,7 @@ export function Navigation({
     if (!q) setSearchOpen(false);
   };
   const pickSuggestion = (text: string) => { setSearchText(text); if (onSearch) onSearch(text); else onNavigate('search'); };
-  const activeDestination = currentDestination === 'today' ? 'tv-guide' : currentDestination === 'player' ? null : currentDestination;
+  const activeDestination = currentDestination === 'today' ? 'tv-guide' : currentDestination === 'player' ? null : ['music-wall', 'hearings', 'classic-tv', 'retro-tv'].includes(currentDestination) ? 'walls' : currentDestination;
   const vaultActive = VAULT_ITEMS.some((v) => v.id === activeDestination);
   const myLibraryActive = MY_LIBRARY_ITEMS.some((item) => item.id === activeDestination);
 
