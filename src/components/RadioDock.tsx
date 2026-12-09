@@ -5,7 +5,9 @@ import { Radio, X, ChevronDown, Play, Pause, Volume2, VolumeX, Maximize2, Expand
 import type { Destination, NowPlayingMedia, PlayProgramCallback } from '../types';
 import { usePersistentMedia } from '../hooks/usePersistentMedia';
 import { useIdleFade } from '../hooks/useIdleFade';
-import { RADIO_DOCK_EVENT, type RadioDockAction } from '../utils/radioDock';
+import { RADIO_DOCK_EVENT, RADIO_TUNE_EVENT, type RadioDockAction, type RadioTuneRequest } from '../utils/radioDock';
+import { listRadioPresets, loadRadioPresets, pickAdjacentStation, presetProgramId, isPresetSlot } from '../utils/radioPresets';
+import { registerLiveRadioMeter } from '../utils/mediaRoute';
 import { readRecentStations, recordRecentStation, type RecentStation } from '../utils/radioRecent';
 import { LiveRadioDirectory, type LiveRadioItem } from './LiveRadioDirectory';
 import { RadioPresetsBar } from './RadioPresetsBar';
@@ -67,6 +69,21 @@ export function RadioDock({ nowPlaying, onPlay, onNavigate, miniPlayerShowing, h
     window.addEventListener(RADIO_DOCK_EVENT, onAction);
     return () => window.removeEventListener(RADIO_DOCK_EVENT, onAction);
   }, [hide, show]);
+
+  // Preset / station-step requests from the player deck.
+  useEffect(() => {
+    const onTune = (e: Event) => {
+      const req = (e as CustomEvent<RadioTuneRequest>).detail;
+      const next = 'slot' in req
+        ? (isPresetSlot(req.slot) ? loadRadioPresets()[req.slot] : undefined)
+        : pickAdjacentStation(listRadioPresets(), nowPlaying?.channelId, req.step);
+      if (!next) return;
+      if (next.corsVerified) registerLiveRadioMeter(next.channelId);
+      onPlay(next.src, next.title, next.subtitle, 'audio', next.channelId, next.guideId ?? 'audio-podcasts', presetProgramId(next));
+    };
+    window.addEventListener(RADIO_TUNE_EVENT, onTune);
+    return () => window.removeEventListener(RADIO_TUNE_EVENT, onTune);
+  }, [nowPlaying?.channelId, onPlay]);
 
   useEffect(() => {
     if (!open) return undefined;

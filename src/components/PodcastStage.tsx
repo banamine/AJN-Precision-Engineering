@@ -6,10 +6,15 @@ import { syncLabel } from '../utils/captionSync';
 import { NewsCarousel } from './NewsCarousel';
 import { AlertSkipBar } from './AlertSkipBar';
 import { initialsOf } from '../utils/podcastArt';
+import { EpisodeChapters, EpisodeNotes, useEpisodeInfo } from './EpisodeInfo';
+import { episodeDateLabel } from '../utils/episodeInfo';
 
 const BEFORE = 2; const AFTER = 2;       // lines drawn around the current one
 const HIDE_KEY = 'ajn-captions-hidden:';   // per show: the listener turned captions off; they stay off for that show until turned back on
 const readHidden = (showKey: string): boolean => { try { return showKey !== '' && localStorage.getItem(HIDE_KEY + showKey) === '1'; } catch { return false; } };
+const TAB_KEY = 'ajn-stage-tab';           // the listener's last panel choice
+type Tab = 'notes' | 'chapters' | 'news';
+const readTab = (): Tab => { try { return localStorage.getItem(TAB_KEY) === 'news' ? 'news' : 'notes'; } catch { return 'notes'; } };
 const IDLE_MS = 6000;                     // how long reading/aligning keeps the carousel still and the auto-follow off
 
 interface Props {
@@ -46,7 +51,18 @@ export function PodcastStage({ getMedia, source, analyser, meter, artUrl, title,
   const setHidden = (v: boolean) => { try { localStorage.setItem(HIDE_KEY + showKey, v ? '1' : '0'); } catch { /* private mode: off for this visit only */ } setHiddenState(v); };
   const bump = () => { setHold(true); if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => setHold(false), IDLE_MS); };
   useEffect(() => () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); }, []);
+  const info = useEpisodeInfo(source?.canMap ? source.url : null);
+  const [tab, setTabState] = useState<Tab>(readTab);
+  const [sheet, setSheet] = useState(false);   // narrow windows: the panel opens over the stage
+  useEffect(() => { setSheet(false); setTabState((t) => (t === 'chapters' ? 'notes' : t)); }, [source?.episodeId]);
+  const setTab = (t: Tab) => { setTabState(t); try { if (t !== 'chapters') localStorage.setItem(TAB_KEY, t); } catch { /* private mode */ } };
+  const getMediaRef = useRef(getMedia); getMediaRef.current = getMedia;
+  const stableGetMedia = useMemo(() => () => getMediaRef.current(), []);
   if (!source) return null;
+  const hasInfo = info.state.kind !== 'off';
+  const chapters = info.state.kind === 'ok' ? info.state.data.chapters : [];
+  const shown: Tab = !hasInfo ? 'news' : tab === 'chapters' && !chapters.length ? 'notes' : tab;
+  const tabs: [Tab, string][] = [['notes', 'Episode'], ...(chapters.length ? [['chapters', `Chapters ${chapters.length}`] as [Tab, string]] : []), ['news', 'News']];
   const hasCaptions = view.state !== 'no-transcript' && view.state !== 'error';
   const showCaptions = hasCaptions && !hidden;
   return (
@@ -68,8 +84,27 @@ export function PodcastStage({ getMedia, source, analyser, meter, artUrl, title,
             </div>
           )}
       </div>
-      <div data-testid="stage-news" className="pointer-events-auto hidden min-h-0 shrink-0 overflow-y-auto rounded-xl border border-white/10 bg-black/60 p-3 backdrop-blur-sm md:block md:w-72">
-        <NewsCarousel hold={hold} />
+      {hasInfo && (
+        <button type="button" data-testid="stage-info-open" onClick={() => setSheet(true)}
+          className="pointer-events-auto min-h-[36px] shrink-0 truncate rounded-lg border border-[#E06D3B]/60 bg-black/70 px-3 text-xs font-bold text-[#f3c15a] md:hidden">
+          {info.state.kind === 'ok' ? `${episodeDateLabel(info.state.data.publishedAt)} · Notes${chapters.length ? ' & chapters' : ''}` : 'Episode details'}
+        </button>
+      )}
+      <div data-testid="stage-news" className={`pointer-events-auto min-h-0 shrink-0 flex-col rounded-xl border border-white/10 p-3 backdrop-blur-sm md:static md:flex md:w-72 md:bg-black/60 ${sheet ? 'absolute inset-x-2 bottom-2 top-0 z-10 flex bg-black/95' : 'hidden'}`}>
+        {hasInfo && (
+          <div className="mb-2 flex shrink-0 items-center gap-1 border-b border-white/10 pb-1.5">
+            {tabs.map(([k, label]) => (
+              <button key={k} type="button" data-testid={`stage-tab-${k}`} aria-pressed={shown === k} onClick={() => setTab(k)}
+                className={`rounded px-2 py-1 text-[11px] font-bold uppercase tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${shown === k ? 'bg-[#E06D3B] text-black' : 'text-neutral-300 hover:bg-white/10'}`}>{label}</button>
+            ))}
+            <button type="button" data-testid="stage-info-close" onClick={() => setSheet(false)} aria-label="Close episode details" className="ml-auto h-8 w-8 rounded border border-white/20 text-sm font-bold text-neutral-100 md:hidden">×</button>
+          </div>
+        )}
+        <div key={`${shown}:${source.episodeId}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {shown === 'news' ? <NewsCarousel hold={hold} />
+            : shown === 'chapters' ? <EpisodeChapters chapters={chapters} getMedia={stableGetMedia} />
+            : <EpisodeNotes state={info.state} retry={info.retry} artUrl={artUrl} />}
+        </div>
       </div>
     </section>
   );

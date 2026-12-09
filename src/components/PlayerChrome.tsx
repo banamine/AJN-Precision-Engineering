@@ -2,10 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { DIAL_MAX, DIAL_SLIDER_STEP, dialFromGain, gainFromDial, dialText } from '../utils/volumeScale';
 import FixedQueueViewport from "./FixedQueueViewport";
 import { createScrubber } from "../utils/seekScrub";
-import { skipMedia, skipLabel, skipAriaLabel, SKIP_BACK_SECONDS, SKIP_FORWARD_SECONDS } from "../utils/podcastSkip";
+import { skipMedia, skipLabel, skipAriaLabel, DOCK_SKIP_BACK_SECONDS, DOCK_SKIP_FORWARD_SECONDS } from "../utils/podcastSkip";
 import { usePodcastAdSkip, type AdSkipSource } from "../hooks/usePodcastAdSkip";
 import { AdSkipPanel } from "./AdSkipPanel";
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, PictureInPicture2, AudioLines, ChevronDown, SkipBack, SkipForward, Rewind, FastForward, Repeat1, Heart } from "lucide-react";
+import { usePodcastSpeed } from "../hooks/usePodcastSpeed";
+import { useRadioPresets } from "../utils/radioPresets";
+import { requestRadioTune } from "../utils/radioDock";
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, PictureInPicture2, AudioLines, ChevronDown, SkipBack, SkipForward, Rewind, FastForward, Repeat1, Heart, Mic, Radio, Music2 } from "lucide-react";
 import type { AnalyzerState } from "./AudioVisualizerOverlay";
 import type { Program, RecentlyPlayedItem } from "../types";
 import { cleanArchiveMusicFilename } from "../utils/archiveMusicTitle";
@@ -321,113 +324,149 @@ export function PlayerChrome(p: PlayerChromeProps) {
     if (flashTimer.current) window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setSkipFlash(null), 1500);
   };
-  const skipChip = "inline-flex h-10 w-full min-w-0 items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/10 px-1 sm:h-9 sm:w-auto sm:min-w-[3.25rem] sm:px-2.5 text-xs font-bold tabular-nums text-neutral-100 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-white/10";
-  const tbtn = `${btn} disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent`;
-  // Dedicated bottom-docked glass bar: its own row under the stage, so it never covers the visualizer or the art.
+  // Audio deck (AJN console): its own row under the stage, so it never covers the visualizer or the art.
+  // Live radio is the only caller that locks the visualizer on; a podcast is the only item with an ad-skip source.
+  const isRadio = Boolean(p.visualizerLockedOn);
+  const isPodcast = !isRadio && Boolean(p.adSkipSource);
+  const { speed, cycle: cycleSpeed } = usePodcastSpeed(p.mediaRef, isPodcast && !p.isVideo, p.sourceKey);
+  const presets = useRadioPresets();
+  const mode = isRadio ? { label: "Live Radio", Icon: Radio } : isPodcast ? { label: "Podcast", Icon: Mic } : { label: "Audio", Icon: Music2 };
+  const showSeek = !isRadio && !live;
+  const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E06D3B]";
+  const key = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-black px-3 text-xs font-semibold tabular-nums text-neutral-100 transition hover:border-white/25 disabled:cursor-default disabled:opacity-30 ${focusRing}`;
+  const latched = "!border-[#E06D3B] text-[#F9A56D]";
+  const stepPrev = isRadio ? () => requestRadioTune({ step: -1 }) : p.onPrev;
+  const stepNext = isRadio ? () => requestRadioTune({ step: 1 }) : p.onNext;
+  const prevLabel = isRadio ? "Previous preset station" : "Previous track";
+  const nextLabel = isRadio ? "Next preset station" : "Next track";
   const audioBar = (
-    <div data-testid="audio-controls" className="relative z-10 border-t border-white/10 bg-[rgba(15,15,20,0.85)] px-3 pb-2 pt-2 backdrop-blur-[12px] sm:px-4">
-      <div data-testid="player-transport" onMouseEnter={() => { hoverRef.current = true; }} onMouseLeave={() => { hoverRef.current = false; }}
-        className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-y-1">
-        {/* left: thumbnail + title/artist */}
-        <div className="flex min-w-0 items-center gap-3">
-          {p.thumbnailUrl
-            ? <img src={p.thumbnailUrl} alt="" onError={p.onThumbnailError} data-testid="audio-bar-thumb" className="h-11 w-11 shrink-0 rounded-md object-cover ring-1 ring-white/10" />
-            : <div aria-hidden="true" data-testid="audio-bar-placeholder" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-neutral-800 text-sm font-bold text-neutral-300 ring-1 ring-white/10">{(p.title || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "♪"}</div>}
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-neutral-100" data-testid="audio-bar-title">{p.title || "Untitled"}</div>
-            <div className="truncate text-[11px] text-neutral-400">
-              {p.subtitle ? `${p.subtitle} · ` : p.channelName ? `${p.channelName} · ` : ""}<span data-testid="player-status">{p.statusText}</span>
+    <div data-testid="audio-controls" className="@container relative z-10 bg-black p-2 sm:p-3">
+      <div data-testid="player-transport" data-mode={isRadio ? "radio" : isPodcast ? "podcast" : "audio"} onMouseEnter={() => { hoverRef.current = true; }} onMouseLeave={() => { hoverRef.current = false; }}
+        className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-white/[0.08] bg-[#0D0E12] p-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* left: mode badge, artwork + metadata, scrubber or LIVE strip */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
+            <span data-testid="deck-mode" className="inline-flex shrink-0 items-center gap-1.5 text-neutral-200"><mode.Icon className="h-3.5 w-3.5 text-[#E06D3B]" aria-hidden="true" />{mode.label}</span>
+            <span aria-hidden="true" className="h-px flex-1 bg-white/[0.08]" />
+            <span data-testid="player-status" className="truncate text-[#f3c15a]">{p.statusText}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-3">
+            {p.thumbnailUrl
+              ? <img src={p.thumbnailUrl} alt="" onError={p.onThumbnailError} data-testid="audio-bar-thumb" className="h-16 w-16 shrink-0 rounded-lg border border-white/[0.08] object-cover" />
+              : <div aria-hidden="true" data-testid="audio-bar-placeholder" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-black text-base font-bold text-neutral-300">{(p.title || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "♪"}</div>}
+            <div className="min-w-0">
+              <div className="line-clamp-2 text-base font-semibold leading-snug text-neutral-100" data-testid="audio-bar-title">{p.title || "Untitled"}</div>
+              <div className="truncate text-xs text-neutral-400">{p.subtitle || p.channelName || ""}</div>
             </div>
           </div>
-        </div>
-        {/* centre: transport */}
-        <div className="flex items-center justify-center gap-1.5 sm:gap-1">
-          <button type="button" className={tbtn} onClick={p.onPrev} disabled={!p.onPrev} aria-label="Previous track" title="Previous"><SkipBack className="h-4 w-4 sm:h-5 sm:w-5" /></button>
-          <button type="button" className={`${btn} !h-10 !w-10 rounded-full bg-white/10`} onClick={p.onTogglePlay} aria-label={p.isPlaying ? "Pause" : "Play"} title="Play/Pause (Space)">
-            {p.isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-          </button>
-          <button type="button" className={tbtn} onClick={p.onNext} disabled={!p.onNext} aria-label="Next track" title="Next"><SkipForward className="h-4 w-4 sm:h-5 sm:w-5" /></button>
-          {p.onToggleRepeat && (
-            <button type="button" className={`${btn} ${p.repeatOne ? "bg-sky-500/20 text-sky-300" : ""}`} onClick={p.onToggleRepeat} aria-pressed={p.repeatOne} aria-label={p.repeatOne ? "Repeat this track: on" : "Repeat this track: off"} title="Repeat this track"><Repeat1 className="h-4 w-4 sm:h-5 sm:w-5" /></button>
+          {showSeek ? (
+            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-neutral-300">
+              <span data-testid="player-time" className="shrink-0">{clockLabel}</span>
+              <div className="relative mx-1 h-8 min-w-0 flex-1">
+                <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded bg-white/10">
+                  <div className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${bufPct}%` }} />
+                  <div className="absolute inset-y-0 left-0 bg-[#E06D3B]" style={{ width: `${pct}%` }} />
+                </div>
+                {!noDuration && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-neutral-100" style={{ left: `${pct}%` }} />}
+                {draft !== null && !noDuration && <span data-testid="seek-bubble" aria-hidden="true" className="pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded-md bg-black px-1.5 py-0.5 text-white ring-1 ring-white/20" style={{ left: `${Math.min(96, Math.max(4, pct))}%` }}>{formatClock(shownT)}</span>}
+                <input type="range" min={0} max={seekMax} step={1} value={Math.round(shownT * 10)} aria-valuetext={seekText} onChange={seek} onPointerDown={() => scrubber.begin()} onPointerUp={() => scrubber.end()} onPointerCancel={() => scrubber.end()} onBlur={() => scrubber.end()} disabled={noDuration} aria-label="Seek"
+                  className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default" />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded peer-focus-visible:ring-2 peer-focus-visible:ring-[#E06D3B]" />
+              </div>
+            </div>
+          ) : (
+            <div data-testid="live-strip" className="flex h-8 items-center justify-center rounded-lg border border-[#f3c15a]/40 font-mono text-xs font-bold tracking-widest text-[#f3c15a]">
+              <span data-testid="player-time">{live ? "LIVE ●" : clockLabel}</span>
+            </div>
           )}
         </div>
-        {/* right: volume, analyzer, visualizer */}
-        <div className="flex items-center justify-center gap-1.5 sm:justify-end sm:gap-1">
-          <div className="group flex items-center">
-            <button
-              type="button"
-              data-testid="mute-button"
-              data-muted={p.isMuted ? "true" : "false"}
-              className={`${btn} relative ${
-                p.isMuted
-                  ? "mute-indicator-ring text-red-100 bg-red-950/50"
-                  : ""
-              }`}
-              onClick={p.onToggleMute}
-              aria-label={p.isMuted ? "Muted — click to unmute" : "Unmuted — click to mute"}
-              aria-pressed={p.isMuted}
-              title={p.isMuted ? "Muted — click to unmute (M)" : "Mute (M)"}
-            >
-              {p.isMuted ? <VolumeX className="h-4 w-4 sm:h-5 sm:w-5 text-red-400" /> : <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />}
-              <span className="sr-only">{p.isMuted ? "Muted" : "Unmuted"}</span>
-            </button>
-            <input type="range" min={0} max={DIAL_MAX} step={DIAL_SLIDER_STEP} value={dialFromGain(p.isMuted ? 0 : p.volume)} aria-valuetext={dialText(p.isMuted ? 0 : p.volume)} onChange={(e) => p.onVolume(gainFromDial(Number(e.target.value)))} aria-label="Volume"
-              className={`ml-1 h-1 w-24 cursor-pointer appearance-none rounded bg-neutral-700 accent-[#E06D3B] sm:w-20 ${IOS_VOLUME_LOCKED ? "hidden" : ""}`} data-testid="player-volume-slider" />
+        {/* right: transport + volume, then the mode's own row, then meters */}
+        <div className="flex min-w-0 flex-col justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 @3xl:justify-between">
+            <div className="flex items-center gap-2">
+              <button type="button" className={key} onClick={stepPrev} disabled={!stepPrev} aria-label={prevLabel} title={prevLabel}><SkipBack className="h-5 w-5" /></button>
+              <button type="button" data-testid="deck-play" className={`inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#E06D3B] text-black transition hover:brightness-110 ${focusRing} focus-visible:ring-offset-2 focus-visible:ring-offset-black`} onClick={p.onTogglePlay} aria-label={p.isPlaying ? "Pause" : "Play"} title="Play/Pause (Space)">
+                {p.isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+              </button>
+              <button type="button" className={key} onClick={stepNext} disabled={!stepNext} aria-label={nextLabel} title={nextLabel}><SkipForward className="h-5 w-5" /></button>
+              {p.onToggleRepeat && !isRadio && (
+                <button type="button" className={`${key} ${p.repeatOne ? latched : ""}`} onClick={p.onToggleRepeat} aria-pressed={p.repeatOne} aria-label={p.repeatOne ? "Repeat this track: on" : "Repeat this track: off"} title="Repeat this track"><Repeat1 className="h-4 w-4" /></button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="mute-button"
+                data-muted={p.isMuted ? "true" : "false"}
+                className={`${key} relative ${
+                  p.isMuted
+                    ? "mute-indicator-ring text-red-100 bg-red-950/50"
+                    : ""
+                }`}
+                onClick={p.onToggleMute}
+                aria-label={p.isMuted ? "Muted — click to unmute" : "Unmuted — click to mute"}
+                aria-pressed={p.isMuted}
+                title={p.isMuted ? "Muted — click to unmute (M)" : "Mute (M)"}
+              >
+                {p.isMuted ? <VolumeX className="h-5 w-5 text-red-400" /> : <Volume2 className="h-5 w-5" />}
+                <span className="sr-only">{p.isMuted ? "Muted" : "Unmuted"}</span>
+              </button>
+              <input type="range" min={0} max={DIAL_MAX} step={DIAL_SLIDER_STEP} value={dialFromGain(p.isMuted ? 0 : p.volume)} aria-valuetext={dialText(p.isMuted ? 0 : p.volume)} onChange={(e) => p.onVolume(gainFromDial(Number(e.target.value)))} aria-label="Volume"
+                className={`h-11 w-28 cursor-pointer accent-[#E06D3B] ${focusRing} ${IOS_VOLUME_LOCKED ? "hidden" : ""}`} data-testid="player-volume-slider" />
+            </div>
           </div>
-          <button type="button" data-testid="analyzer-pill" data-state={p.analyzerState} onClick={p.onToggleDiagnostics} disabled={!p.onToggleDiagnostics}
-            aria-label={PILL[p.analyzerState].label}
-            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-xs sm:h-9 sm:px-2 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${PILL[p.analyzerState].text}`}>
-            <span className={`h-2 w-2 rounded-full ${PILL[p.analyzerState].dot}`} />
-            <span className="hidden whitespace-nowrap lg:inline">{PILL[p.analyzerState].label}</span>
-            {p.onToggleDiagnostics && <ChevronDown className={`hidden h-3.5 w-3.5 transition-transform lg:block ${p.diagnosticsOpen ? "rotate-180" : ""}`} />}
-          </button>
-          <button type="button" disabled={p.visualizerLockedOn} className={`${btn} ${visualizerPressed ? "bg-sky-500/20 text-sky-300" : ""} ${p.visualizerLockedOn ? "cursor-not-allowed opacity-80" : ""}`} onClick={p.onToggleVisualizer} aria-pressed={visualizerPressed}
-            aria-label={visualizerLabel} title={visualizerLabel}><AudioLines className="h-4 w-4 sm:h-5 sm:w-5" /></button>
-        </div>
-      </div>
-      {/* skip row: labelled jump buttons, visible on every width (on-demand audio only; hidden for live) */}
-      {!live && (
-        <div data-testid="skip-row" role="group" aria-label="Skip" className="mt-2 grid grid-cols-5 items-center gap-1.5 sm:mt-1 sm:flex sm:flex-wrap sm:justify-center">
-          {SKIP_BACK_SECONDS.map((sec) => (
-            <button key={sec} type="button" data-testid={`skip-back-${sec}`} className={skipChip} onClick={() => skip(-sec)} disabled={noDuration} aria-label={skipAriaLabel(-sec)} title={skipAriaLabel(-sec)}><Rewind className="hidden h-3.5 w-3.5 sm:block" aria-hidden="true" />{skipLabel(-sec)}</button>
-          ))}
-          {SKIP_FORWARD_SECONDS.map((sec) => (
-            <button key={sec} type="button" data-testid={`skip-fwd-${sec}`} className={skipChip} onClick={() => skip(sec)} disabled={noDuration} aria-label={skipAriaLabel(sec)} title={skipAriaLabel(sec)}><FastForward className="hidden h-3.5 w-3.5 sm:block" aria-hidden="true" />{skipLabel(sec)}</button>
-          ))}
-          <span data-testid="skip-flash" role="status" aria-live="polite" className={`col-span-5 min-w-[9.5rem] text-center font-mono text-[11px] tabular-nums text-amber-200 ${skipFlash ? "opacity-100" : "opacity-0"}`}>{skipFlash ? skipFlash.text : "\u00A0"}</span>
-          {p.silenceSkip && p.silenceSkip.state !== "hidden" && (
-            <button type="button" data-testid="silence-skip-toggle" aria-pressed={p.silenceSkip.state === "on"} disabled={p.silenceSkip.state === "unreadable"} onClick={p.silenceSkip.toggle}
-              title={p.silenceSkip.state === "unreadable" ? "This show's audio can't be read by the browser, so silence can't be detected" : "Plays pauses longer than half a second at 4× speed. Captions and resume position stay in step."}
-              className={`col-span-5 mx-auto inline-flex min-h-9 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:cursor-default disabled:opacity-50 sm:col-auto ${p.silenceSkip.state === "on" ? "border-emerald-400/60 bg-emerald-400/15 text-emerald-200" : "border-white/15 bg-white/5 text-neutral-200 hover:bg-white/10"}`}>
-              {p.silenceSkip.state === "unreadable" ? "Skip silence: unavailable for this show" : p.silenceSkip.state === "on" ? `Skip silence: on${p.silenceSkip.savedSec > 0 ? ` · saved ${formatClock(p.silenceSkip.savedSec)}` : ""}` : "Skip silence: off"}
-            </button>
+          {showSeek && (
+            <div data-testid="skip-row" role="group" aria-label="Skip and speed" className="flex flex-wrap items-center justify-center gap-2 @3xl:justify-start">
+              <button type="button" data-testid={`skip-back-${DOCK_SKIP_BACK_SECONDS}`} className={key} onClick={() => skip(-DOCK_SKIP_BACK_SECONDS)} disabled={noDuration} aria-label={skipAriaLabel(-DOCK_SKIP_BACK_SECONDS)} title={skipAriaLabel(-DOCK_SKIP_BACK_SECONDS)}><Rewind className="h-3.5 w-3.5" aria-hidden="true" />{skipLabel(-DOCK_SKIP_BACK_SECONDS)}</button>
+              <button type="button" data-testid={`skip-fwd-${DOCK_SKIP_FORWARD_SECONDS}`} className={key} onClick={() => skip(DOCK_SKIP_FORWARD_SECONDS)} disabled={noDuration} aria-label={skipAriaLabel(DOCK_SKIP_FORWARD_SECONDS)} title={skipAriaLabel(DOCK_SKIP_FORWARD_SECONDS)}><FastForward className="h-3.5 w-3.5" aria-hidden="true" />{skipLabel(DOCK_SKIP_FORWARD_SECONDS)}</button>
+              {isPodcast && <button type="button" data-testid="speed-toggle" className={`${key} ${speed !== 1 ? latched : ""}`} onClick={cycleSpeed} aria-label={`Playback speed ${speed}x. Change speed`} title="Playback speed">{speed.toFixed(speed % 0.5 === 0 ? 1 : 2)}x</button>}
+              {p.silenceSkip && p.silenceSkip.state !== "hidden" && (
+                <button type="button" data-testid="silence-skip-toggle" aria-pressed={p.silenceSkip.state === "on"} disabled={p.silenceSkip.state === "unreadable"} onClick={p.silenceSkip.toggle}
+                  title={p.silenceSkip.state === "unreadable" ? "This show's audio can't be read by the browser, so silence can't be detected" : "Plays pauses longer than half a second at 4× speed. Captions and resume position stay in step."}
+                  className={`${key} ${p.silenceSkip.state === "on" ? latched : ""}`}>
+                  {p.silenceSkip.state === "unreadable" ? "Skip silence: unavailable for this show" : p.silenceSkip.state === "on" ? `Skip silence: on${p.silenceSkip.savedSec > 0 ? ` · saved ${formatClock(p.silenceSkip.savedSec)}` : ""}` : "Skip silence: off"}
+                </button>
+              )}
+              <span data-testid="skip-flash" role="status" aria-live="polite" className={`min-w-[9.5rem] font-mono text-[11px] tabular-nums text-[#f3c15a] ${skipFlash ? "opacity-100" : "opacity-0"}`}>{skipFlash ? skipFlash.text : " "}</span>
+            </div>
           )}
-        </div>
-      )}
-      {!live && adSkip.active && <AdSkipPanel view={adSkip.view} onAccept={adSkip.accept} onDismiss={adSkip.dismiss} onMode={adSkip.setMode} />}
-      {/* seek row: elapsed — bar — total */}
-      <div className="mt-1 flex items-center gap-2 font-mono text-[11px] tabular-nums text-neutral-300">
-        <span data-testid="player-time" className="order-none shrink-0">{clockLabel}</span>
-        <div className="relative mx-1 h-6 min-w-0 flex-1">
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded bg-neutral-700/80">
-            <div className="absolute inset-y-0 left-0 bg-neutral-500/70" style={{ width: `${bufPct}%` }} />
-            <div className="absolute inset-y-0 left-0 bg-sky-400" style={{ width: `${pct}%` }} />
+          {isRadio && (
+            <div data-testid="deck-presets" role="group" aria-label="Station presets" className="grid grid-cols-2 gap-2 @md:grid-cols-4">
+              {([1, 2, 3, 4] as const).map((slot) => {
+                const preset = presets[slot];
+                const on = Boolean(preset) && preset?.title === p.title;
+                return (
+                  <button key={slot} type="button" data-testid={`deck-preset-${slot}`} className={`${key} min-w-0 ${on ? latched : ""}`} disabled={!preset} aria-pressed={on} title={preset?.title ?? `Preset ${slot} is empty`} onClick={() => requestRadioTune({ slot })}>
+                    <span className="text-[#E06D3B]" aria-hidden="true">{slot}</span><span className="truncate">{preset?.title ?? "Empty"}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex items-center justify-center gap-2 @3xl:justify-end">
+            <button type="button" data-testid="analyzer-pill" data-state={p.analyzerState} onClick={p.onToggleDiagnostics} disabled={!p.onToggleDiagnostics}
+              aria-label={PILL[p.analyzerState].label}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs text-neutral-400 ${focusRing}`}>
+              <span className={`h-2 w-2 rounded-full ${p.analyzerState === "active" ? "bg-[#f3c15a]" : "border border-neutral-600"}`} />
+              <span className="whitespace-nowrap">{PILL[p.analyzerState].label}</span>
+              {p.onToggleDiagnostics && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${p.diagnosticsOpen ? "rotate-180" : ""}`} />}
+            </button>
+            <button type="button" disabled={p.visualizerLockedOn} className={`${key} ${visualizerPressed ? latched : ""}`} onClick={p.onToggleVisualizer} aria-pressed={visualizerPressed}
+              aria-label={visualizerLabel} title={visualizerLabel}><AudioLines className="h-4 w-4" /></button>
           </div>
-          {draft !== null && !noDuration && <span data-testid="seek-bubble" aria-hidden="true" className="pointer-events-none absolute -top-7 z-20 -translate-x-1/2 rounded-md bg-black/85 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-white ring-1 ring-white/20" style={{ left: `${Math.min(96, Math.max(4, pct))}%` }}>{formatClock(shownT)}</span>}
-          <input type="range" min={0} max={seekMax} step={1} value={Math.round(shownT * 10)} aria-valuetext={seekText} onChange={seek} onPointerDown={() => scrubber.begin()} onPointerUp={() => scrubber.end()} onPointerCancel={() => scrubber.end()} onBlur={() => scrubber.end()} disabled={noDuration} aria-label="Seek"
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default" />
         </div>
       </div>
+      {showSeek && adSkip.active && <AdSkipPanel view={adSkip.view} onAccept={adSkip.accept} onDismiss={adSkip.dismiss} onMode={adSkip.setMode} />}
     </div>
   );
 
   const archiveMusicPanels = p.archiveMusicMode ? (
     <div
       data-testid="archive-music-panels"
-      className="grid shrink-0 grid-cols-1 items-stretch gap-3 bg-slate-950 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,1.2fr)_minmax(0,1fr)]"
+      className="grid shrink-0 grid-cols-1 items-stretch gap-3 bg-black p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,1.2fr)_minmax(0,1fr)]"
     >
-      <section data-testid="archive-music-recently-played" aria-labelledby="archive-music-recent-heading" className="min-w-0 rounded-2xl border border-cyan-900/70 bg-slate-900/80 p-4 shadow-lg shadow-black/20">
-        <h2 id="archive-music-recent-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-100">Recently Played</h2>
+      <section data-testid="archive-music-recently-played" aria-labelledby="archive-music-recent-heading" className="min-w-0 rounded-2xl border border-white/10 bg-[#0D0E12] p-4 shadow-lg shadow-black/30">
+        <h2 id="archive-music-recent-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-[#f3c15a]">Recently Played</h2>
         {p.archiveMusicRecentlyPlayed?.length ? (
           <FixedQueueViewport label="Recently played, scrollable" className="ajn-queue-scroll--rows-3" testId="archive-music-recent-list">
             {p.archiveMusicRecentlyPlayed.slice(0, 20).map((item) => {
@@ -440,9 +479,9 @@ export function PlayerChrome(p: PlayerChromeProps) {
                     title={row.rawFilename}
                     aria-label={`Resume ${row.title}${row.artist ? ` by ${row.artist}` : ""}`}
                     onClick={() => p.onResumeRecentlyPlayed?.(item)}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-slate-100 transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-slate-100 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f3c15a]"
                   >
-                    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-cyan-800 bg-slate-950 text-cyan-200">♪</span>
+                    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#E06D3B]/40 bg-black text-[#f3c15a]">♪</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{row.title}</span>
                       <span className="block truncate text-xs text-slate-300">{row.artist || "Library"}</span>
@@ -453,19 +492,19 @@ export function PlayerChrome(p: PlayerChromeProps) {
             })}
           </FixedQueueViewport>
         ) : (
-          <p className="ajn-queue-empty ajn-queue-scroll--rows-3 text-sm text-slate-300">No recent Archive music.</p>
+          <p className="ajn-queue-empty ajn-queue-scroll--rows-3 text-sm text-slate-300">No recent music yet.</p>
         )}
       </section>
 
-      <section data-testid="archive-music-now-playing" aria-labelledby="archive-music-now-heading" aria-label={`Now playing ${p.archiveMusicTitle || "Archive track"}${p.archiveMusicArtist ? ` by ${p.archiveMusicArtist}` : ""}`} title={p.archiveMusicRawFilename || undefined} className="min-w-0 rounded-2xl border border-cyan-500/50 bg-slate-900/90 p-4 shadow-[0_0_30px_rgba(34,211,238,0.08)]">
-        <h2 id="archive-music-now-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-100">Now Playing</h2>
+      <section data-testid="archive-music-now-playing" aria-labelledby="archive-music-now-heading" aria-label={`Now playing ${p.archiveMusicTitle || "track"}${p.archiveMusicArtist ? ` by ${p.archiveMusicArtist}` : ""}`} title={p.archiveMusicRawFilename || undefined} className="min-w-0 rounded-2xl border border-[#E06D3B]/60 bg-[#0D0E12] p-4 shadow-[0_0_30px_rgba(224,109,59,0.10)]">
+        <h2 id="archive-music-now-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-[#f3c15a]">Now Playing</h2>
         <div data-testid="audio-controls" className="space-y-3">
           <div className="flex min-h-11 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center justify-center gap-2 sm:gap-3">
               <button type="button" className={`${btn} !h-11 !w-11`} onClick={p.onPrev} disabled={!p.onPrev} aria-label="Previous track" title="Previous track">
                 <SkipBack className="h-5 w-5" />
               </button>
-              <button type="button" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cyan-300 text-slate-950 transition hover:bg-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" onClick={p.onTogglePlay} aria-label={p.isPlaying ? "Pause" : "Play"} title={p.isPlaying ? "Pause" : "Play"}>
+              <button type="button" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E06D3B] text-black transition hover:bg-[#f08350] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" onClick={p.onTogglePlay} aria-label={p.isPlaying ? "Pause" : "Play"} title={p.isPlaying ? "Pause" : "Play"}>
                 {p.isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
               </button>
               <button type="button" className={`${btn} !h-11 !w-11`} onClick={p.onNext} disabled={!p.onNext} aria-label="Next track" title="Next track">
@@ -494,7 +533,7 @@ export function PlayerChrome(p: PlayerChromeProps) {
                 aria-valuetext={dialText(p.isMuted ? 0 : p.volume)}
                 onChange={(event) => p.onVolume(gainFromDial(Number(event.target.value)))}
                 aria-label="Volume"
-                className="h-11 w-16 cursor-pointer accent-[#E06D3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:w-24"
+                className="h-11 w-16 cursor-pointer accent-[#E06D3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f3c15a] sm:w-24"
               />
             </div>
           </div>
@@ -502,9 +541,9 @@ export function PlayerChrome(p: PlayerChromeProps) {
           <div className="flex min-h-10 items-center gap-2 font-mono text-xs tabular-nums text-slate-200">
             <span data-testid="player-time" className="shrink-0">{clockLabel}</span>
             <div className="relative h-11 min-w-0 flex-1">
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-700">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-white/15">
                 <div className="absolute inset-y-0 left-0 bg-slate-400/80" style={{ width: `${bufPct}%` }} />
-                <div className="absolute inset-y-0 left-0 rounded-full bg-cyan-300" style={{ width: `${pct}%` }} />
+                <div className="absolute inset-y-0 left-0 rounded-full bg-[#E06D3B]" style={{ width: `${pct}%` }} />
               </div>
               <input
                 type="range"
@@ -520,7 +559,7 @@ export function PlayerChrome(p: PlayerChromeProps) {
             </div>
           </div>
 
-          <div className="flex min-h-11 items-center justify-between gap-3 border-t border-slate-700/80 pt-2">
+          <div className="flex min-h-11 items-center justify-between gap-3 border-t border-white/10 pt-2">
             {p.onToggleFavorite && (
               <button
                 type="button"
@@ -529,7 +568,7 @@ export function PlayerChrome(p: PlayerChromeProps) {
                 aria-label={p.isFavorite ? "Remove current track from favorites" : "Add current track to favorites"}
                 title={p.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
                 onClick={p.onToggleFavorite}
-                className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${p.isFavorite ? "text-rose-300" : "text-slate-100 hover:bg-slate-800"}`}
+                className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f3c15a] ${p.isFavorite ? "text-rose-300" : "text-slate-100 hover:bg-white/10"}`}
               >
                 <Heart className={`h-4 w-4 ${p.isFavorite ? "fill-rose-400 text-rose-400" : ""}`} aria-hidden="true" />
                 {p.isFavorite ? "Favorited" : "Favorite"}
@@ -540,8 +579,8 @@ export function PlayerChrome(p: PlayerChromeProps) {
         </div>
       </section>
 
-      <section data-testid="archive-music-up-next" aria-labelledby="archive-music-up-next-heading" className="min-w-0 rounded-2xl border border-cyan-900/70 bg-slate-900/80 p-4 shadow-lg shadow-black/20">
-        <h2 id="archive-music-up-next-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-100">Up Next</h2>
+      <section data-testid="archive-music-up-next" aria-labelledby="archive-music-up-next-heading" className="min-w-0 rounded-2xl border border-white/10 bg-[#0D0E12] p-4 shadow-lg shadow-black/30">
+        <h2 id="archive-music-up-next-heading" className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-[#f3c15a]">Up Next</h2>
         {p.archiveMusicUpcoming?.length ? (
           <FixedQueueViewport as="ol" label="Up next, scrollable" className="ajn-queue-scroll--rows-3" testId="archive-music-up-next-list">
             {p.archiveMusicUpcoming.slice(0, 20).map((program, index) => {
@@ -554,9 +593,9 @@ export function PlayerChrome(p: PlayerChromeProps) {
                     title={row.rawFilename}
                     aria-label={`Play next: ${row.title}${row.artist ? ` by ${row.artist}` : ""}`}
                     onClick={() => p.onSelectUpcoming?.(program)}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-slate-100 transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-slate-100 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f3c15a]"
                   >
-                    <span aria-hidden="true" className="w-5 shrink-0 text-center font-mono text-xs text-cyan-200">{String(index + 1).padStart(2, "0")}</span>
+                    <span aria-hidden="true" className="w-5 shrink-0 text-center font-mono text-xs text-[#f3c15a]">{String(index + 1).padStart(2, "0")}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{row.title}</span>
                       <span className="block truncate text-xs text-slate-300">{row.artist || "Library"}</span>

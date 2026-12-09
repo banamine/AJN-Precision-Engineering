@@ -2,7 +2,7 @@
  *  Read from the server's in-memory podcast state; no outside request. Library back-catalog items and any text that
  *  would show the word "archive" return nothing (the app never shows that word). */
 import type { Express } from 'express';
-import { podcastStates, toPrograms, type PodcastState } from './podcasts';
+import { podcastStates, toPrograms, findEpisodeByUrl, ensurePodcastFeeds, isStarterCopy, type PodcastState, type PodcastEpisode } from './podcasts';
 
 const ID_RE = /^pod-[a-z0-9-]{1,60}-[a-z0-9]{1,16}$/i;
 
@@ -18,7 +18,27 @@ export function episodeNote(id: unknown, states: PodcastState[]): string | null 
   return null;
 }
 
+/** What the player shows for the playing episode. Only enclosure URLs from our own feeds are answered. */
+export function episodeInfo(state: PodcastState, e: PodcastEpisode) {
+  return { publishedAt: e.publishedAt, title: e.title, show: state.source.name, imageUrl: e.imageUrl ?? state.imageUrl ?? null,
+    notes: e.notes ?? e.description, chapters: e.chapters ?? [], partial: isStarterCopy(state) };
+}
+
 export function registerEpisodeNoteRoute(app: Express): void {
+  app.get('/api/podcast/episode-info', async (req, res) => {
+    const url = typeof req.query.url === 'string' ? req.query.url : '';
+    if (!/^https:\/\//i.test(url) || url.length > 2000) return res.status(400).json({ error: 'bad url' });
+    let hit = await findEpisodeByUrl(url);
+    if (hit && isStarterCopy(hit.state)) {   // a server that just woke: wait (bounded) for the full notes
+      await Promise.race([ensurePodcastFeeds(), new Promise((r) => setTimeout(r, 8000))]);
+      hit = (await findEpisodeByUrl(url)) ?? hit;
+    }
+    if (!hit) return res.status(404).json({ error: 'unknown episode' });
+    const info = episodeInfo(hit.state, hit.episode);
+    res.set('Cache-Control', info.partial ? 'no-store' : 'public, max-age=300');
+    return res.json(info);
+  });
+
   app.get('/api/podcast/episode-note', (req, res) => {
     const note = episodeNote(req.query.id, podcastStates());
     res.set('Cache-Control', 'public, max-age=300');

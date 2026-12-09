@@ -3,7 +3,7 @@ import { budgetLine, canAccept, fmtMS, type ChipState } from '../utils/podcastAd
 import type { AdSkipView } from '../hooks/usePodcastAdSkip';
 
 const KIND_LABEL = { pre: 'Opening ads', mid: 'Ad break', post: 'Closing ads' } as const;
-const SOURCE_NOTE = { map: "From this show's ad map. The end point is an estimate: use -15s / +15s to adjust.", learned: 'Learned from where you skipped before. The end point is an estimate.' } as const;
+const SOURCE_NOTE = { map: "From this show's ad map. The end point is an estimate: use -15s / +30s to adjust.", learned: 'Learned from where you skipped before. The end point is an estimate.' } as const;
 
 function chipText(c: ChipState): string {
   const lead = c.inside ? `${KIND_LABEL[c.kind]} now` : `${KIND_LABEL[c.kind]} in ${fmtMS(Math.max(0, c.startsIn))}`;

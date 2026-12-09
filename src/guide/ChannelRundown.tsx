@@ -98,7 +98,7 @@ export function ChannelRundown({
   );
   const episodeDate = (ep: Program) => {
     const at = ep.metadata?.backCatalog ? NaN : Date.parse(String(ep.metadata?.airedUtc ?? ""));
-    return Number.isFinite(at) ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Archive";
+    return Number.isFinite(at) ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Back catalog";
   };
 
   const hasAnyEntries = rundown.past.length > 0 || rundown.now !== null || rundown.upcoming.length > 0;

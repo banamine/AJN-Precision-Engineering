@@ -30,7 +30,7 @@ export function useSilenceSkip(getMedia: () => HTMLMediaElement | null, analyser
       if (rate !== null) { try { m.playbackRate = rate; } catch { /* ignore */ } }
       if (wasActive && !skipper.active) setSavedSec(Math.floor(savedRef.current)); // a pause just ended: show the total now
       wasActive = skipper.active;
-      if (skipper.active) { savedRef.current += (dt / 1000) * (SKIP_RATE - 1); if (now - lastShown > 1000) { lastShown = now; setSavedSec(Math.floor(savedRef.current)); } }
+      if (skipper.active) { savedRef.current += (dt / 1000) * (SKIP_RATE / skipper.restingRate - 1); if (now - lastShown > 1000) { lastShown = now; setSavedSec(Math.floor(savedRef.current)); } }
     }, TICK_MS);
     return () => { window.clearInterval(id); restore(getMedia()); };
   }, [active, analyser, getMedia]);

@@ -369,3 +369,19 @@
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
   }
 }
+
+/* Mini player matches the big deck (Stage 3): #0D0E12 panel, hairline border, copper play button, amber time readout. Colours only; layout and behavior are untouched. */
+.ajn-redesign-surface.ajn-dock.mini-player-dock,
+.ajn-platform-shell .ajn-redesign-surface.ajn-dock.mini-player-dock { background: rgba(13, 14, 18, 0.88) !important; border-color: rgba(255, 255, 255, 0.10) !important; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ajn-redesign-surface.ajn-dock.mini-player-dock,
+  .ajn-platform-shell .ajn-redesign-surface.ajn-dock.mini-player-dock { background: rgba(13, 14, 18, 0.98) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ajn-redesign-surface.ajn-dock.mini-player-dock,
+  .ajn-platform-shell .ajn-redesign-surface.ajn-dock.mini-player-dock { background: #0D0E12 !important; }
+}
+.mini-player-dock #mini-player-toggle-btn:not([aria-label^="Retry"]),
+.mini-player-dock [data-testid="idle-dock-play"] { background: #E06D3B !important; color: #000 !important; border-color: transparent !important; border-radius: 9999px; }
+.mini-player-dock #mini-player-toggle-btn:not([aria-label^="Retry"]):hover { background: #f08350 !important; }
+.mini-player-dock .font-mono { color: #f3c15a; }

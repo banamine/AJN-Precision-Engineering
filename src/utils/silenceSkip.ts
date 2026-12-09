@@ -15,6 +15,8 @@ export class SilenceSkipper {
   private silentSince: number | null = null;
   private restRate = 1;
   active = false;
+  /** The listener's own rate, i.e. what playback returns to after a pause. */
+  get restingRate(): number { return this.restRate; }
   /** Returns the playbackRate to set, or null for "leave it". */
   step(f: SkipFrame): number | null {
     const guarded = !f.ready || f.muted || !Number.isFinite(f.duration) || f.duration <= 0 || f.position < EDGE_GUARD_SEC || f.position > f.duration - EDGE_GUARD_SEC;

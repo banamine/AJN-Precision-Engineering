@@ -13,6 +13,7 @@ import { safeFetch, anyPublicHost } from './safeFetch';
 import sourcesJson from '../src/data/podcastSources.json';
 import archiveEpisodesJson from '../src/data/podcastArchiveEpisodes.json';
 import { pickTranscriptLink } from '../src/utils/transcriptParse';
+import { htmlToText, noteChapters, pscChapters, type Chapter } from '../src/utils/episodeInfo';
 
 export interface PodcastSource {
   id: string; name: string; publisher?: string; feedUrl: string;
@@ -35,6 +36,9 @@ export interface PodcastEpisode {
   durationSeconds?: number; imageUrl?: string;
   /** SRT/WebVTT link from <podcast:transcript>, when the feed publishes one (clean-show clock). */
   transcriptUrl?: string;
+  /** Full show notes (plain text) and chapters. Served only by /api/podcast/episode-info, never in the guide. */
+  notes?: string;
+  chapters?: Chapter[];
 }
 export type PodcastStatus = 'ok' | 'degraded' | 'error';
 export interface PodcastState {
@@ -135,8 +139,12 @@ export function buildState(source: PodcastSource, parts: { head: string; items: 
     if (!/^https:\/\//i.test(url)) { rejected.push({ id, reason: 'audio URL is not HTTPS' }); continue; }
     if (!(type.toLowerCase().startsWith('audio/') || AUDIO_EXT.test(url))) { rejected.push({ id, reason: `enclosure is not audio (${type || 'no type'})` }); continue; }
     if (!title) { rejected.push({ id, reason: 'missing title' }); continue; }
-    eps.push({ guid, title, description: stripTags(decodeXml(tag(block, 'description') ?? tag(block, 'itunes:summary') ?? '')).slice(0, 280), publishedAt: pub, url,
-      durationSeconds: parseDuration(tag(block, 'itunes:duration')), imageUrl: attr(block, 'itunes:image', 'href'), transcriptUrl: pickTranscriptLink(block) });
+    const durationSeconds = parseDuration(tag(block, 'itunes:duration'));
+    const notes = ['content:encoded', 'description', 'itunes:summary'].map((n) => htmlToText(tag(block, n) ?? '')).reduce((a, b) => (b.length > a.length ? b : a), '');
+    const inline = pscChapters(block, durationSeconds);
+    const chapters = inline.length ? inline : noteChapters(notes, durationSeconds);
+    eps.push({ guid, title, notes, ...(chapters.length ? { chapters } : {}), description: stripTags(decodeXml(tag(block, 'description') ?? tag(block, 'itunes:summary') ?? '')).slice(0, 280), publishedAt: pub, url,
+      durationSeconds, imageUrl: attr(block, 'itunes:image', 'href'), transcriptUrl: pickTranscriptLink(block) });
     if (eps.length >= limit) break;
   }
   if (eps.length === 0) return { ...base, status: 'error', feedTitle, imageUrl, episodes: [], rejected, error: 'no playable episodes in the newest items' };
@@ -147,9 +155,9 @@ export function buildState(source: PodcastSource, parts: { head: string; items: 
     ...(ascending ? { error: 'feed lists oldest episodes first; the newest episodes may be missing' } : {}) };
 }
 
-/** Real publish date as shown in the guide cell. UTC so server and every viewer agree. */
+/** Real publish date as shown in the guide cell. Denver day, so server and every viewer agree. */
 export function formatPublished(ms: number): string {
-  return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Denver' });
 }
 export interface Staleness { stale: boolean; newestAt: number; ageDays: number; thresholdDays: number }
 /** Is the feed inactive? Judged only by the newest episode's real publish date (never by when we last fetched). */
@@ -250,6 +258,7 @@ export async function findEpisodeByUrl(url: string, waitMs = FIRST_LOAD_WAIT_MS 
   }
   return null;
 }
+export const isStarterCopy = (st: PodcastState): boolean => isSeed(st);
 /** Starts (or joins) the feed refresh and resolves when it is done. Used by the Listen Alerts index so it builds from fresh feeds. */
 export function ensurePodcastFeeds(now: Date = new Date()): Promise<void> { return ensureFresh(now); }
 export function podcastStates(): PodcastState[] { return PODCAST_SOURCES.filter((s) => s.enabled).map((s) => cache.get(s.id)).filter(Boolean) as PodcastState[]; }
