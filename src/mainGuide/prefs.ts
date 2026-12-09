@@ -1,6 +1,9 @@
 // Small saved-in-this-browser preferences shared by Main Guide View and the Discover mini guide.
 // Storage can be missing or throw; every read falls back to "nothing saved" and every write is best-effort.
-export type GuideTab = 'live-tv' | 'cable-tv' | 'classic-tv';
+/** Every guide the original TV Guide offers (server guide ids). */
+export const GUIDE_TAB_IDS = ['live-tv', 'cable-tv', 'classic-tv', 'movies-classics-vault', 'old-british-tv', 'science-documentaries', 'audio-podcasts', 'ajn-archive-special-feeds'] as const;
+export type GuideTab = typeof GUIDE_TAB_IDS[number];
+export const isGuideTab = (v: unknown): v is GuideTab => typeof v === 'string' && (GUIDE_TAB_IDS as readonly string[]).includes(v);
 export const FAV_GROUP = '★ Favorites';
 const FAV_KEY = 'ajn.mainGuide.favs.v1';
 const LAST_KEY = 'ajn.mainGuide.last.v1';
@@ -26,7 +29,7 @@ export function readLast(): LastView | null {
   try {
     const raw = localStorage.getItem(LAST_KEY); if (!raw) return null;
     const p = JSON.parse(raw) as Partial<LastView>;
-    if ((p.tab === 'live-tv' || p.tab === 'cable-tv' || p.tab === 'classic-tv' || p.tab === 'pages') && typeof p.group === 'string') return { tab: p.tab, group: p.group };
+    if ((isGuideTab(p.tab) || p.tab === 'pages') && typeof p.group === 'string') return { tab: p.tab, group: p.group };
   } catch { /* unreadable: open normally */ }
   return null;
 }

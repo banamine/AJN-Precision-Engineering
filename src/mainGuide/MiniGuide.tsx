@@ -2,6 +2,8 @@
 // Expand opens the Main Guide View; Close folds it to a one-line bar (remembered in this browser).
 // Same data and same tuning rules as the Main Guide View (loadSchedule -> buildRows -> tuneIn); nothing is invented:
 // a channel with no schedule shows no times.
+import { ChannelIcon } from './ChannelIcon';
+import { WallsStrip } from './WallsStrip';
 import { useEffect, useMemo, useState } from 'react';
 import { Tv, Maximize2, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import type { Destination, NowPlayingMedia, PlayProgramCallback, ScheduleChannel } from '../types';
@@ -121,7 +123,7 @@ export default function MiniGuide({ onNavigate, onPlayProgram, nowPlaying = null
               <button type="button" onClick={() => tune(row)} aria-label={`Play ${row.parsed.clean}${cell ? `: ${cell.title}` : ''}`}
                 className={`flex w-full min-w-0 items-center gap-2.5 rounded-xl border px-2 py-1.5 ${playing && next && !live ? 'pr-[4.5rem]' : 'pr-10'} text-left hover:border-[#f3c15a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f3c15a] ${playing ? 'border-[#f3c15a] bg-[#212842]' : 'border-transparent bg-[#1b2136]'}`}>
                 <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#0b0e18] text-[11px] font-bold text-[#f3c15a]">
-                  {row.channel.logo ? <img src={row.channel.logo} alt="" loading="lazy" className="h-full w-full object-contain" /> : row.parsed.initials}
+                  <ChannelIcon channel={row.channel} initials={row.parsed.initials} className="h-full w-full object-contain" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
@@ -155,6 +157,7 @@ export default function MiniGuide({ onNavigate, onPlayProgram, nowPlaying = null
         )}
       </div>
 
+      <WallsStrip onNavigate={onNavigate} className="mx-2 mb-1 !rounded-lg" />
       <nav aria-label="Quick menu" className="flex flex-wrap gap-1.5 border-t border-[#3a3f55] px-3 py-2">
         {SHORTCUTS.map((s) => <button key={s.dest} type="button" className={chip} onClick={() => onNavigate(s.dest)}>{s.label}</button>)}
       </nav>

@@ -1,0 +1,16 @@
+import { wallForChannel } from './WallsStrip';
+import { iconCandidates } from './ChannelIcon';
+import { WALL_STATIONS } from '../walls/stations';
+import { GUIDE_TAB_IDS } from './prefs';
+const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1); } };
+eq(wallForChannel('old-british-tv', 'Comedy'), 'british-tv', 'british');
+eq(wallForChannel('classic-tv', 'Westerns'), 'classic-tv', 'classic');
+eq(wallForChannel('cable-tv', 'Retro Mix'), 'retro-tv', 'retro');
+eq(wallForChannel('cable-tv', 'News'), null, 'none');
+eq(GUIDE_TAB_IDS.length, 8, '8 guides');
+eq(WALL_STATIONS.length, 7, '7 walls');
+const base = { id: 'c', guideId: 'g', name: 'Westerns', mediaType: 'video', programs: [] } as never;
+eq(iconCandidates(base), [], 'no art for plain channel');
+eq(iconCandidates({ ...(base as object), logo: 'http://x/a.png' } as never), [], 'http logo rejected');
+eq(iconCandidates({ ...(base as object), name: 'War Room', logo: 'https://x/a.png' } as never).length, 2, 'logo + ajn art');
+console.log('walls tests OK');

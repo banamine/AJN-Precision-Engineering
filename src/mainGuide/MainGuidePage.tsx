@@ -19,7 +19,9 @@ import {
 } from './model';
 import { clampPipPos } from '../utils/avSyncPip';
 import { setReturnToGuide } from './returnFlag';
-import { FAV_GROUP, favId, readFavs, readLast, toggleFav, writeLast } from './prefs';
+import { FAV_GROUP, GUIDE_TAB_IDS, favId, isGuideTab, readFavs, readLast, toggleFav, writeLast, type GuideTab } from './prefs';
+import { ChannelIcon } from './ChannelIcon';
+import { WallsStrip, openWall, wallForChannel } from './WallsStrip';
 import './mainGuide.css';
 
 interface Props {
@@ -29,9 +31,11 @@ interface Props {
   active?: boolean;
 }
 
-type TabId = 'live-tv' | 'cable-tv' | 'classic-tv' | 'pages';
+type TabId = GuideTab | 'pages';
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'live-tv', label: 'Live TV' }, { id: 'cable-tv', label: 'Cable TV' }, { id: 'classic-tv', label: 'Classic TV' }, { id: 'pages', label: 'AJN Pages' },
+  { id: 'live-tv', label: 'Live TV' }, { id: 'cable-tv', label: 'Cable TV' }, { id: 'classic-tv', label: 'Classic TV' },
+  { id: 'movies-classics-vault', label: 'Movies' }, { id: 'old-british-tv', label: 'British TV' }, { id: 'science-documentaries', label: 'Documentaries' },
+  { id: 'audio-podcasts', label: 'Audio & Podcasts' }, { id: 'ajn-archive-special-feeds', label: 'AJN Feeds' }, { id: 'pages', label: 'AJN Pages' },
 ];
 const PAGE_LINKS: { dest: Destination; label: string; text: string }[] = [
   { dest: 'on-air', label: 'On Air', text: 'Daily podcasts and live radio as a broadcast frame' },
@@ -48,7 +52,7 @@ function readStart(): StartPin | null {
   try {
     const raw = localStorage.getItem(START_KEY); if (!raw) return null;
     const p = JSON.parse(raw) as Partial<StartPin>;
-    if ((p.tab === 'live-tv' || p.tab === 'cable-tv' || p.tab === 'classic-tv') && typeof p.channelId === 'string' && typeof p.name === 'string') return { tab: p.tab, channelId: p.channelId, name: p.name };
+    if (isGuideTab(p.tab) && typeof p.channelId === 'string' && typeof p.name === 'string') return { tab: p.tab, channelId: p.channelId, name: p.name };
   } catch { /* unreadable pin: start normally */ }
   return null;
 }
@@ -105,7 +109,7 @@ function ChannelCell({ row, fav, onFav }: { row: GuideRowModel; fav: boolean; on
     <div className="mg-chan" role="rowheader">
       <button type="button" className={`mg-star${fav ? ' is-on' : ''}`} aria-pressed={fav} aria-label={fav ? `Remove ${row.parsed.clean} from favorites` : `Add ${row.parsed.clean} to favorites`} title={fav ? 'Favorite. Click to remove' : 'Add to favorites'} onClick={onFav}>{fav ? '★' : '☆'}</button>
       <div className="mg-chan-top">
-        <div className="mg-logo" aria-hidden="true">{row.channel.logo ? <img src={row.channel.logo} alt="" loading="lazy" /> : row.parsed.initials}</div>
+        <div className="mg-logo" aria-hidden="true"><ChannelIcon channel={row.channel} initials={row.parsed.initials} /></div>
         <div className="mg-name">{row.parsed.clean}</div>
       </div>
       <Badges row={row} />
@@ -288,7 +292,7 @@ export default function MainGuidePage({ onSelectProgram, onNavigate, nowPlaying,
   // Read from the loaded schedule of the channel that is playing; absent when that guide is not loaded (never invented).
   const nextUp = useMemo(() => {
     if (!nowPlaying?.channelId) return null;
-    for (const t of ['cable-tv', 'classic-tv', 'live-tv'] as PlainTab[]) {
+    for (const t of GUIDE_TAB_IDS as readonly PlainTab[]) {
       const ld = loads[t];
       if (ld?.status !== 'ready') continue;
       const row = buildRows(t, ld.channels, nowMs).find((r) => r.channel.id === nowPlaying.channelId);
@@ -599,6 +603,8 @@ export default function MainGuidePage({ onSelectProgram, onNavigate, nowPlaying,
         </div>
       )}
 
+      <WallsStrip onNavigate={onNavigate} className="mt-3" />
+
       {drawer && (
         <div className="mg-backdrop" role="dialog" aria-modal="true" aria-label="Program details" onClick={closeDetails}>
           <aside className="mg-drawer" onClick={(e) => e.stopPropagation()}>
@@ -607,6 +613,7 @@ export default function MainGuidePage({ onSelectProgram, onNavigate, nowPlaying,
             <div className="mg-cmeta">{drawer.row.parsed.clean}{drawer.cell ? ` · ${formatRange(drawer.cell.startMin, drawer.cell.endMin)}` : ''}</div>
             <button type="button" className={`mg-btn${isFav(drawer.row) ? ' is-on' : ''}`} aria-pressed={isFav(drawer.row)} onClick={() => flipFav(drawer.row)}>{isFav(drawer.row) ? '★ Favorite channel' : '☆ Add channel to favorites'}</button>
             {(drawer.cell?.program.description || drawer.row.channel.programs[0]?.description) && <p style={{ margin: 0 }}>{drawer.cell?.program.description ?? drawer.row.channel.programs[0]?.description}</p>}
+            {(() => { const w = wallForChannel(drawer.row.channel.guideId ?? tab, drawer.row.parsed.clean); return w ? <button type="button" className="mg-btn" onClick={() => openWall(w, onNavigate)}>Watch on wall</button> : null; })()}
             {drawer.row.kind === 'AJN LOOP' && <div className="mg-note-box">AJN replay schedule, not the original air time.</div>}
             {drawer.row.kind === 'LIVE' && <div className="mg-note-box">Live stream with no fixed program schedule.</div>}
             {drawer.cell && drawer.cell.slots.length > 1 && (

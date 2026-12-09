@@ -159,3 +159,4 @@ html[data-mg-pip="open"] #persistent-player [data-testid="caption-overlay"]{bott
 .mg-phone .mg-star{display:none}
 .mg-pip-chan{order:3;margin-left:auto;display:flex;gap:4px;flex-shrink:0}
 .mg-pip-chan .mg-btn{padding:3px 8px;font-size:11px;min-height:30px}
+
