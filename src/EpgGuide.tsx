@@ -258,6 +258,9 @@ export function EpgProgramBlock({
           />
         )}
         <span className="relative z-10 truncate font-semibold text-neutral-100 group-hover:text-white">{displayProgramTitle}</span>
+        {typeof program.metadata?.countryBadge === "string" && (
+          <span data-testid="epg-country-badge" className="relative z-10 shrink-0 rounded border border-neutral-600 px-1 text-[9px] uppercase text-neutral-300">{program.metadata.countryBadge}</span>
+        )}
       </span>
       {program.description && width >= DESCRIPTION_MIN_BLOCK_PX && (
         <span className="relative z-10 truncate text-xs md:text-[10px] text-neutral-400">{program.description}</span>

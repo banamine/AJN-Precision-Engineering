@@ -6,6 +6,7 @@ export const OLD_BRITISH_TV_GUIDE_ID = 'old-british-tv';
 export interface OldBritishTvItem {
   id: string; channelId: string; identifier: string; file: string; title: string; series: string;
   year: string | null; bytes: number; durationSeconds: number; thumb: string | null;
+  badge?: string; description?: string;
 }
 export interface OldBritishTvManifest {
   schema: string; source: string;
@@ -27,12 +28,13 @@ export function buildOldBritishTvChannels(manifest: OldBritishTvManifest): Sched
       const base = `/download/${row.identifier}/`;
       return {
         id: row.id, guideId: OLD_BRITISH_TV_GUIDE_ID, channelId: channel.id,
-        title: row.title, description: row.series,
+        title: row.title, description: row.description || row.series,
         mediaType: 'video', archivePath, mediaUrl: archivePath,
         assetId: normalizeAssetIdentity({ externalId: row.id, programId: row.id, mediaUrl: archivePath }),
         sourceId: normalizeSourceIdentity({ channelId: channel.id, url: base, protocol: 'direct_archive' }),
         sourceClass: 'archive_org', isArchivedSource: true, startTime: 0, endTime: 0,
         metadata: {
+          countryBadge: row.badge || undefined,
           externalId: row.id, manifestId: row.id, archiveIdentifier: row.identifier, series: row.series,
           year: row.year ?? undefined, bytes: row.bytes, durationSeconds: row.durationSeconds,
           thumbnailUrl: row.thumb ? `/api/archive/proxy?path=${encodeURIComponent(encodePath(row.identifier, row.thumb))}` : null,

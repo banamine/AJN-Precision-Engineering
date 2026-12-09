@@ -35,7 +35,7 @@ def fetch(i):
 # (channel id, name, description) in display order; first matching rule wins.
 CHANNELS = [
     ('obt-actor-clips', 'Victoria Shalet Clips', 'Scenes, adverts and interviews'),
-    ('obt-adverts', 'British TV Adverts & Breaks', 'UK commercial breaks and idents, 1980s-90s'),
+    ('obt-adverts', 'British TV Commercials', 'UK commercial breaks and idents, 1980s-90s'),
     ('obt-soaps', 'British Soaps', 'Neighbours, Home & Away, Brookside, Doctors and more'),
     ('obt-childrens', "British Children's TV", "Children's and family series"),
     ('obt-gameshows', 'British Game & Variety Shows', 'Supermarket Sweep, The Generation Game, Noel\'s House Party'),

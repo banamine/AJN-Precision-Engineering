@@ -31,7 +31,7 @@ import { seriesChannels, seriesBasePrograms } from './collections/series-channel
 import { DEATH_VALLEY_CHANNEL_ID, DEATH_VALLEY_CHANNEL_NAME, WESTERN_GROUP, deathValleyBaseProgram } from './collections/western-death-valley';
 import { getNovaCanonicalPrograms } from './src/services/producers/novaProducer';
 import { applyShowSources, toProgram as showSourceProgram, type ShowSourcesManifest } from './src/services/producers/showSourcesProducer';
-import { buildOldBritishTvChannels, OLD_BRITISH_TV_GUIDE_ID, type OldBritishTvManifest } from './src/services/producers/oldBritishTvProducer';
+import { OLD_BRITISH_TV_GUIDE_ID } from './src/services/producers/oldBritishTvProducer';
 import { buildMoviesClassicsPrograms, resolveMoviesClassicsManifest } from './src/services/producers/moviesClassicsProducer';
 import moviesClassicsManifest from './src/data/moviesClassicsManifest.json';
 import { normalizeChannelIdentity, normalizeProgramIdentity, normalizeSourceIdentity, normalizeAssetIdentity, sanitizeIdentityUrl } from './src/utils/epgIdentity';
@@ -1087,14 +1087,12 @@ async function getScheduleForGuideRaw(guideId='cable-tv',movieNow?:Date):Promise
       mediaType:'video',
       group:'Movies',
        programs:layoutBalancedMovieSchedule(programs,100,movieNow??new Date()),
-    },...await getExtraChannels(guideId,movieNow??new Date())];
+    },...(await import('./server/jimboMovies')).jimboMovieChannels(movieNow??new Date()),...await getExtraChannels(guideId,movieNow??new Date())];
   }
   if(guideId===OLD_BRITISH_TV_GUIDE_ID){
     // Real Archive durations; a deterministic daily rotation (same module as Movies) so each channel
     // fills the 24h day and moves on to the next episodes tomorrow.
-    const mod:any=await import('./src/data/oldBritishTvManifest.json');
-    const day=movieNow??new Date();
-    return buildOldBritishTvChannels((mod.default??mod) as OldBritishTvManifest).map(ch=>({...ch,programs:layoutRotatingDailySchedule(ch.programs,30,day)}));
+    return (await import('./server/britishTv')).britishTvChannels(movieNow??new Date());
   }
   if(guideId==='science-documentaries'){
     const programs=getCanonicalPrograms().filter((program)=>program.guideId===guideId && program.channelId==='nova-wonders');

@@ -1,5 +1,6 @@
 import { bufferGaugeMetadata } from "../utils/bufferGauge";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import JimboMovieNotesPanel from '../movies/JimboMovieNotesPanel';
 import { PlayCircle, Heart, Bookmark } from "lucide-react";
 import { RUSH_PRELUDE_PROGRAM, RUSH_PROGRAM, resolveRushNext, rushProgramDate, upNextLabel, type RushNext } from "../utils/rushNext";
 import { loadRushSettings, markRushPreludeSeenToday, RUSH_SETTINGS_EVENT } from "../utils/rushSettings";
@@ -705,6 +706,7 @@ export function PlayerView({ nowPlaying, onSelectProgram, onProgress, onNavigate
         </div>
       )}
       {!archiveMusicOn && <FullShowStatus />}
+      <JimboMovieNotesPanel mediaRef={nowPlaying.archivePath ?? nowPlaying.src} />
       {stationTheme && <StationBanner theme={stationTheme} title={nowPlaying.title} subtitle={nowPlaying.subtitle} />}
       {!archiveMusicOn && onToggleFavorite && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

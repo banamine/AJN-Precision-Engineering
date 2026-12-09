@@ -20,6 +20,8 @@ import nker150Manifest from '../src/data/nker150Manifest.json';
 import { shouldExposeNker150Record } from './nker150Rights';
 import { catalogRecords, isCatalogRecord } from './library/catalogRecords';
 import { extraLibraryRecords } from './library/extraLibraryRecords';
+import { jimboLibraryRecords } from './jimboMovies';
+import { jimboTvLibraryRecords } from './britishTv';
 import { musicAlbumRecords } from './library/musicAlbumRecords';
 export { groupLibraryResults, findLibrarySeries };
 export type { LibrarySeries };
@@ -202,7 +204,7 @@ function nker150Records(): IndexRecord[] {
     availability: 'verified',
   }));
 }
-function allRecords(): IndexRecord[] { return mergeRecords([...searchItems, ...[...guideItems.values()].flat(), ...nker150Records(), ...(catalogRecordsEnabled ? [...catalogRecords(), ...musicAlbumRecords()] : []), ...(extraLibraryEnabled ? extraLibraryRecords() : [])]); }
+function allRecords(): IndexRecord[] { return mergeRecords([...searchItems, ...[...guideItems.values()].flat(), ...nker150Records(), ...(catalogRecordsEnabled ? [...catalogRecords(), ...musicAlbumRecords(), ...jimboLibraryRecords(), ...jimboTvLibraryRecords()] : []), ...(extraLibraryEnabled ? extraLibraryRecords() : [])]); }
 const visible = (r: IndexRecord) => { const a = availability(r); return a !== 'unavailable' && a !== 'unsupported' && !!r.path; };
 function librarySearchFields(r: {
   title?: string; episodeTitle?: string; description?: string; identifier?: string; sourceFile?: string;
