@@ -1,11 +1,12 @@
-/* HEARINGS WALL. One YouTube clip on screen at a time; barn doors swap it for the next (same engine as the Music Wall).
- * Reads public/hearings_wall.json (made offline by tools/hearings-wall/resolve.py). No made-up clips: if the file is
+/* NEWS DESK (was the Hearings wall; station id stays 'hearings'). One YouTube clip on screen at a time; barn doors swap it for the next (same engine as the Music Wall).
+ * Reads /api/news-desk (new clips + verified live channels), merged with public/hearings_wall.json (made offline by tools/hearings-wall/resolve.py). No made-up clips: if the file is
  * missing or empty the page says so. A clip that will not play is skipped AND shown in the log with the reason. */
+import TransportRockers from '../barn-doors/TransportRockers';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadHearings } from './data';
 import { filterClips, filtersActive, NO_FILTERS, outletCounts, topicCounts, type Filters } from './filters';
 import { hearingOrder, loadRecent, newestOrder, recordPlay } from './picker';
-import { topicOf } from './topic';
+import { topicOfClip } from './topic';
 import type { HearingClip, HearingsLoad, LengthFilter, PlayMode } from './types';
 import { readKiosk } from '../music-wall/kiosk';
 import { HoldLockButton } from '../music-wall/ShieldControls';
@@ -180,13 +181,14 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
   useEffect(() => () => window.clearTimeout(qTimer.current), []);
 
   const start = () => { if (!currentId) { const f = order[0]; if (f) playClip(f); } else if (status === 'paused') doors.resume(); else doors.pause(); };
+  const stop = () => { failsRef.current = 0; doors.stop(); setCurrentId(null); setStatus('ready'); setPlayerError(null); };
   const toggleOutlet = (o: string) => setFilters((f) => { const n = new Set(f.offOutlets); if (n.has(o)) n.delete(o); else n.add(o); return { ...f, offOutlets: n }; });
   const setLength = (length: LengthFilter) => setFilters((f) => ({ ...f, length }));
 
-  if (!wall) return <p role="status" className="text-sm text-neutral-400">Loading hearing clips…</p>;
+  if (!wall) return <p role="status" className="text-sm text-neutral-400">Loading the news desk…</p>;
   if (wall.error) return (
     <section className="rounded-xl border border-neutral-800 bg-neutral-950 p-5">
-      <h1 className="text-lg font-semibold text-neutral-100">HEARINGS</h1>
+      <h1 className="text-lg font-semibold text-neutral-100">NEWS DESK</h1>
       <p role="alert" className="mt-2 text-sm text-amber-300">{wall.error}</p>
     </section>
   );
@@ -195,10 +197,10 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
   const chip = (on: boolean) => `rounded-md border px-2 py-1 text-xs ${on ? 'border-[var(--ajn-accent)] text-neutral-100' : 'border-neutral-700 text-neutral-500 line-through hover:text-neutral-300'}`;
   const pill = (on: boolean) => `rounded-md border px-2 py-1 text-xs ${on ? 'border-[var(--ajn-accent)] text-neutral-100' : 'border-neutral-700 text-neutral-400 hover:text-neutral-200'}`;
   return (
-    <WallShell label="Hearings wall" stageTestId="hearings-wall-player"
+    <WallShell label="News desk" stageTestId="hearings-wall-player"
       header={<>
-              <h1 className="text-lg font-semibold text-neutral-100">HEARINGS</h1>
-              <span className="text-xs text-neutral-500">{visible.length} clips{newest ? ` · newest ${fmtDate(newest)}` : ''}</span>
+              <h1 className="text-lg font-semibold text-neutral-100">NEWS DESK</h1>
+              <span className="text-xs text-neutral-500">{visible.length} items{newest ? ` · newest ${fmtDate(newest)}` : ''}</span>
               <div className="ml-auto flex items-center gap-1" role="group" aria-label="Play order">
                 {(['shuffle', 'newest'] as const).map((m) => (
                   <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className={pill(mode === m)}>
@@ -210,13 +212,11 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
                 </span>
               </div>
       </>}
-      frames={{ refA: doors.frameA, refB: doors.frameB, front: doors.front, src: frameSrc, title: 'Hearings wall player' }}
+      frames={{ refA: doors.frameA, refB: doors.frameB, front: doors.front, src: frameSrc, title: 'News desk player' }}
       doorsClosed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} plateTitle={plateTitle} locked={locked}
       transport={<>
               <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-              <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">
-                {!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}
-              </button>
+              <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} />
               <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
               <button type="button" onClick={toggleSound} aria-pressed={soundOn} className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300">Door sound {soundOn ? 'on' : 'off'}</button>
               <HoldLockButton locked={locked} onToggle={() => setLocked((v) => !v)} />
@@ -225,7 +225,7 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
       </>}
       fsTransport={<>
                 <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-                <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">{!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}</button>
+                <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} size="sm" />
                 <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
       </>}
       notes={<>
@@ -233,7 +233,9 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
               return <p className="text-xs text-neutral-400" data-testid="hearings-wall-strip">{[pos > 0 ? `Clip ${pos} of ${order.length}` : 'Now playing', current.outlet, current.live ? 'LIVE' : `${m}:${sec}`, mode === 'shuffle' ? 'Shuffle' : 'Newest first'].join(' · ')}</p>; })()}
             {diag !== 'players: both ready' && <p className="text-[11px] text-neutral-600" data-testid="hearings-wall-diag">{diag}</p>}
             {playerError && <p role="alert" className="text-sm text-amber-300">{playerError}</p>}
-            {!visible.length && <p role="status" className="text-sm text-amber-300">No clips match these filters. Open the queue tab and turn an outlet or topic back on.</p>}
+            {!visible.length && <p role="status" className="text-sm text-amber-300">No clips match these filters. Open the queue tab and clear the filters.</p>}
+            {wall.notice && <p role="status" className="text-sm text-amber-300">{wall.notice}</p>}
+            {!!wall.offline?.length && <p className="text-[11px] text-neutral-600">Live channels not playing right now: {wall.offline.map((o) => o.channel).join(', ')}.</p>}
             {wall.skipped > 0 && <p className="text-[11px] text-neutral-600">{wall.skipped} rows in hearings_wall.json were ignored (bad id, over 12 minutes, or not embeddable).</p>}
       </>}
       side={<>
@@ -241,7 +243,8 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
               <p className="text-sm uppercase tracking-wider text-neutral-400">Now playing</p>
               <p className="mt-1 break-words text-2xl font-bold leading-tight text-neutral-100 sm:text-3xl">{current ? current.outlet : 'Press Start'}</p>
               {current && <p className="mt-2 break-words text-base text-neutral-200 sm:text-lg">{current.title}</p>}
-              {current && <p className="mt-2 text-sm text-neutral-400">{[topicOf(current.title), fmtDate(current.published), current.short ? 'Short' : '', current.live ? 'LIVE' : ''].filter(Boolean).join(' · ')}</p>}
+              {current && <p className="mt-2 text-sm text-neutral-400">{[topicOfClip(current), current.region === 'CA' ? 'Canada' : current.region === 'US' ? 'United States' : '', fmtDate(current.published), current.short ? 'Short' : '', current.live ? 'LIVE' : ''].filter(Boolean).join(' · ')}</p>}
+              {current?.live && <p className="mt-1 text-xs text-neutral-500">{[current.viewers ? `${current.viewers} at last check` : '', current.verified ? `checked ${current.verified}` : '', current.note ?? ''].filter(Boolean).join(' · ')}</p>}
               {upNext.length > 0 && (
                 <div className="mt-4 border-t border-neutral-800 pt-3">
                   <p className="text-sm uppercase tracking-wider text-neutral-500">Up next</p>
@@ -273,6 +276,12 @@ export default function HearingsWallPage({ stopExistingPlayback }: { stopExistin
             className={`flex h-full min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-l-xl border border-r-0 border-neutral-800 bg-neutral-950/90 p-3 shadow-2xl backdrop-blur-md transition-[visibility] duration-200 ${qOpen ? 'visible' : 'invisible'}`}>
             <input type="search" value={filters.query} onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))} placeholder="Search outlet or title…" aria-label="Search clips"
               className="w-full rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-500" />
+            <div role="group" aria-label="Section" className="flex flex-wrap gap-1">
+              {([['All', 'All'], ['live', 'Live now'], ['hearing', 'Hearings'], ['clip', 'News clips']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={filters.section === k} onClick={() => setFilters((f) => ({ ...f, section: k }))} className={pill(filters.section === k)}>{l}</button>)}
+            </div>
+            <div role="group" aria-label="Country" className="flex flex-wrap gap-1">
+              {([['All', 'Both countries'], ['US', 'United States'], ['CA', 'Canada']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={filters.region === k} onClick={() => setFilters((f) => ({ ...f, region: k }))} className={pill(filters.region === k)}>{l}</button>)}
+            </div>
             <div role="group" aria-label="Length" className="flex gap-1">
               {([['all', 'All'], ['clips', 'Clips'], ['shorts', 'Shorts']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={filters.length === k} onClick={() => setLength(k)} className={pill(filters.length === k)}>{l}</button>)}
             </div>

@@ -5,6 +5,7 @@ import type {
 } from "express";
 import { YOUTUBE_REGISTRY } from "../../src/youtube/registry";
 import { resolveYoutubeChannelLatest } from "./resolve";
+import { registerNewsDesk } from "../newsDesk";
 import { isAllowedYoutubeUrl, parseYoutubePlaylistId } from "../../src/youtube/validate";
 import type { YoutubeFailure, YoutubePlaylistResolveResponse } from "../../src/youtube/types";
 
@@ -168,4 +169,6 @@ export function registerYoutubeRoutes(app: Express, options: YoutubeRouteOptions
     const result = await resolvePlaylistOembed(playlistId, options.fetchImpl ?? fetch, options.now ?? Date.now);
     return res.status(200).json(result);
   });
+
+  registerNewsDesk(app, options.fetchImpl as never);
 }

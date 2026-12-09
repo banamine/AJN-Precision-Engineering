@@ -1,0 +1,512 @@
+{
+ "_note": "Edit and redeploy. live[] is the verified live list (from the live-news CSV, checked on the date shown); the server re-checks each id on every refresh. clipOutlets[] are read through their public YouTube feeds.",
+ "clipOutlets": [
+  {
+   "name": "CNN",
+   "channelId": "UCupvZG-5ko_eiXAupbDfxWw",
+   "region": "US"
+  },
+  {
+   "name": "TIME",
+   "channelId": "UCpxdGwLq63mkJUk242X2-jw",
+   "region": "US"
+  },
+  {
+   "name": "USA Today",
+   "channelId": "UCP6HGa63sBC7-KHtkme-p-g",
+   "region": "US"
+  },
+  {
+   "name": "ABC News",
+   "channelId": "UCBi2mrWuNuyYy4gbM6fU18Q",
+   "region": "US"
+  },
+  {
+   "name": "Agenda Free TV",
+   "channelId": "UClJtyMSnpVHyNpmqc2WJjVQ",
+   "region": "US"
+  },
+  {
+   "name": "New York Post",
+   "channelId": "UCNWsXxEbKkKXOYzw-SwaXoA",
+   "region": "US"
+  },
+  {
+   "name": "DRM News",
+   "channelId": "UCrrXvYmau-9oMA6XJKZS2fQ",
+   "region": "US"
+  },
+  {
+   "name": "CBS News",
+   "channelId": "UC-SJ6nODDmufqBzPBwCvYvQ",
+   "region": "US"
+  },
+  {
+   "name": "Forbes Breaking News",
+   "channelId": "UCmh7afBz-uWwOSSNTqUBAhg",
+   "region": "US"
+  },
+  {
+   "name": "Yahoo Finance",
+   "channelId": "UCEAZeUIeJs0IjQiqTCdVSIg",
+   "region": "US"
+  },
+  {
+   "name": "MS NOW",
+   "channelId": "UCaXkIU1QidjPwiAYu6GcHjg",
+   "region": "US"
+  },
+  {
+   "name": "CBC News",
+   "channelId": "UCuFFtHWoLl5fauMMD5Ww2jA",
+   "region": "CA"
+  },
+  {
+   "name": "Fox News",
+   "channelId": "UCXIJgqnII2ZOINSWNOGFThA",
+   "region": "US"
+  }
+ ],
+ "live": [
+  {
+   "tier": "National 24/7",
+   "region": "CA",
+   "channel": "CBC News",
+   "channelId": "UCuFFtHWoLl5fauMMD5Ww2jA",
+   "videoId": "5vfaDsMhCF4",
+   "title": "LIVE: Latest breaking news and analysis for Dec 8 | CBC News Live",
+   "viewers": "118 watching",
+   "note": "CBC News Network feed",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "ABC News",
+   "channelId": "UCBi2mrWuNuyYy4gbM6fU18Q",
+   "videoId": "KQhNZQ_Uag8",
+   "title": "LIVE: ABC News Live - 24/7 news context and analysis",
+   "viewers": "1,065 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "CBN News",
+   "channelId": "UCYI_ychRnL7sJrG6PUSBpQA",
+   "videoId": "OviZBygJBOQ",
+   "title": "LIVE NOW: CBN News - Because Truth Matters®",
+   "viewers": "22 watching",
+   "note": "Christian-perspective news",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "CNN",
+   "channelId": "UCupvZG-5ko_eiXAupbDfxWw",
+   "videoId": "GotlA1KKWoo",
+   "title": "CNN Headlines: 24/7 Live News",
+   "viewers": "1,047 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "Fox News",
+   "channelId": "UCXIJgqnII2ZOINSWNOGFThA",
+   "videoId": "wcY4K5CNVx4",
+   "title": "WATCH LIVE: Fox News' All-American Christmas tree",
+   "viewers": null,
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "LiveNOW from FOX",
+   "channelId": "UCJg9wBPyKMNA5sRDnvzmkdg",
+   "videoId": "C96oohpWBGw",
+   "title": "LIVE NEWS: LiveNOW FOX 24/7 LIVE STREAM",
+   "viewers": "872 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "News Nation",
+   "channelId": "UCsNdeLwEZf86swPD3qJJ7Dw",
+   "videoId": "t66hAMpt9nw",
+   "title": "News Nation LIVE TV: PM Modi | Akhilesh Yadav | Rahul Gandhi | UP Election 2027 | Women Reservation",
+   "viewers": "29 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "Newsmax",
+   "channelId": "UCx6h-dWzJ5NpAlja1YsApdg",
+   "videoId": "YecuAH1RcFA",
+   "title": "NEWSMAX2 LIVE | Real News for Real People",
+   "viewers": "1,062 watching",
+   "note": "Opinion-leaning",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National business news",
+   "region": "US",
+   "channel": "Bloomberg Television",
+   "channelId": "UCIALMKvObZNtJ6AmdCLP7Lg",
+   "videoId": "QB5BNdBFujE",
+   "title": "Bloomberg Business News Live",
+   "viewers": "6,222 watching",
+   "note": "Business/finance news",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National business news",
+   "region": "US",
+   "channel": "CNBC",
+   "channelId": "UCvJJ_dzjViJCoLf5uKUTwoA",
+   "videoId": "9NyxcX3rhQs",
+   "title": "LIVE: CNBC Marathon - Documentaries and deep dives 24/7",
+   "viewers": "21 watching",
+   "note": "Business/finance news",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National business news",
+   "region": "US",
+   "channel": "Schwab Network",
+   "channelId": "UCqoSrYgusd8ZddtMoWhjHYA",
+   "videoId": "Sj1NLE3MRI8",
+   "title": "🚨Watch Schwab Network LIVE 🚨",
+   "viewers": "112 watching",
+   "note": "Business/finance news",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National business news",
+   "region": "US",
+   "channel": "Yahoo Finance",
+   "channelId": "UCEAZeUIeJs0IjQiqTCdVSIg",
+   "videoId": "KQp-e_XQnDE",
+   "title": "Yahoo Finance 24/7 Stream: Daily Market Coverage & more",
+   "viewers": "312 watching",
+   "note": "Business/finance news",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National commentary",
+   "region": "US",
+   "channel": "The Young Turks",
+   "channelId": "UC1yBKRuGpC1tSM73A0ZjYjQ",
+   "videoId": "2TY-Vp5IDAE",
+   "title": "LIVE: TYT News & Politics",
+   "viewers": "49 watching",
+   "note": "Political commentary",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Regional",
+   "region": "CA",
+   "channel": "CBC News Alberta",
+   "channelId": "UCn9JnDto9d2-nn4lvJE3Iqw",
+   "videoId": "ncgbz1TdPK0",
+   "title": "CBC Edmonton | LIVE",
+   "viewers": "5 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Regional",
+   "region": "CA",
+   "channel": "CBC News Alberta",
+   "channelId": "UCn9JnDto9d2-nn4lvJE3Iqw",
+   "videoId": "GXan5ROsd08",
+   "title": "CBC Calgary | LIVE",
+   "viewers": "11 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Regional",
+   "region": "CA",
+   "channel": "CBC News North",
+   "channelId": "UCpzH4FR5BRq5L_CejdDrW2A",
+   "videoId": "KK-o-idbQho",
+   "title": "CBC News LIVE: North",
+   "viewers": null,
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Regional",
+   "region": "CA",
+   "channel": "CBC News Ottawa",
+   "channelId": "UCvCiVXDFG7Pf9Z-XEPk5tqQ",
+   "videoId": "vapwNrS802k",
+   "title": "CBC News LIVE: Ottawa",
+   "viewers": "26 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Regional",
+   "region": "CA",
+   "channel": "CBC News Toronto",
+   "channelId": "UCFsB6ruUukbK9KYuPIRFH7Q",
+   "videoId": "XnKMRk7RLz8",
+   "title": "CBC News LIVE: Toronto",
+   "viewers": "35 watching",
+   "note": null,
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "6abc Philadelphia",
+   "channelId": "UCw77677G3EAODp61b0izs7w",
+   "videoId": "sNi1KbGCJ3o",
+   "title": "LIVE: 6abc Philadelphia",
+   "viewers": "95 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "ABC 7 Chicago",
+   "channelId": "UC_vFLohxs5PkAxlk7Y6jEtw",
+   "videoId": "sj2cWegO1OU",
+   "title": "LIVE UPDATES: 2 arrested 1 at large after police chase robbery suspects to suburban outlet mall",
+   "viewers": "88 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "ABC7",
+   "channelId": "UCVxBA3Cbu3pm8w8gEIoMEog",
+   "videoId": "s3iVFJoxrYc",
+   "title": "LIVE: ABC7 Eyewitness News",
+   "viewers": "188 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "ABC7 News Bay Area",
+   "channelId": "UCYUbNjkuE4lsr2v1Id2O1oA",
+   "videoId": "YUJl2vWNsWU",
+   "title": "LIVE: ABC7 News",
+   "viewers": "208 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "Eyewitness News ABC7NY",
+   "channelId": "UCrlIS7z20CnVaCrMvdkig_g",
+   "videoId": "VrhYz4CL70I",
+   "title": "LIVE: ABC 7 New York Eyewitness News",
+   "viewers": "1,313 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 10 Phoenix",
+   "channelId": "UCNjfNLnQYbjBEvnS8KFuyGQ",
+   "videoId": "ShuBcJKNbl4",
+   "title": "🔴LIVE: 24/7 WEBCAMS around the world | FOX 10 Phoenix",
+   "viewers": "34 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 11 Los Angeles",
+   "channelId": "UCHfF8wFnipMeDpJf8OmMxDg",
+   "videoId": "8u8pQ_uLGjo",
+   "title": "LIVE NEWS: FOX LOCAL Los Angeles 24/7 Live Stream",
+   "viewers": "72 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 13 Seattle",
+   "channelId": "UC5bKZHg4PzURMOWcvanl6nA",
+   "videoId": "BZ2eIuu0m_k",
+   "title": "LIVE NEWS: FOX LOCAL Seattle 24/7 Live Stream",
+   "viewers": "4 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 32 Chicago",
+   "channelId": "UCFmofUYwZd1Ibf_O3PF71jg",
+   "videoId": "E2gGh3BEhEA",
+   "title": "LIVE NEWS: FOX LOCAL Chicago 24/7 Live Stream",
+   "viewers": "20 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 4 Dallas-Fort Worth",
+   "channelId": "UCruQg25yVBppUWjza8AlyZA",
+   "videoId": "HkfKsRa9qnE",
+   "title": "LIVE NEWS: FOX LOCAL Dallas 24/7 Live Stream",
+   "viewers": "114 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 5 Atlanta",
+   "channelId": "UCjHWv2DU5-HLpogAAr386DQ",
+   "videoId": "egVaFAi74cI",
+   "title": "LIVE NEWS: FOX LOCAL Atlanta 24/7 Live Stream",
+   "viewers": "100 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX 5 New York",
+   "channelId": "UCIjSUWHWp6KohfnR5OQTXnQ",
+   "videoId": "VGnFLdQW39A",
+   "title": "🔴 24/7 NYC Live Cam | Times Square skyline streets more",
+   "viewers": "120 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "FOX6 News Milwaukee",
+   "channelId": "UCzHN-FjWDMsgfGPvRq7oy-Q",
+   "videoId": "DwrIZbw5oig",
+   "title": "LIVE NEWS: FOX LOCAL Milwaukee 24/7 Live Stream",
+   "viewers": "37 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "KOMO News",
+   "channelId": "UC__2_0RJ8XnHt2angfw6S1Q",
+   "videoId": "PqMc7WOBVJs",
+   "title": "LIVE: KOMO 4 News",
+   "viewers": "15 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "KSBY News",
+   "channelId": "UChIlR_Uhv1366IAxT1ORbTA",
+   "videoId": "SCtNUWVU9BM",
+   "title": "KSBY Live News and Weather",
+   "viewers": "8 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "NBC10 Philadelphia",
+   "channelId": "UCD158fKWVgwCkOooKEoJ1kw",
+   "videoId": "SDIgu9pkcMA",
+   "title": "LIVE: NBC10 Philadelphia News 24/7 Streaming Channel",
+   "viewers": "74 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "Tampa Bay 28",
+   "channelId": "UCK0UUsCjtMRNtS3BPh1Yc4w",
+   "videoId": "MJKuobL_VjM",
+   "title": "LIVE | Tampa Bay 28+ News 24/7",
+   "viewers": "11 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "Local station",
+   "region": "US",
+   "channel": "WTVR CBS 6",
+   "channelId": "UC9ha3sh4YTCSK83dH6OlWTw",
+   "videoId": "6UMOP-jWXjY",
+   "title": "LIVE: WTVR CBS 6 News 24/7 Local News Weather & Breaking News",
+   "viewers": "2 watching",
+   "note": "Local newscasts; may show holding slate between shows",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "CBS News",
+   "channelId": "UC8p1vwvWtl6T73JiExfWs1g",
+   "videoId": "cKcPzUlBzvw",
+   "title": "LIVE: Breaking News and Top Stories on CBS News 24/7",
+   "viewers": "344 watching",
+   "note": "stream restarted in the last 14 days",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "NBC News",
+   "channelId": "UCeY0bbntWzzVIaj2z3QigXg",
+   "videoId": "4badlWVugoY",
+   "title": "LIVE: NBC News NOW",
+   "viewers": "739 watching",
+   "note": "stream restarted in the last 14 days",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "Real America's Voice",
+   "channelId": "UCMGZ8pfQHgZ6Yj0-92PMENg",
+   "videoId": "yVnQYyCD7oQ",
+   "title": "GOP RUSHES LAME-DUCK PRIORITIES AU CANCELS CONSERVATIVE SPEECH | THE EARLY BIRD",
+   "viewers": null,
+   "note": "stream restarted in the last 14 days",
+   "verified": "2026-12-09"
+  },
+  {
+   "tier": "National 24/7",
+   "region": "US",
+   "channel": "Reuters",
+   "channelId": "UChqUTb7kYRX8-EiaN3XFrSQ",
+   "videoId": "E70zGWSlIdU",
+   "title": "LIVE: Hezbollah supporters protest against Lebanese government in Beirut",
+   "viewers": "42 watching",
+   "note": "stream restarted in the last 14 days",
+   "verified": "2026-12-09"
+  }
+ ]
+}

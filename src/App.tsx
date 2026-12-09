@@ -104,6 +104,15 @@ function getDestinationFromHash(): Destination {
     case 'classic-tv':
     case 'classictv':
     case 'tc-classics': return 'classic-tv';
+    case 'british-tv':
+    case 'britishtv':
+    case 'british': return 'british-tv';
+    case 'canadian-tv':
+    case 'canadiantv':
+    case 'canadian': return 'canadian-tv';
+    case 'tucker-tv':
+    case 'tuckertv':
+    case 'tucker': return 'tucker-tv';
     case 'retro-tv':
     case 'retrotv':
     case 'retro': return 'retro-tv';
@@ -412,7 +421,7 @@ export default function App() {
     <ToastProvider>
     <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
       <Navigation radioOpen={radioTopOpen} onToggleRadio={() => setRadioTopOpen((v) => !v)} currentDestination={destination} onNavigate={navigateTo} onOpenStartGuide={openStartGuide} onOpenInfo={openInfo} nowPlaying={nowPlaying} onPlayProgram={handlePlayProgram} suggestions={suggestCandidates} onSearch={(q) => { recordSearch(q); setExternalSearch((prev) => ({ q, n: prev.n + 1 })); navigateTo('search'); }} />
-      <main id="canonical-main-viewport" className={`flex-1 w-full ${(destination === 'on-air' || destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'retro-tv' || destination === 'main-guide') ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : (destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'retro-tv' || destination === 'main-guide') ? 'px-3 sm:px-4 pt-3' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','music-wall','hearings','classic-tv','retro-tv','main-guide','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
+      <main id="canonical-main-viewport" className={`flex-1 w-full ${(destination === 'on-air' || destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'retro-tv' || destination === 'british-tv' || destination === 'canadian-tv' || destination === 'tucker-tv' || destination === 'main-guide') ? 'max-w-none' : 'max-w-7xl'} mx-auto ${destination === 'on-air' ? 'px-2 pt-2' : (destination === 'music-wall' || destination === 'hearings' || destination === 'classic-tv' || destination === 'retro-tv' || destination === 'british-tv' || destination === 'canadian-tv' || destination === 'tucker-tv' || destination === 'main-guide') ? 'px-3 sm:px-4 pt-3' : 'px-3 sm:px-6 lg:px-8 pt-4 sm:pt-8'} ${destination === 'player' ? 'ajn-player-main' : (['radio','home','shows','today','library','search','news','news-cube','weather','on-air','desk','music-wall','hearings','classic-tv','retro-tv','british-tv','main-guide','history','watch-later','tv-guide'].includes(destination)) ? `ajn-screen-main${nowPlaying ? ' ajn-has-dock' : ''}` : nowPlaying ? 'pb-[18rem] md:pb-[12rem]' : 'pb-44 md:pb-32'}`}>
         {destination === 'home' && (
           <div key="view-home" className="view-fade-in w-full ajn-scroll-region" data-testid="scroll-region">
             <HomeView

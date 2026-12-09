@@ -34,6 +34,13 @@ def parse_playlist(title):
     show = re.sub(r'\s+', ' ', show).strip(' -|:,')
     return (show or t), season
 
+def tidy_show(show):
+    """Optional ('tidy_titles': true in the sources file): playlist names like 'Bognor starring David Horovoitch (1981-82)' -> 'Bognor'."""
+    t = re.split(r'\s+starring\b', show, flags=re.I)[0]
+    t = re.sub(r'\s*\((?:19|20)\d{2}(?:\s*[-\u2013/]\s*\d{1,4})?\)', '', t)
+    t = re.sub(r'\s+(?:19|20)\d{2}$', '', t)
+    return re.sub(r'\s+', ' ', t).strip(' -|:,') or show
+
 def episode_ok(e, min_sec):
     """(keep, reason). Cheap checks on a flat playlist entry."""
     vid = e.get('id') or ''
@@ -79,6 +86,9 @@ def selftest():
     check('drops TV panel show', parse_playlist("What's My Line TV panel show"), ("What's My Line", None))
     check('empty brackets removed', parse_playlist('Bonanza (Season 2)'), ('Bonanza', 2))
     check('keeps TV in a title', parse_playlist('Matinee TV Theater | Season 4')[0], 'Matinee TV Theater')
+    check('tidy starring', tidy_show('Bognor starring David Horovoitch (1981-82)'), 'Bognor')
+    check('tidy year', tidy_show('Gazette (1968)'), 'Gazette')
+    check('tidy keeps plain', tidy_show('Hadleigh'), 'Hadleigh')
     check('good episode', episode_ok({'id': 'aaaaaaaaaaa', 'title': 'Ep 1', 'duration': 1500}, 120), (True, ''))
     check('unknown duration kept', episode_ok({'id': 'aaaaaaaaaaa', 'title': 'Ep 1'}, 120), (True, ''))
     check('too short dropped', episode_ok({'id': 'aaaaaaaaaaa', 'title': 'Trailer', 'duration': 60}, 120), (False, 'too short'))
@@ -159,6 +169,7 @@ def main():
                 eps, _ = listing(purl, 5 if a.limit else 0, f'playlist "{ptitle}"')
                 if not eps: continue
                 show, season = parse_playlist(ptitle)
+                if cfg.get('tidy_titles'): show = tidy_show(show)
                 plist_lines.append((name, ptitle, show, season, len(eps)))
                 take(name, show, season, ptitle, pid, eps)
         elif kind == 'playlist':

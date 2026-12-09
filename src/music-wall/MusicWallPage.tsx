@@ -1,6 +1,7 @@
 /* MUSIC WALL. Two YouTube players with barn-door transitions, queue, search, genre tabs, shuffle/in-order.
  * Reads public/music_wall.json (made offline by tools/music-wall/resolve.py). No fake songs: if the file is
  * missing the page says so. Unplayable videos are skipped and logged, never silently replaced. */
+import TransportRockers from '../barn-doors/TransportRockers';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWall } from './data';
 import { readKiosk } from './kiosk';
@@ -213,6 +214,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
   useEffect(() => { if (qOpen) nowRow.current?.scrollIntoView({ block: 'nearest' }); }, [qOpen]);
 
   const start = () => { if (!currentId) { const f = order[0]; if (f) playTrack(f); } else if (status === 'paused') doors.resume(); else doors.pause(); };
+  const stop = () => { failsRef.current = 0; doors.stop(); setCurrentId(null); setStatus('ready'); setPlayerError(null); };
 
   if (!wall) return <p role="status" className="text-sm text-neutral-400">Loading music list…</p>;
   if (wall.error) return (
@@ -244,9 +246,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
       doorsClosed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} plateTitle={plateTitle} locked={locked}
       transport={<>
               <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-              <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">
-                {!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}
-              </button>
+              <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} />
               <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
               <button type="button" onClick={toggleSound} aria-pressed={soundOn} className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300">Door sound {soundOn ? 'on' : 'off'}</button>
               <HoldLockButton locked={locked} onToggle={() => setLocked((v) => !v)} />
@@ -255,7 +255,7 @@ export default function MusicWallPage({ stopExistingPlayback }: { stopExistingPl
       </>}
       fsTransport={<>
                 <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-                <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">{!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}</button>
+                <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} size="sm" />
                 <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
       </>}
       notes={<>

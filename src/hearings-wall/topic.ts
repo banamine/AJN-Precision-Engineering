@@ -18,3 +18,10 @@ export function topicOf(title: string): string {
   return OTHER_TOPIC;
 }
 export const TOPIC_NAMES: string[] = [...RULES.map(([n]) => n), OTHER_TOPIC];
+
+/** The drawer's topic for a clip: live channels use their tier, other-news clips one label, hearings the title rules. */
+export function topicOfClip(c: { title: string; section?: string; tier?: string }): string {
+  if (c.section === 'live') return c.tier ?? 'Live';
+  if (c.section === 'clip') return 'News clips';
+  return topicOf(c.title);
+}

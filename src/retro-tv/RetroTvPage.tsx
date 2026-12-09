@@ -3,6 +3,7 @@
  * Pick a decade (1950s to 2010s) and a category in the drawer; the channel plays its clips in a shuffled order.
  * Reads public/retro_tv.json (made by tools/retro-tv/from_csv.py). No made-up clips: if the file is missing or empty the page says so.
  * A clip that will not play is skipped AND shown in the log with the reason. */
+import TransportRockers from '../barn-doors/TransportRockers';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadRetroTv } from './data';
 import { shuffled } from './order';
@@ -147,6 +148,7 @@ export default function RetroTvPage({ stopExistingPlayback }: { stopExistingPlay
   const upNext = cd ? (idx >= 0 ? cd.order.slice(idx + 1, idx + 4) : startId ? [startId] : []).map((i) => cd.byId.get(i)).filter((e): e is RetroClip => !!e) : [];
 
   const start = () => { if (!currentId) { if (startId) playClip(startId); } else if (status === 'paused') doors.resume(); else doors.pause(); };
+  const stop = () => { failsRef.current = 0; doors.stop(); setCurrentId(null); setStatus('ready'); setPlayerError(null); };
   // pick a decade / category: before anything has played it only changes the plate; while playing it goes through the doors at once
   const pick = (d: DecadeId, k: KindId) => {
     const dec = decades.find((x) => x.id === d); const ch = dec?.channels.find((c) => c.kind === k) ?? dec?.channels[0]; if (!dec || !ch) return;
@@ -176,7 +178,7 @@ export default function RetroTvPage({ stopExistingPlayback }: { stopExistingPlay
       doorsClosed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} plateTitle={plateTitle} locked={locked}
       transport={<>
         <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className={btn}>Prev</button>
-        <button type="button" onClick={start} disabled={!canPlay} data-testid="retro-start" className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">{!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}</button>
+        <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} playTestId="retro-start" />
         <button type="button" onClick={() => step(1, false)} disabled={!canPlay} data-testid="retro-next" className={btn}>Next</button>
         <button type="button" onClick={() => stepDecade(-1)} disabled={decades.length < 2} data-testid="retro-decade-prev" className={btn}>◂ Decade</button>
         <button type="button" onClick={() => stepDecade(1)} disabled={decades.length < 2} data-testid="retro-decade-next" className={btn}>Decade ▸</button>
@@ -186,7 +188,7 @@ export default function RetroTvPage({ stopExistingPlayback }: { stopExistingPlay
       </>}
       fsTransport={<>
         <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className={btn}>Prev</button>
-        <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">{!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}</button>
+        <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} size="sm" />
         <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className={btn}>Next</button>
       </>}
       notes={<>

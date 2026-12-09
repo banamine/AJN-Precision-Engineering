@@ -1,0 +1,5 @@
+{
+  "min_sec": 120,
+  "skip_playlist_regex": "^(favorites|liked videos|watch later|popular uploads|trailers?|promos?)$",
+  "sources": [ { "name": "Canadian TV", "url": "https://www.youtube.com/@BizarreTelevisionChannel" } ]
+}

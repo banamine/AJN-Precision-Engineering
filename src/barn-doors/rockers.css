@@ -1,0 +1,14 @@
+/* Cockpit rocker switches for the wall transport (PLAY / PAUSE / STOP). Pure CSS tilt, no images. */
+.rk-panel{display:inline-flex;gap:.5rem;padding:.4rem .5rem;border-radius:.75rem;background:linear-gradient(145deg,#23272d,#181a1e);border:1px solid #101216;box-shadow:inset 0 1px 2px rgba(255,255,255,.08),0 4px 14px rgba(0,0,0,.55)}
+.rk-bezel{--rk:#10b981;--rk-dim:#0d461c;--rk-dimtxt:#1f6b37;position:relative;display:flex;width:3.6rem;height:3.4rem;padding:.2rem;border-radius:.5rem;background:#101215;box-shadow:inset 0 3px 8px rgba(0,0,0,.9),0 1px 1px rgba(255,255,255,.06);perspective:260px;cursor:pointer;border:0;font:inherit;-webkit-tap-highlight-color:transparent}
+.rk-bezel--play{--rk:#10b981;--rk-dim:#0a3a19;--rk-dimtxt:#1f7a40}
+.rk-bezel--pause{--rk:#f59e0b;--rk-dim:#4a2600;--rk-dimtxt:#8a5a14}
+.rk-bezel--stop{--rk:#ef4444;--rk-dim:#4a0a0a;--rk-dimtxt:#9a3a3a}
+.rk-bezel:disabled{cursor:not-allowed;opacity:.45}
+.rk-bezel:focus-visible{outline:2px solid var(--ajn-accent,#f59e0b);outline-offset:2px}
+.rk-cap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;border-radius:.35rem;border:1px solid rgba(255,255,255,.08);color:var(--rk-dimtxt);background:linear-gradient(to bottom,var(--rk-dim),#120d0a);transform:rotateX(14deg);transform-origin:50% 50%;transition:transform .15s ease,box-shadow .2s ease,background .2s ease,color .2s ease;box-shadow:0 4px 8px rgba(0,0,0,.65),inset 0 1px 1px rgba(255,255,255,.18)}
+.rk-bezel[aria-checked="true"] .rk-cap{transform:rotateX(-14deg);color:#fff;background:linear-gradient(to bottom,color-mix(in srgb,var(--rk) 100%,#fff 12%),color-mix(in srgb,var(--rk) 80%,#000));box-shadow:0 0 16px color-mix(in srgb,var(--rk) 65%,transparent),inset 0 1px 3px rgba(255,255,255,.4);text-shadow:0 0 6px rgba(255,255,255,.7)}
+.rk-sym{font-size:1.05rem;line-height:1}
+.rk-lbl{font-size:.58rem;font-weight:700;letter-spacing:.06em;line-height:1}
+.rk-panel--sm .rk-bezel{width:3rem;height:2.9rem}
+@media (prefers-reduced-motion:reduce){.rk-cap{transition:none}}

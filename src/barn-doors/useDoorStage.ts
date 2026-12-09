@@ -189,5 +189,13 @@ export function useDoorStage(opts: DoorStageOptions, enabled = true) {
   const pause = useCallback(() => { try { players.current[S.current.front]?.pauseVideo(); } catch { /* gone */ } }, []);
   const resume = useCallback(() => { try { players.current[S.current.front]?.playVideo(); } catch { /* gone */ } }, []);
 
-  return { frameA, frameB, ready, phase, front, closed, error, setupError, startNow, startBehind, go, pause, resume };
+  /** STOP: cancel any door move, stop both players, shut the doors and go back to the idle (Start screen) state */
+  const stop = useCallback(() => {
+    timers.current.forEach((x) => window.clearTimeout(x)); timers.current = [];
+    (['A', 'B'] as Key[]).forEach((k) => { try { players.current[k]?.stopVideo(); } catch { /* gone */ } });
+    ctx.current = null; S.current.leadFired = false; S.current.swapping = false;
+    setError(null); setClosed(true); setPhase('IDLE');
+  }, [setPhase]);
+
+  return { frameA, frameB, ready, phase, front, closed, error, setupError, startNow, startBehind, go, pause, resume, stop };
 }

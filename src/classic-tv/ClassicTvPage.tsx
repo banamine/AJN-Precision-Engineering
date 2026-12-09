@@ -2,8 +2,9 @@
  * src/barn-doors/wallTemplate.ts). Show by show, in order: pick a show, it plays season 1 episode 1 onward and carries on into the
  * next show when it runs out. Reads public/tc_classics.json (made offline by tools/classic-tv/resolve.py). No made-up episodes:
  * if the file is missing or empty the page says so. An episode that will not play is skipped AND shown in the log with the reason. */
+import TransportRockers from '../barn-doors/TransportRockers';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadTcClassics } from './data';
+import { loadTcFile } from './data';
 import { EMPTY_PROGRESS, loadProgress, recordEpisode, saveProgress, showByShowOrder, startEpisodeId, startShow, type TcProgress } from './order';
 import type { TcEpisode, TcLoad, TcShow } from './types';
 import ShowsDrawer from './ShowsDrawer';
@@ -22,7 +23,15 @@ const NO_SHOWS: TcShow[] = [];
 const label = (e: TcEpisode) => `${e.showTitle} – ${e.title}`;
 const fmtDur = (s: number) => { if (!s) return ''; const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`; };
 
-export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPlayback?: () => void }) {
+/** Which list this page plays. CLASSIC TV and BRITISH TV are the same page on two lists: own file, own title, own remembered place. */
+export interface TcVariant { file: string; tool: string; title: string; progressKey: string }
+export const CLASSIC_VARIANT: TcVariant = { file: 'tc_classics.json', tool: 'tools/classic-tv/resolve.py', title: 'Classic TV', progressKey: 'ajn.classicTv.progress' };
+export const BRITISH_VARIANT: TcVariant = { file: 'british_tv.json', tool: 'tools/classic-tv/resolve.py with tools/classic-tv/sources_british.json', title: 'British TV', progressKey: 'ajn.britishTv.progress' };
+
+export const CANADIAN_VARIANT: TcVariant = { file: 'canadian_tv.json', tool: 'tools/classic-tv/resolve.py with tools/classic-tv/sources_canadian.json', title: 'Canadian TV', progressKey: 'ajn.canadianTv.progress' };
+export const TUCKER_VARIANT: TcVariant = { file: 'tucker_tv.json', tool: 'the Tucker playlist CSV', title: 'Tucker', progressKey: 'ajn.tuckerTv.progress' };
+
+export default function ClassicTvPage({ stopExistingPlayback, variant = CLASSIC_VARIANT }: { stopExistingPlayback?: () => void; variant?: TcVariant }) {
   const [wall, setWall] = useState<TcLoad | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'playing' | 'paused' | 'buffering' | 'stopped'>('loading');
@@ -56,7 +65,7 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
   const qToggle = () => setQOpen((o) => !o);
   const [soundOn, toggleSound] = useDoorSoundPref();
   const progress = useRef<TcProgress>(EMPTY_PROGRESS);
-  useEffect(() => { progress.current = loadProgress(); }, []);
+  useEffect(() => { progress.current = loadProgress(variant.progressKey); }, [variant.progressKey]);
   const cb = useRef<{ lead: () => void; swapped: (t: DoorTarget) => void; backErr: (c: number, t: DoorTarget) => DoorTarget | null; frontErr: (c: number) => void; state: (n: number) => void }>({ lead: () => {}, swapped: () => {}, backErr: () => null, frontErr: () => {}, state: () => {} });
   const doors = useWallDoors({ soundOn, onLead: () => cb.current.lead(), onSwapped: (t) => cb.current.swapped(t), onBackError: (c, t) => cb.current.backErr(c, t), onFrontError: (c) => cb.current.frontErr(c), onState: (n) => cb.current.state(n) }, !!wall && !wall.error);
   const failsRef = useRef(0);
@@ -73,7 +82,7 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
   const frameSrc = useMemo(() => wallFrameSrc(firstVid, kiosk, window.location.origin), [firstVid, kiosk]);
 
   const addLog = useCallback((text: string) => setLog((l) => [{ at: new Date().toLocaleTimeString(), text }, ...l].slice(0, 10)), []);
-  useEffect(() => { let on = true; loadTcClassics().then((w) => { if (on) setWall(w); }); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; loadTcFile(variant.file, variant.tool).then((w) => { if (on) setWall(w); }); return () => { on = false; }; }, []);
 
   // where Start goes, and what the brass plate names before anything has played
   const startId = useMemo(() => { const s = startShow(shows, progress.current); return s ? startEpisodeId(s, progress.current) : null; }, [shows, wall]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -105,7 +114,7 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
   };
   const tooMany = () => {
     setStatus('stopped');
-    setPlayerError(`Stopped after ${WALL_MAX_FAILS_IN_A_ROW} unplayable episodes in a row. Check your connection, or re-run tools/classic-tv/resolve.py for a fresh list.`);
+    setPlayerError(`Stopped after ${WALL_MAX_FAILS_IN_A_ROW} unplayable episodes in a row. Check your connection, or re-run ${variant.tool} for a fresh list.`);
   };
 
   const handleError = useCallback((code: number) => {
@@ -133,7 +142,7 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
     lead: () => { setPlayed((n) => n + 1); step(1, true); },
     swapped: (t) => {
       const e = live.current.byId.get(t.id);
-      if (e) { progress.current = recordEpisode(progress.current, e.showId, e.vid); saveProgress(progress.current); }
+      if (e) { progress.current = recordEpisode(progress.current, e.showId, e.vid); saveProgress(progress.current, variant.progressKey); }
       setCurrentId(t.id); setPlateTitle('');
     },
     backErr: (code, t) => {
@@ -163,35 +172,34 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
   const currentShowIdx = current ? shows.findIndex((s) => s.id === current.showId) : -1;
 
   const start = () => { if (!currentId) { if (startId) playClip(startId); } else if (status === 'paused') doors.resume(); else doors.pause(); };
+  const stop = () => { failsRef.current = 0; doors.stop(); setCurrentId(null); setStatus('ready'); setPlayerError(null); };
   const playShow = (s: TcShow) => { const id = startEpisodeId(s, progress.current); if (id) playClip(id); };
   const nextShow = () => { const s = shows[(currentShowIdx + 1) % Math.max(1, shows.length)]; if (s) playShow(s); };
   const resumable = progress.current.byShow;
   // opened from a Shows link (#classic-tv?show=ID): open the drawer on that show, do not start it
   useEffect(() => { if (!wall || wall.error) return; const id = readShowParam(window.location.hash); if (id && wall.shows.some((x) => x.id === id)) { setDetailId(id); setQOpen(true); } }, [wall]);
 
-  if (!wall) return <p role="status" className="text-sm text-neutral-400">Loading Classic TV…</p>;
+  if (!wall) return <p role="status" className="text-sm text-neutral-400">Loading {variant.title}…</p>;
   if (wall.error) return (
     <section className="rounded-xl border border-neutral-800 bg-neutral-950 p-5">
-      <h1 className="text-lg font-semibold text-neutral-100">CLASSIC TV</h1>
+      <h1 className="text-lg font-semibold text-neutral-100">{variant.title.toUpperCase()}</h1>
       <p role="alert" className="mt-2 text-sm text-amber-300">{wall.error}</p>
     </section>
   );
 
   const epCount = order.length;
   return (
-    <WallShell label="Classic TV" stageTestId="classic-tv-player"
+    <WallShell label={variant.title} stageTestId="classic-tv-player"
       header={<>
-            <h1 className="text-lg font-semibold text-neutral-100">CLASSIC TV</h1>
+            <h1 className="text-lg font-semibold text-neutral-100">{variant.title.toUpperCase()}</h1>
             <span className="text-xs text-neutral-500">{shows.length} shows · {epCount} episodes</span>
             <span className="ml-auto min-[900px]:hidden"><button type="button" onClick={qToggle} aria-expanded={qOpen} aria-controls="ctv-drawer" className="ck-key ck-key--sm">SHOWS <span aria-hidden>{qOpen ? '▴' : '▾'}</span></button></span>
       </>}
-      frames={{ refA: doors.frameA, refB: doors.frameB, front: doors.front, src: frameSrc, title: 'Classic TV player' }}
+      frames={{ refA: doors.frameA, refB: doors.frameB, front: doors.front, src: frameSrc, title: `${variant.title} player` }}
       doorsClosed={doors.closed || (hasWall && !currentId && doors.phase === 'IDLE')} plateTitle={plateTitle} locked={locked}
       transport={<>
             <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-            <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">
-              {!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}
-            </button>
+            <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} />
             <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
             <button type="button" onClick={nextShow} disabled={!canPlay || !currentId || shows.length < 2} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next show</button>
             <button type="button" onClick={toggleSound} aria-pressed={soundOn} className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300">Door sound {soundOn ? 'on' : 'off'}</button>
@@ -201,14 +209,14 @@ export default function ClassicTvPage({ stopExistingPlayback }: { stopExistingPl
       </>}
       fsTransport={<>
                 <button type="button" onClick={() => step(-1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Prev</button>
-                <button type="button" onClick={start} disabled={!canPlay} className="rounded-md border border-[var(--ajn-accent)] px-4 py-1.5 text-sm font-semibold text-neutral-100 disabled:opacity-40">{!currentId ? 'Start' : status === 'paused' ? 'Play' : 'Pause'}</button>
+                <TransportRockers started={!!currentId} paused={status === 'paused'} canPlay={canPlay} onPlay={() => { if (!currentId || status === 'paused') start(); }} onPause={() => { if (currentId) start(); }} onStop={stop} size="sm" />
                 <button type="button" onClick={() => step(1, false)} disabled={!canPlay} className="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:opacity-40">Next</button>
       </>}
       notes={<>
           {current && <p className="text-xs text-neutral-400" data-testid="classic-tv-strip">{[current.seasonLabel, `Episode ${current.n} of ${current.seasonSize}`, fmtDur(current.dur), `Show ${currentShowIdx + 1} of ${shows.length}`].filter(Boolean).join(' · ')}</p>}
           {diag !== 'players: both ready' && <p className="text-[11px] text-neutral-600" data-testid="classic-tv-diag">{diag}</p>}
           {playerError && <p role="alert" className="text-sm text-amber-300">{playerError}</p>}
-          {wall.skipped > 0 && <p className="text-[11px] text-neutral-600">{wall.skipped} rows in tc_classics.json were ignored (bad id, duplicate, or not embeddable).</p>}
+          {wall.skipped > 0 && <p className="text-[11px] text-neutral-600">{wall.skipped} rows in {variant.file} were ignored (bad id, duplicate, or not embeddable).</p>}
       </>}
       side={<>
           <div className="rounded-lg border border-neutral-800 bg-neutral-950 p-4 text-center sm:p-5">

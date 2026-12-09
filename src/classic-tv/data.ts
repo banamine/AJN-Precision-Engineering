@@ -7,11 +7,11 @@ export const showIdFor = (source: string, title: string): string => `${slug(sour
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Parse the resolver output. Never invents episodes: bad rows are counted and dropped. Same show title in two places is merged. */
-export function parseTcJson(text: string): TcLoad {
+export function parseTcJson(text: string, file = 'tc_classics.json', tool = 'tools/classic-tv/resolve.py'): TcLoad {
   const none = (error: string): TcLoad => ({ shows: [], skipped: 0, built: null, error });
   let raw: unknown;
-  try { raw = JSON.parse(text); } catch { return none('tc_classics.json is missing or is not valid JSON (the server may have returned a web page instead). Run tools/classic-tv/resolve.py (see tools/classic-tv/README.md), then put tc_classics.json in public/.'); }
-  if (!isObj(raw) || !Array.isArray(raw.shows)) return none('tc_classics.json must look like {"shows": [...]}. Re-run tools/classic-tv/resolve.py.');
+  try { raw = JSON.parse(text); } catch { return none(`${file} is missing or is not valid JSON (the server may have returned a web page instead). Run ${tool}, then put ${file} in public/.`); }
+  if (!isObj(raw) || !Array.isArray(raw.shows)) return none(`${file} must look like {"shows": [...]}. Re-run ${tool}.`);
   const seen = new Set<string>();
   const byShow = new Map<string, { title: string; source: string; seasons: Map<string, { label: string; season: number | null; rows: Array<{ vid: string; title: string; dur: number }> }> }>();
   let skipped = 0;
@@ -50,16 +50,17 @@ export function parseTcJson(text: string): TcLoad {
   }
   shows.sort((a, b) => a.source.localeCompare(b.source) || a.title.localeCompare(b.title));
   const built = typeof raw.built === 'string' ? raw.built : null;
-  if (!shows.length) return { shows, skipped, built, error: 'tc_classics.json has no playable episodes yet. Run tools/classic-tv/resolve.py (see tools/classic-tv/README.md), then put tc_classics.json in public/ and rebuild.' };
+  if (!shows.length) return { shows, skipped, built, error: `${file} has no playable episodes yet. Run ${tool}, then put ${file} in public/ and rebuild.` };
   return { shows, skipped, built, error: null };
 }
 
-export async function loadTcClassics(): Promise<TcLoad> {
+export async function loadTcFile(file: string, tool: string): Promise<TcLoad> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}tc_classics.json`, { cache: 'no-cache' });
-    if (!res.ok) return { shows: [], skipped: 0, built: null, error: `tc_classics.json not found (HTTP ${res.status}). Put it in public/ and rebuild.` };
-    return parseTcJson(await res.text());
+    const res = await fetch(`${import.meta.env.BASE_URL}${file}`, { cache: 'no-cache' });
+    if (!res.ok) return { shows: [], skipped: 0, built: null, error: `${file} not found (HTTP ${res.status}). Put it in public/ and rebuild.` };
+    return parseTcJson(await res.text(), file, tool);
   } catch (e) {
-    return { shows: [], skipped: 0, built: null, error: `Could not load tc_classics.json: ${e instanceof Error ? e.message : String(e)}` };
+    return { shows: [], skipped: 0, built: null, error: `Could not load ${file}: ${e instanceof Error ? e.message : String(e)}` };
   }
 }
+export const loadTcClassics = (): Promise<TcLoad> => loadTcFile('tc_classics.json', 'tools/classic-tv/resolve.py');
