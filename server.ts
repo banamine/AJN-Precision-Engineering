@@ -6,6 +6,7 @@ import type { ScheduleChannel } from './src/types';
 import { pickOnNow, type HomeNowItem } from './server/homeNow';
 import { buildClassicLightSchedule } from './server/classicLightSchedule';
 import { buildAudioLightSchedule } from './server/audioLightSchedule';
+import { trimPodcastWindow } from './server/podcastShowLoop';
 import { searchClassicProgramTitles } from './server/classicScheduleSearch';
 import { localHourAt } from './server/scheduleWindow';
 import { LIBRARY_SOURCES, libraryFromChannels } from './server/library';
@@ -403,6 +404,7 @@ app.get('/api/schedule',async(req,res)=>{
     ?resolveMoviesClassicChannelAlias(requestedChannel)
     :requestedChannel;
    let all=visibleScheduleChannels(await cachedSchedule(guideId,movieNow));
+    if(guideId==='audio-podcasts')all=trimPodcastWindow(all,new Date(),req.query.tz);
     if(req.query.light==='1'&&guideId==='audio-podcasts'){
      try{
       const localHour=localHourAt(Date.now(),req.query.tz);

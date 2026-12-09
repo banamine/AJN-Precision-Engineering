@@ -80,8 +80,8 @@ const rows = P.buildPodcastChannels('audio-podcasts', NOW, layoutDailySchedule a
 const q = rows.find((r) => r.id === 'pod-quash')!;
 assert.equal(q.highlight, 'must-listen'); assert.ok(q.programs.length > 0); assert.equal(q.group, 'Podcast', 'every podcast sits under the Podcast chip, stale or not');
 assert.ok(q.programs.filter((p) => p.sourceClass === 'podcast_rss').every((p) => !String(p.mediaUrl).includes('/api/')), 'RSS episodes stay direct');
-const ia = q.programs.filter((p) => p.sourceClass === 'archive_org');
-assert.ok(ia.length > 0, 'Quash Archive back-catalog is on the channel');
+const ia = q.episodes!.filter((p) => p.sourceClass === 'archive_org');
+assert.ok(ia.length > 0, 'Quash Archive back-catalog stays pickable on the channel');
 assert.ok(ia.every((p) => String(p.mediaUrl).startsWith('/download/2015-music.-7z/Podcasts/The%20Quash/') && (p as any).archivePath === p.mediaUrl && (p as any).metadata.podcast === true && (p as any).metadata.durationSource === 'archive_metadata' && !(p as any).metadata.airedUtc), 'Archive episodes: encoded Archive path, duration from Archive, no invented air date');
 const iaAll = P.archivePrograms(quash, 'audio-podcasts'); assert.equal(iaAll.length, 36); assert.equal(new Set(iaAll.map((p) => p.id)).size, 36, 'unique ids');
 assert.deepEqual(P.archivePrograms(reg.find((s) => !s.archiveFolder)!, 'audio-podcasts'), [], 'sources without archiveFolder add nothing');

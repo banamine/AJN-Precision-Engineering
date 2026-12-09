@@ -6,6 +6,7 @@ import { cleanAjnDisplayTitle } from "../utils/ajnTitleNormalizer";
 import { stationLabel, type NumberedChannel } from "./channelIndex";
 import { mediaTypeFor, tuneIn } from "./liveTune";
 import { buildRundown, type Entry } from "./rundown";
+import { viewerZoneLabel } from "./programHours";
 
 export interface ChannelRundownProps {
   channel: ScheduleChannel | null;
@@ -89,6 +90,15 @@ export function ChannelRundown({
       undefined,
       bufferGaugeMetadata(prog.metadata),
     );
+  };
+
+  const playEpisode = (ep: Program) => onSelectProgram?.(
+    ep.archivePath || ep.mediaUrl, ep.title, displayChannelName, mediaTypeFor(ep, channel, guideId), channel.id, ep.guideId ?? guideId, ep.id,
+    ep.sourceId, ep.assetId, undefined, bufferGaugeMetadata(ep.metadata),
+  );
+  const episodeDate = (ep: Program) => {
+    const at = ep.metadata?.backCatalog ? NaN : Date.parse(String(ep.metadata?.airedUtc ?? ""));
+    return Number.isFinite(at) ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Archive";
   };
 
   const hasAnyEntries = rundown.past.length > 0 || rundown.now !== null || rundown.upcoming.length > 0;
@@ -193,7 +203,7 @@ export function ChannelRundown({
                         On Air Now
                       </span>
                       <span className="font-mono tabular-nums text-neutral-300">
-                        {rundown.now.start} – {rundown.now.end} (PT)
+                        {rundown.now.start} – {rundown.now.end} ({viewerZoneLabel()})
                       </span>
                       {rundown.now.seasonEpisode && (
                         <span
@@ -265,7 +275,7 @@ export function ChannelRundown({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span className="w-40 shrink-0 font-mono text-[11px] tabular-nums text-neutral-400">
-                        {entry.start} – {entry.end} (PT)
+                        {entry.start} – {entry.end} ({viewerZoneLabel()})
                       </span>
                       {entry.seasonEpisode && (
                         <span
@@ -307,7 +317,7 @@ export function ChannelRundown({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span className="w-40 shrink-0 font-mono text-[11px] tabular-nums text-neutral-400">
-                        {entry.start} – {entry.end} (PT)
+                        {entry.start} – {entry.end} ({viewerZoneLabel()})
                       </span>
                       {entry.seasonEpisode && (
                         <span
@@ -327,6 +337,26 @@ export function ChannelRundown({
                       className="shrink-0 rounded border border-neutral-800 px-2 py-0.5 text-[10px] text-neutral-300 hover:bg-neutral-800 cursor-pointer"
                     >
                       Replay
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {channel.episodes && channel.episodes.length > 0 && (
+            <section aria-label="All episodes">
+              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                All episodes ({channel.episodes.length})
+              </h4>
+              <div className="max-h-96 divide-y divide-neutral-800/80 overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-900/30">
+                {channel.episodes.map((ep) => (
+                  <div key={ep.id} data-testid="rundown-episode" className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="w-24 shrink-0 font-mono text-[11px] tabular-nums text-neutral-400">{episodeDate(ep)}</span>
+                      <span className="truncate text-neutral-100" title={ep.title}>{ep.title}</span>
+                    </div>
+                    <button type="button" onClick={() => playEpisode(ep)} className="shrink-0 cursor-pointer rounded border border-neutral-700 px-2.5 py-1 text-[11px] font-medium text-neutral-300 hover:bg-neutral-800 hover:text-white">
+                      Play
                     </button>
                   </div>
                 ))}

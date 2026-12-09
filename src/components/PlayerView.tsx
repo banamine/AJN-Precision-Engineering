@@ -197,7 +197,10 @@ export function PlayerView({ nowPlaying, onSelectProgram, onProgress, onNavigate
       const data = await res.json();
       const channels = Array.isArray(data.channels) ? data.channels : [];
       const channel = channels.find((c: any) => c.id === instance.channelId);
-      return Array.isArray(channel?.programs) ? channel.programs : [];
+      const programs: any[] = Array.isArray(channel?.programs) ? channel.programs : [];
+      // A podcast picked by hand may not be on air today: then its neighbours come from the show's full episode list.
+      const onAir = programs.some((p) => p.id === instance.programId || p.mediaUrl === instance.src);
+      return !onAir && Array.isArray(channel?.episodes) ? channel.episodes : programs;
     })();
     // A failed lookup is not cached: the advance retries it.
     promise.catch(() => { if (scheduleRef.current?.promise === promise) scheduleRef.current = null; });

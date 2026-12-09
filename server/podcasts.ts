@@ -7,7 +7,8 @@
  *  - Failure is explicit: wrong feed (title mismatch), no playable episodes, upstream error. The last good
  *    episode list is kept (status 'degraded'); an empty result is never cached as success. */
 import type { Program, ScheduleChannel } from '../src/types';
-import { layoutFreshFirstStack } from './podcastStack';
+import { layoutShowLoop, layoutNetworkWindow } from './podcastShowLoop';
+import seedJson from '../src/data/podcastSeed.json';
 import { safeFetch, anyPublicHost } from './safeFetch';
 import sourcesJson from '../src/data/podcastSources.json';
 import archiveEpisodesJson from '../src/data/podcastArchiveEpisodes.json';
@@ -221,7 +222,19 @@ async function refreshAll(now: Date): Promise<void> {
   const list = PODCAST_SOURCES.filter((s) => s.enabled); let i = 0;
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, list.length) }, async () => { while (i < list.length) await refreshPodcastSource(list[i++], now); }));
 }
+/* Starter copy shipped with the app, so a server that just woke has every channel filled while the live feeds are read.
+ * It is dated 1970 as "fetched" (so a refresh starts at once) and says what it is until a live read replaces it. */
+const SEED = seedJson as unknown as { takenAt: string; states: Record<string, Pick<PodcastState, 'feedTitle' | 'imageUrl' | 'episodes'>> };
+const isSeed = (st?: PodcastState) => !!st && st.fetchedAt === new Date(0).toISOString();
+function loadSeed(): void {
+  if (process.env.NODE_ENV === 'test' || fetchImplForTests) return;
+  for (const source of PODCAST_SOURCES) {
+    const s = SEED.states[source.id];
+    if (source.enabled && s?.episodes.length && !cache.has(source.id)) cache.set(source.id, { ...s, source, status: 'degraded', fetchedAt: new Date(0).toISOString(), rejected: [], error: `starter copy from ${SEED.takenAt.slice(0, 10)}, live feed not read yet` });
+  }
+}
 function ensureFresh(now: Date): Promise<void> {
+  loadSeed();
   const stale = PODCAST_SOURCES.some((s) => s.enabled && (!cache.get(s.id) || now.getTime() - Date.parse(cache.get(s.id)!.fetchedAt) > REFRESH_MS));
   if (stale && !inflight) inflight = refreshAll(now).finally(() => { inflight = null; });
   return inflight ?? Promise.resolve();
@@ -231,7 +244,7 @@ function ensureFresh(now: Date): Promise<void> {
 export async function findEpisodeByUrl(url: string, waitMs = FIRST_LOAD_WAIT_MS * 2): Promise<{ state: PodcastState; episode: PodcastEpisode } | null> {
   const look = () => { for (const st of cache.values()) { const episode = st.episodes.find((e) => e.url === url); if (episode) return { state: st, episode }; } return null; };
   const hit = look(); if (hit) return hit;
-  if (!PODCAST_SOURCES.filter((x) => x.enabled).every((x) => cache.get(x.id))) {
+  if (!PODCAST_SOURCES.filter((x) => x.enabled).every((x) => cache.get(x.id) && !isSeed(cache.get(x.id)))) {
     await Promise.race([ensureFresh(new Date()), new Promise((r) => setTimeout(r, waitMs))]);
     return look();
   }
@@ -251,7 +264,8 @@ export function buildPodcastChannels(guideId: string, now: Date, layout: (p: Pro
     if (!state) { out.push({ ...row, group: 'Podcast', programs: [], sourceStatus: 'loading', sourceError: 'loading podcast feed — refresh in a minute' }); continue; }
     if (!state.episodes.length) { out.push({ ...row, group: 'Podcast', programs: [], sourceStatus: 'upstream_error', sourceError: state.error ?? 'no playable episodes' }); continue; }
     out.push({ ...row, logo: smallArtwork(state.imageUrl), group: 'Podcast',
-      programs: layoutFreshFirstStack([...toPrograms(state, guideId, now), ...archivePrograms(source, guideId)], now, { defaultMinutes: 45 }),  // newest episode first, then older ones in date order; never a looping mix
+      programs: layoutShowLoop([...toPrograms(state, guideId, now), ...archivePrograms(source, guideId)], now, { defaultMinutes: 45 }),  // last 7 days on repeat, else the newest
+      episodes: [...toPrograms(state, guideId, now), ...archivePrograms(source, guideId)],  // every loaded episode, for picking by hand
       sourceStatus: stalenessOf(state, now)?.stale ? 'stale' : state.status === 'ok' ? 'ok' : 'partial',
       sourceError: [stalenessOf(state, now)?.stale ? `Feed inactive: last episode ${formatPublished(stalenessOf(state, now)!.newestAt)} (${stalenessOf(state, now)!.ageDays} days ago)` : '', state.error].filter(Boolean).join('; ') || undefined,
       rejected: state.rejected.length ? state.rejected : undefined });
@@ -267,7 +281,7 @@ export function buildPodcastChannels(guideId: string, now: Date, layout: (p: Pro
   }
   if (all.length) {
     out.push({ id: 'pod-network-247', guideId, name: 'AJN Podcasts 24/7 · Fresh first', mediaType: 'audio' as const, group: 'Podcast Network',
-      programs: layoutFreshFirstStack(all, now, { defaultMinutes: 45 }), sourceStatus: 'ok' } as ScheduleChannel);
+      programs: layoutNetworkWindow(all, now, { defaultMinutes: 45 }), sourceStatus: 'ok' } as ScheduleChannel);
   }
   return out;
 }

@@ -27,6 +27,7 @@ import {
   hourLabel,
   withLocalHours,
 } from "./guide/programHours";
+import { viewerZoneLabel } from "./guide/programHours";
 import { GuideSkeleton } from "./components/GuideSkeleton";
 import { AUDIO_ROW_HEIGHT_PX, buildHeightPrefixSums, computeRowWindow, ROW_HEIGHT_PX } from "./guide/virtualRows";
 import { ChannelRundown } from "./guide/ChannelRundown";
@@ -1678,7 +1679,7 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
         </div>
 
         <span className="mr-auto text-xs md:text-[11px] text-neutral-400">
-          {hourLabel(win.startHour)} – {hourLabel(win.endHour)} (PT) · follows the red line
+          {hourLabel(win.startHour)} – {hourLabel(win.endHour)} ({viewerZoneLabel()}) · follows the red line
         </span>
 
         {viewMode === "grid" && selectedDay === "today" && (

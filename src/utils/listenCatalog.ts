@@ -98,7 +98,7 @@ export function filterListenItems(items: readonly ListenItem[], query: string, g
 export const listenGenres = (items: readonly ListenItem[]): string[] => [...new Set(items.map((i) => i.genre))].sort((a, b) => a.localeCompare(b));
 
 interface SpokenProgram { id: string; title: string; mediaUrl?: string; description?: string; metadata?: { airedUtc?: string; podcast?: boolean; backCatalog?: boolean } }
-interface SpokenChannel { id: string; name: string; group?: string; logo?: string; sourceStatus?: string; sourceError?: string; programs?: SpokenProgram[] }
+interface SpokenChannel { id: string; name: string; group?: string; logo?: string; sourceStatus?: string; sourceError?: string; programs?: SpokenProgram[]; episodes?: SpokenProgram[] }
 const SPOKEN_GROUPS = new Set(['Podcast', 'Talk Radio', 'Old-Time Radio']);
 export interface SpokenCatalog { items: ListenItem[]; feedsDown: { name: string; reason: string }[] }
 /** Pure: the Podcasts bank from the server's Audio & Podcasts guide (live podcast feeds, talk radio, old-time radio).
@@ -111,7 +111,7 @@ export function buildSpokenItems(channels: readonly SpokenChannel[]): SpokenCata
     if (!ch.group || !SPOKEN_GROUPS.has(ch.group)) continue;
     // The schedule lists every airing, so one episode can appear many times. Keep the first airing of each audio file.
     const seenMedia = new Set<string>();
-    const progs = (ch.programs ?? []).filter((p) => {
+    const progs = (ch.episodes ?? ch.programs ?? []).filter((p) => {
       if (!p.mediaUrl || !p.title) return false;
       if (seenMedia.has(p.mediaUrl)) return false;
       seenMedia.add(p.mediaUrl);

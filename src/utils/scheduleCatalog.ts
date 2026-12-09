@@ -67,7 +67,7 @@ export async function loadFmPools(): Promise<SchedPool[]> {
 }
 
 interface SpokenProg { id: string; title: string; mediaUrl?: string; metadata?: { durationSeconds?: number; durationEstimated?: boolean; airedUtc?: string; backCatalog?: boolean } }
-interface SpokenCh { id: string; name: string; group?: string; programs?: SpokenProg[] }
+interface SpokenCh { id: string; name: string; group?: string; programs?: SpokenProg[]; episodes?: SpokenProg[] }
 const SPOKEN_POOL_GROUPS: { group: string; id: string; label: string }[] = [
   { group: 'Podcast', id: 'spoken-all-podcasts', label: 'All podcasts' },
   { group: 'Talk Radio', id: 'spoken-all-talk', label: 'All talk radio' },
@@ -105,7 +105,7 @@ export function buildSpokenPools(channels: readonly SpokenCh[]): SchedPool[] {
   for (const ch of channels) {
     if (!ch.group || !SPOKEN_POOL_GROUPS.some((g) => g.group === ch.group)) continue;
     const seen = new Set<string>();
-    const progs = freshFirst((ch.programs ?? []).filter((p) => {
+    const progs = freshFirst((ch.episodes ?? ch.programs ?? []).filter((p) => {
       const d = p.metadata?.durationSeconds;
       if (!p.mediaUrl || !p.title || seen.has(p.mediaUrl) || p.metadata?.durationEstimated || !(typeof d === 'number' && d > 0)) return false;
       seen.add(p.mediaUrl); return true;

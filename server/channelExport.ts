@@ -56,10 +56,10 @@ export function toM3u(snap: ExportSnapshot, channelIds: string[] | null, origin:
   const lines = ['#EXTM3U', `# AJN guide ${snap.guideId} · generatedAt ${snap.generatedAt}`];
   for (const ch of visibleScheduleChannels(snap.channels)) {
     if (channelIds && !channelIds.includes(ch.id)) continue;
-    const live = ch.programs.some((p) => (p.metadata as any)?.live);
+    const live = (ch.episodes ?? ch.programs).some((p) => (p.metadata as any)?.live);
     // A grouped news show is several clips: list each clip with its own length,
     // so the file and its #EXTINF duration always match.
-    const expanded = ch.programs.flatMap((p) => {
+    const expanded = (ch.episodes ?? ch.programs).flatMap((p) => {
       const segs: any[] = Array.isArray((p.metadata as any)?.segments) ? (p.metadata as any).segments : [];
       return segs.length > 1 ? segs.map((sg, i) => ({ ...p, archivePath: sg.archivePath, mediaUrl: sg.mediaUrl ?? sg.archivePath,
         title: `${p.title} (part ${i + 1} of ${segs.length})`, metadata: { durationSeconds: sg.durationSeconds ?? clipSeconds(sg.archivePath ?? sg.mediaUrl) } } as Program)) : [p];

@@ -17,6 +17,11 @@ export function hourLabel(hour: number): string {
   return `${display}${period}`;
 }
 
+/** Short name of the viewer's own timezone (MT/MST, PT/PST, ...), which is what the grid hours are drawn in. */
+export function viewerZoneLabel(ms: number = Date.now()): string {
+  return new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date(ms)).find((p) => p.type === 'timeZoneName')?.value ?? 'local time';
+}
+
 export function currentHourFraction(): number {
   const now = new Date();
   return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;

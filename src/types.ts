@@ -85,6 +85,8 @@ export interface MediaItem {
 }
 
 export interface ScheduleChannel {
+  /** Podcast show channels: every loaded episode (unscheduled), for picking by hand. `programs` is only what airs. */
+  episodes?: Program[];
   id: string;
   guideId: string;
   name: string;
