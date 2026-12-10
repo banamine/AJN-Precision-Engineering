@@ -23,10 +23,12 @@ const inPath = arg('--in');
 const outPath = arg('--out') ?? '.substack/out.json';
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-async function getJson(url: string): Promise<unknown> {
+const RETRY_STATUS = new Set([403, 429, 502, 503, 504]); // 403 is seen intermittently from GitHub's runner addresses
+
+async function getJson(url: string, maxRetries = MAX_RETRIES): Promise<unknown> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (res.status === 429 && attempt < MAX_RETRIES) {
+    if (RETRY_STATUS.has(res.status) && attempt < maxRetries) {
       const ra = Number(res.headers.get('retry-after'));
       await res.body?.cancel().catch(() => {});
       await sleep(Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 15_000 * (attempt + 1), MAX_RETRY_WAIT_MS));
@@ -50,7 +52,7 @@ async function main(): Promise<void> {
   let subs: SubstackPub[] = old?.subscriptions ?? [];
   let profileErr: string | null = null;
   try {
-    const list = parseProfile(await getJson(`https://substack.com/api/v1/user/${encodeURIComponent(SUBSTACK_HANDLE)}/public_profile`));
+    const list = parseProfile(await getJson(`https://substack.com/api/v1/user/${encodeURIComponent(SUBSTACK_HANDLE)}/public_profile`, 4));
     if (!list.length) throw new Error('profile had no usable subscriptions');
     subs = list;
   } catch (e) { profileErr = `profile: ${(e as Error).message}`; } // keep the last known subscription list
