@@ -6,6 +6,8 @@
 .onair-root .reel-cur { z-index: 2; }
 .onair-root .reel-img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 700ms ease; transform: scale(1); animation: reelZoom 9s linear forwards; }
 .onair-root .reel-img.is-in { opacity: 1; }
+.onair-root .reel-img.reel-contain { object-fit: contain; animation: none; position: relative; }
+.onair-root .reel-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(24px) brightness(0.5); transform: scale(1.15); }
 .onair-root .reel-out .reel-img { animation: none; transform: scale(1.06); }
 .onair-root .reel-nophoto { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: calc(160 * var(--u)); font-weight: 800; letter-spacing: .06em; color: var(--gold, #d4af37); background: linear-gradient(135deg, #16203a, #0b0d14); }
 .onair-root .reel-scrim { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: calc(6 * var(--u)); padding: calc(40 * var(--u)) calc(22 * var(--u)) calc(16 * var(--u)); background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0.78) 45%, rgba(5, 8, 16, 0.92) 100%); }

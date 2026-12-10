@@ -23,6 +23,7 @@ export default function PictureReel({ pool, count, intoSlideMs, nowMs }: { pool:
   const next = nextIdx >= 0 && nextIdx !== curIdx ? frozen[nextIdx] : undefined;
 
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const [contain, setContain] = useState<Record<string, boolean>>({});
   const [outgoing, setOutgoing] = useState<ReelSlide | null>(null);
   const lastShown = useRef<ReelSlide | null>(null);
   const bar = useRef({ key: '', delay: 0 });
@@ -60,18 +61,27 @@ export default function PictureReel({ pool, count, intoSlideMs, nowMs }: { pool:
       <div className={`reel-slide reel-${role}`} key={`${role}-${s.id}`} aria-hidden={role === 'out'}>
         {isBad
           ? <span className="reel-nophoto" aria-hidden="true">{initialsOf(s.source)}</span>
-          : <img
-              className={`reel-img${loaded[s.id] || role === 'out' ? ' is-in' : ''}`}
-              src={s.image}
-              alt=""
-              referrerPolicy="no-referrer"
-              decoding="async"
-              onLoad={(e) => {
-                if (e.currentTarget.naturalWidth < MIN_IMAGE_WIDTH) setBad((b) => ({ ...b, [s.id]: true }));
-                else setLoaded((l) => ({ ...l, [s.id]: true }));
-              }}
-              onError={() => setBad((b) => ({ ...b, [s.id]: true }))}
-            />}
+          : <>
+              {contain[s.id] ? <img className="reel-bg" src={s.image} alt="" aria-hidden="true" referrerPolicy="no-referrer" /> : null}
+              <img
+                className={`reel-img${contain[s.id] ? ' reel-contain' : ''}${loaded[s.id] || role === 'out' ? ' is-in' : ''}`}
+                src={s.image}
+                alt=""
+                referrerPolicy="no-referrer"
+                decoding="async"
+                onLoad={(e) => {
+                  const im = e.currentTarget;
+                  if (im.naturalWidth < MIN_IMAGE_WIDTH) { setBad((b) => ({ ...b, [s.id]: true })); return; }
+                  const box = im.parentElement;
+                  if (box && box.clientWidth > 0 && box.clientHeight > 0 && im.naturalHeight > 0) {
+                    const ratio = (im.naturalWidth / im.naturalHeight) / (box.clientWidth / box.clientHeight);
+                    if (ratio < 0.8 || ratio > 1.3) setContain((c) => ({ ...c, [s.id]: true }));
+                  }
+                  setLoaded((l) => ({ ...l, [s.id]: true }));
+                }}
+                onError={() => setBad((b) => ({ ...b, [s.id]: true }))}
+              />
+            </>}
       </div>
     );
   };
