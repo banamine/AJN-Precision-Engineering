@@ -39,6 +39,13 @@ async function getJson(url: string, maxRetries = MAX_RETRIES): Promise<unknown> 
   }
 }
 
+function loadSeed(): SubstackPub[] {
+  try {
+    const list = JSON.parse(readFileSync(new URL('./substack-subscriptions.json', import.meta.url), 'utf8')) as unknown;
+    return Array.isArray(list) ? list.filter((p): p is SubstackPub => !!p && typeof p.host === 'string' && typeof p.name === 'string' && typeof p.id === 'number') : [];
+  } catch { return []; }
+}
+
 function loadExisting(): DataFile | null {
   if (!inPath || !existsSync(inPath)) return null;
   const d = JSON.parse(readFileSync(inPath, 'utf8')) as DataFile; // a corrupt existing file must stop the run
@@ -56,6 +63,10 @@ async function main(): Promise<void> {
     if (!list.length) throw new Error('profile had no usable subscriptions');
     subs = list;
   } catch (e) { profileErr = `profile: ${(e as Error).message}`; } // keep the last known subscription list
+  if (!subs.length) { // first run (or empty file) and the profile request failed: use the committed seed list, never fail on the profile alone
+    subs = loadSeed();
+    if (subs.length) console.log(`substack-refresh: using seed subscription list (${subs.length}); ${profileErr ?? 'profile not read'}`);
+  }
   if (!subs.length) throw new Error(profileErr ?? 'no subscriptions known');
 
   const fresh: SubstackItem[] = []; const failed: Record<string, string> = {}; let ok = 0;
