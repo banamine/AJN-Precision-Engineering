@@ -1,0 +1,4 @@
+App icons (AJN logo). Unzip over the project root (7 files, nothing to delete; old ajn-app-icon.png stays, still used by the share-card og:image).
+ - public/manifest.json: adds name, scope and 4 icons (192/512 normal, 192/512 maskable).
+ - public/images/ajn-icon-*.png, ajn-apple-touch-180.png: the AJN logo cut from your poster.
+ - index.html: favicon and iPhone icon now point at the new files.
