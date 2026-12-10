@@ -65,7 +65,7 @@ def classify(url):
     """What kind of link is it?  playlist = one playlist (one show) | videos = a channel's Videos tab (one big show) | channel = its Playlists tab (one show per playlist)"""
     u = url.split('?')[0].rstrip('/')
     if '/playlist' in url and 'list=' in url: return 'playlist'
-    if re.search(r'/(videos|streams)$', u): return 'videos'
+    if re.search(r'/(videos|streams|shorts)$', u): return 'videos'
     return 'channel'
 
 def selftest():
@@ -100,6 +100,7 @@ def selftest():
     check('channel link', classify('https://www.youtube.com/@UFOTV'), 'channel')
     check('playlist link', classify('https://www.youtube.com/playlist?list=PLcMQY4cjTMtMEkofK1_hh-R9RVSsoT5VB'), 'playlist')
     check('videos tab link', classify('https://www.youtube.com/@BestDoc/videos'), 'videos')
+    check('shorts tab link', classify('https://www.youtube.com/@KyleSeraphin/shorts'), 'videos')
     check('videos tab with slash', classify('https://www.youtube.com/@BestDoc/videos/'), 'videos')
     print(f'{ok}/{ok + bad} passed'); return bad == 0
 
@@ -144,10 +145,10 @@ def main():
     shows, seen = {}, set()   # shows[(source, show)] = [season dicts]
     plist_lines = []
 
-    def take(src, show, season, ptitle, pid, eps):
+    def take(src, show, season, ptitle, pid, eps, floor=None):   # floor = this source's own minimum length (seconds); None = the file's min_sec
         kept = []
         for e in eps:
-            ok, why = episode_ok(e, min_sec)
+            ok, why = episode_ok(e, min_sec if floor is None else floor)
             if not ok: dropped[why] = dropped.get(why, 0) + 1; continue
             if e['id'] in seen: dropped['duplicate video'] = dropped.get('duplicate video', 0) + 1; continue
             seen.add(e['id'])
@@ -180,7 +181,7 @@ def main():
             print(f'{name}: playlist "{ptitle}", {len(eps)} videos')
             plist_lines.append((name, ptitle, show, season, len(eps)))
             m = re.search(r'list=([A-Za-z0-9_-]+)', url)
-            take(name, show, season, ptitle, m.group(1) if m else '', eps)
+            take(name, show, season, ptitle, m.group(1) if m else '', eps, ch.get('min_sec'))
         else:   # videos tab: every upload becomes an episode of ONE show named after the source (cap: max_videos, newest first)
             cap = a.limit or ch.get('max_videos', cfg.get('max_videos', 300))
             eps, _ = listing(url, cap, f'{name} videos')
@@ -188,7 +189,7 @@ def main():
             show = ch.get('show') or name
             print(f'{name}: {len(eps)} videos (cap {cap})')
             plist_lines.append((name, 'videos tab', show, None, len(eps)))
-            take(name, show, None, 'videos', '', eps)
+            take(name, show, None, 'videos', '', eps, ch.get('min_sec'))
 
     allv = [e['vid'] for s in shows.values() for se in s for e in se['episodes']]
     if not a.no_embed_check:

@@ -13,4 +13,4 @@ export interface TcEpisode {
 }
 export interface TcSeason { key: string; label: string; season: number | null; episodes: TcEpisode[] }
 export interface TcShow { id: string; title: string; source: string; seasons: TcSeason[]; episodes: TcEpisode[] }
-export interface TcLoad { shows: TcShow[]; skipped: number; built: string | null; error: string | null }
+export interface TcLoad { shows: TcShow[]; skipped: number; built: string | null; error: string | null; notes?: string[] }   // notes = a list that could not be loaded (the rest still plays)

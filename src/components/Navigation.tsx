@@ -89,7 +89,7 @@ const MOBILE_MORE_ITEMS: NavItemConfig[] = [
   { id: 'weather', label: 'WEATHER', icon: CloudSun, description: 'Current conditions and 5-day forecast' },
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
-  { id: 'walls', label: 'WALLS', icon: Music, description: 'Music, News Desk, Classic TV, Retro TV, British, Canadian and Tucker, one key row' },
+  { id: 'walls', label: 'WALLS', icon: Music, description: 'Music, News Desk, Classic TV, Retro TV, British, Canadian and Podcasters, one key row' },
   { id: 'main-guide', label: 'MAIN GUIDE VIEW', icon: Tv, description: 'Pluto-style guide: Live TV, Cable, Classic TV' },
 ];
 const VAULT_ITEMS: NavItemConfig[] = [
@@ -101,7 +101,7 @@ const VAULT_ITEMS: NavItemConfig[] = [
   { id: 'weather', label: 'WEATHER', icon: CloudSun, description: 'Current conditions and 5-day forecast' },
   { id: 'on-air', label: 'ON AIR', icon: RadioTower, description: 'Daily podcasts and live radio as a broadcast frame' },
   { id: 'desk', label: 'DECLASSIFIED', icon: FileSearch, description: 'Story and scan cards from government documents' },
-  { id: 'walls', label: 'WALLS', icon: Music, description: 'Music, News Desk, Classic TV, Retro TV, British, Canadian and Tucker, one key row' },
+  { id: 'walls', label: 'WALLS', icon: Music, description: 'Music, News Desk, Classic TV, Retro TV, British, Canadian and Podcasters, one key row' },
   { id: 'main-guide', label: 'MAIN GUIDE VIEW', icon: Tv, description: 'Pluto-style guide: Live TV, Cable, Classic TV' },
 ];
 

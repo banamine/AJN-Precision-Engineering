@@ -4,7 +4,7 @@
  * if the file is missing or empty the page says so. An episode that will not play is skipped AND shown in the log with the reason. */
 import TransportRockers from '../barn-doors/TransportRockers';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadTcFile } from './data';
+import { loadTcFile, loadTcFiles } from './data';
 import { EMPTY_PROGRESS, loadProgress, recordEpisode, saveProgress, showByShowOrder, startEpisodeId, startShow, type TcProgress } from './order';
 import type { TcEpisode, TcLoad, TcShow } from './types';
 import ShowsDrawer from './ShowsDrawer';
@@ -24,12 +24,23 @@ const label = (e: TcEpisode) => `${e.showTitle} – ${e.title}`;
 const fmtDur = (s: number) => { if (!s) return ''; const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`; };
 
 /** Which list this page plays. CLASSIC TV and BRITISH TV are the same page on two lists: own file, own title, own remembered place. */
-export interface TcVariant { file: string; tool: string; title: string; progressKey: string }
+export interface TcVariant {
+  file: string; tool: string; title: string; progressKey: string;
+  /** more lists loaded with the main one (Podcasters: one file per person); a missing one is named in the drawer, the rest still plays */
+  extraFiles?: string[]; extraTool?: string; extraShowRank?: string[];
+  /** drawer groups its shows under people: source name -> person (Podcasters). Also turns on tidy titles. */
+  people?: Record<string, string>; newestFirst?: boolean;
+}
 export const CLASSIC_VARIANT: TcVariant = { file: 'tc_classics.json', tool: 'tools/classic-tv/resolve.py', title: 'Classic TV', progressKey: 'ajn.classicTv.progress' };
 export const BRITISH_VARIANT: TcVariant = { file: 'british_tv.json', tool: 'tools/classic-tv/resolve.py with tools/classic-tv/sources_british.json', title: 'British TV', progressKey: 'ajn.britishTv.progress' };
 
 export const CANADIAN_VARIANT: TcVariant = { file: 'canadian_tv.json', tool: 'tools/classic-tv/resolve.py with tools/classic-tv/sources_canadian.json', title: 'Canadian TV', progressKey: 'ajn.canadianTv.progress' };
-export const TUCKER_VARIANT: TcVariant = { file: 'tucker_tv.json', tool: 'the Tucker playlist CSV', title: 'Tucker', progressKey: 'ajn.tuckerTv.progress' };
+/** PODCASTERS (was TUCKER): Tucker's two lists plus one list per person after him. To add a person: a sources file + one JSON file in public/, one name in extraFiles, and their source name in people. */
+export const TUCKER_VARIANT: TcVariant = {
+  file: 'tucker_tv.json', tool: 'the Tucker playlist CSV', title: 'Podcasters', progressKey: 'ajn.tuckerTv.progress',   // progress key kept so places already saved still resume
+  extraFiles: ['kyle_seraphin_tv.json'], extraTool: 'tools/classic-tv/resolve.py with tools/classic-tv/sources_podcasters.json', extraShowRank: ['Videos', 'Past live shows', 'Shorts'],
+  people: { 'Tucker Carlson Tonight (Fox News)': 'Tucker Carlson', 'Tucker Carlson Network': 'Tucker Carlson', 'Kyle Seraphin': 'Kyle Seraphin' }, newestFirst: true,
+};
 
 export default function ClassicTvPage({ stopExistingPlayback, variant = CLASSIC_VARIANT }: { stopExistingPlayback?: () => void; variant?: TcVariant }) {
   const [wall, setWall] = useState<TcLoad | null>(null);
@@ -82,7 +93,7 @@ export default function ClassicTvPage({ stopExistingPlayback, variant = CLASSIC_
   const frameSrc = useMemo(() => wallFrameSrc(firstVid, kiosk, window.location.origin), [firstVid, kiosk]);
 
   const addLog = useCallback((text: string) => setLog((l) => [{ at: new Date().toLocaleTimeString(), text }, ...l].slice(0, 10)), []);
-  useEffect(() => { let on = true; loadTcFile(variant.file, variant.tool).then((w) => { if (on) setWall(w); }); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; (variant.extraFiles?.length ? loadTcFiles(variant.file, variant.extraFiles, variant.tool, variant.extraTool ?? variant.tool, variant.extraShowRank) : loadTcFile(variant.file, variant.tool)).then((w) => { if (on) setWall(w); }); return () => { on = false; }; }, []);
 
   // where Start goes, and what the brass plate names before anything has played
   const startId = useMemo(() => { const s = startShow(shows, progress.current); return s ? startEpisodeId(s, progress.current) : null; }, [shows, wall]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -254,7 +265,8 @@ export default function ClassicTvPage({ stopExistingPlayback, variant = CLASSIC_
           <aside id="ctv-drawer" aria-label="Shows and genres" aria-hidden={!qOpen}
             className={`flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-l-xl border border-r-0 border-neutral-800 bg-neutral-950/90 p-3 shadow-2xl backdrop-blur-md transition-[visibility] duration-200 ${qOpen ? 'visible' : 'invisible'}`}>
             <ShowsDrawer shows={shows} filter={filter} setFilter={setFilter} detailId={detailId} setDetailId={setDetailId} currentId={currentId} currentShowId={current?.showId ?? null}
-              canPlay={canPlay} resumable={resumable} onPlayShow={playShow} onPlayEpisode={playClip} />
+              canPlay={canPlay} resumable={resumable} onPlayShow={playShow} onPlayEpisode={playClip}
+              people={variant.people} tidy={!!variant.people} newestFirst={variant.newestFirst} notes={wall.notes} />
           </aside>
         </div>
       )}

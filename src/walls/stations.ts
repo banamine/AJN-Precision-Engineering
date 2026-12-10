@@ -9,7 +9,7 @@ export const WALL_STATIONS = [
   { id: 'retro-tv', label: 'RETRO TV', title: 'Retro TV' },
   { id: 'british-tv', label: 'BRITISH TV', title: 'British TV' },
   { id: 'canadian-tv', label: 'CANADIAN TV', title: 'Canadian TV' },
-  { id: 'tucker-tv', label: 'TUCKER', title: 'Tucker' },
+  { id: 'tucker-tv', label: 'PODCASTERS', title: 'Podcasters' },
 ] as const satisfies ReadonlyArray<{ id: Destination; label: string; title: string }>;
 export type WallStationId = typeof WALL_STATIONS[number]['id'];
 

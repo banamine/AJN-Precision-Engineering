@@ -64,3 +64,21 @@ export async function loadTcFile(file: string, tool: string): Promise<TcLoad> {
   }
 }
 export const loadTcClassics = (): Promise<TcLoad> => loadTcFile('tc_classics.json', 'tools/classic-tv/resolve.py');
+
+/** One main list plus extra lists (Podcasters: Tucker + one file per person). A missing EXTRA list is named in `notes` and the rest still plays; a missing MAIN list is the error.
+ * `rank` puts the extra lists' shows in the order you want (titles not named go last). */
+export async function loadTcFiles(file: string, extras: readonly string[], tool: string, extraTool: string, rank: readonly string[] = []): Promise<TcLoad> {
+  const main = await loadTcFile(file, tool);
+  if (main.error || !extras.length) return main;
+  const more = await Promise.all(extras.map((f) => loadTcFile(f, extraTool)));
+  const notes: string[] = [];
+  const added: TcShow[] = [];
+  let skipped = main.skipped, built = main.built;
+  more.forEach((m) => {
+    if (m.error) { notes.push(m.error); return; }
+    skipped += m.skipped; if (m.built && (!built || m.built > built)) built = m.built;
+    const r = (t: string) => { const k = rank.indexOf(t); return k < 0 ? rank.length : k; };
+    added.push(...[...m.shows].sort((a, b) => r(a.title) - r(b.title)));
+  });
+  return { shows: [...main.shows, ...added], skipped, built, error: null, notes };
+}

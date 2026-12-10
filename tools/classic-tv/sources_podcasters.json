@@ -1,0 +1,10 @@
+{
+  "min_sec": 120,
+  "max_videos": 1500,
+  "_note": "Kyle Seraphin: the channel's Videos tab only returns its first page to yt-dlp, so each tab is read as its own uploads playlist (UUSH = Shorts, UULF = Videos, UULV = past live shows). Free, embeddable videos only; the embed check drops members-only, private and removed ones.",
+  "sources": [
+    { "name": "Kyle Seraphin", "url": "https://www.youtube.com/playlist?list=UUSHHw_D9gnxTOrzbq-ICvMMIA", "show": "Shorts", "min_sec": 0 },
+    { "name": "Kyle Seraphin", "url": "https://www.youtube.com/playlist?list=UULFHw_D9gnxTOrzbq-ICvMMIA", "show": "Videos", "min_sec": 0 },
+    { "name": "Kyle Seraphin", "url": "https://www.youtube.com/playlist?list=UULVHw_D9gnxTOrzbq-ICvMMIA", "show": "Past live shows", "min_sec": 0 }
+  ]
+}
