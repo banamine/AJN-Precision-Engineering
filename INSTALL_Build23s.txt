@@ -1,0 +1,8 @@
+Build 23s - On Air small-screen fit (phone and short windows). Unzip over the project root (5 files, nothing to delete).
+ - stageSize.ts (+test): when the box is small, the design space shrinks up to 2x so text is readable.
+ - engine.js: header/lower-third/ticker keep their full design size in a small box.
+ - OnAirPage.tsx: frame gets --u from the actual design space, and data-compact.
+ - onair.css: on phones the "Coming up" side list is really hidden (inline style was overriding it); in small boxes the extra header chips, side list and station-ID tag are dropped.
+   Also: on phones the Start On Air bar sits above the REMOTE button (REMOTE was covering Start, so audio could not be started).
+   Also: small text never renders below 11 px (24 font sizes floored), and full-screen view uses 100dvh.
+Verify: npx tsc --noEmit ; npx tsx src/onair/stageSize.test.ts

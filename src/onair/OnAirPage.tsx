@@ -206,7 +206,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   const [vsz, setVsz] = useState<StageSize>({ w: 1920, h: 1080 });
   useEffect(() => {
     const el = shellRef.current; if (!el) return undefined;
-    const measure = (): void => { const n = stageVirtualSize(el.clientWidth, el.clientHeight); setVsz((p) => (p.w === n.w && p.h === n.h ? p : n)); };
+    const measure = (): void => { const n = stageVirtualSize(el.clientWidth, el.clientHeight); setVsz((p) => (p.w === n.w && p.h === n.h && !!p.portrait === !!n.portrait ? p : n)); };
     measure();
     if (typeof ResizeObserver === 'undefined') { window.addEventListener('resize', measure); return () => window.removeEventListener('resize', measure); }
     const ro = new ResizeObserver(measure); ro.observe(el);
@@ -495,7 +495,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
         </div>
       )}
       <div className="screen-shell" ref={shellRef}>
-        <div className="screen-frame" data-daypart={dp} data-orient={portrait ? 'portrait' : 'wide'}>
+        <div className="screen-frame" data-daypart={dp} data-orient={portrait ? 'portrait' : 'wide'} data-compact={(portrait ? vsz.w < 1080 : vsz.h < 1080) ? 'yes' : 'no'} style={{ ['--u' as string]: `min(calc(100cqw / ${vsz.w}), calc(100cqh / ${vsz.h}))` }}>
           <div className="frame-box frame-header" style={boxStyle(lay.header)}>
             <div className="hdr-left"><span className={onAir ? 'on-air-dot live' : 'on-air-dot'} /><span className="hdr-brand">AJN ON AIR</span></div>
             <div className="hdr-center"><span className="hdr-clock-display">{hms(nowMs)} MT</span><span className="chip">{dp}</span></div>

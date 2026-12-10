@@ -1234,7 +1234,7 @@
     var w = width || 1920;
     var h = height || 1080;
     var showTicker = tickerVisible !== false;
-    var s = h / 1080;
+    var s = Math.max(1, h / 1080); // chrome keeps its 1080-design size in a small (zoomed) box so it matches the text, which is sized in the same units
     var pad = Math.max(4, Math.round(8 * s));
     var headerH = Math.round(48 * s);
     var lowerH = Math.round(64 * s);
