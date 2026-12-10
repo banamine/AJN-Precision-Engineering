@@ -9,6 +9,7 @@ import { rotatedPool } from './rotation';
 import { tidyShowName, type Segment } from './runOfShow';
 import { denverParts, denverMs } from './denverClock';
 import type { SpecialtyKey } from './weekdayRotation';
+import { fillerArtFor } from './fillerArt';
 
 export interface StationIdItem { id: string; file: string; kind: string; dayparts: string[]; seconds: number }
 export interface StationIdManifest { basePath: string; items: StationIdItem[] }
@@ -48,7 +49,7 @@ export function dayKeyAt(ms: number): string {
   return y.dateKey;
 }
 
-const clipSrc = (c: FillClip, tag: string, why: string): Src => ({ src: c.src, programId: `fill-${c.showId}-${hash32(c.src + c.startSec)}`, guid: `${c.src}#${c.startSec}`, channelId: c.channelId, showId: c.showId, baseSec: c.startSec, name: c.channel, title: c.title, networkTag: '', tag, filler: true, clipDate: c.clipDate, why, durSec: c.durSec });
+const clipSrc = (c: FillClip, tag: string, why: string): Src => ({ src: c.src, programId: `fill-${c.showId}-${hash32(c.src + c.startSec)}`, guid: `${c.src}#${c.startSec}`, channelId: c.channelId, showId: c.showId, artUrl: fillerArtFor(c.channel), baseSec: c.startSec, name: c.channel, title: c.title, networkTag: '', tag, filler: true, clipDate: c.clipDate, why, durSec: c.durSec });
 const slotSrc = (s: EditionSlot): Src => ({ src: s.src, programId: s.programId, guid: s.guid, channelId: s.channelId, showId: s.showId, artUrl: s.artUrl, baseSec: 0, name: tidyShowName(s.showName), title: s.title, networkTag: s.showId === 'bannon-war-room' ? WAR_ROOM_TAG : '', tag: s.label ? s.label.toUpperCase() : 'TODAY', filler: false, clipDate: null, why: 'fresh podcast', durSec: s.durationSeconds });
 
 /** Pick the five Rush slots: one hour per year (the first hour of that year's show), only years that have today's exact month/day when any do,

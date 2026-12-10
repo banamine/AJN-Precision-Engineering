@@ -5,6 +5,7 @@ import type { Edition, EditionSlot } from '../utils/dailyEdition';
 import type { FillerPool } from '../../server/onairFiller';
 import { DEFAULT_BACKFILL, planDay, type BackfillCfg, type PlanItem } from './backfill';
 import type { LibTrack } from './libraryTracks';
+import { fillerArtFor } from './fillerArt';
 
 export type MusicSource = 'Live 109' | 'Library';
 export interface OnAirParams {
@@ -120,7 +121,7 @@ export function buildRunOfShowFromPlan(plan: readonly PlanItem[], params: OnAirP
       push({
         id: `seg-fil-${it.role}-${seq}`, type: 'podcast', name: it.channel, showName: it.channel, episodeTitle: c.title, networkTag: '', publishedDate: it.clipDate ?? '', editionTag: it.tag,
         musicStation: null, musicSource: null, startMs: cursor, endMs: cursor + dur, durationMs: dur, src: c.src, programId: `fill-${c.showId}-${seq}`, guid: `${c.src}#${c.startSec}`,
-        channelId: c.channelId, showId: c.showId, filler: true, tag: it.tag, why: it.why, clipDate: it.clipDate, startOffsetSec: it.startOffsetSec,
+        channelId: c.channelId, showId: c.showId, ...(fillerArtFor(it.channel) ? { artUrl: fillerArtFor(it.channel) } : {}), filler: true, tag: it.tag, why: it.why, clipDate: it.clipDate, startOffsetSec: it.startOffsetSec,
       });
     } else continue;
     seq += 1; cursor += dur;
