@@ -14,6 +14,10 @@ const SPACING_MS = Number(process.env.SUBSTACK_SPACING_MS ?? 2000);
 const TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_WAIT_MS = 60_000;
+const ARCHIVE_RETRIES = 1; // archive calls retry once only; the profile call keeps its own higher count
+const BLOCK_STREAK_LIMIT = 5; // this many 403/429 in a row with zero successes = Substack is refusing this runner, stop
+const DEADLINE_MS = 20 * 60_000; // stop fetching after 20 min so the job ends itself before the workflow's 25 min timeout
+const PROGRESS_EVERY = 10;
 const UA = 'ajn-precision-engineering/substack-refresh';
 
 interface DataFile { version: 1; updatedAt: string; pubs: { total: number; ok: number; failed: number }; failed: Record<string, string>; subscriptions: SubstackPub[]; items: SubstackItem[] }
@@ -70,11 +74,22 @@ async function main(): Promise<void> {
   if (!subs.length) throw new Error(profileErr ?? 'no subscriptions known');
 
   const fresh: SubstackItem[] = []; const failed: Record<string, string> = {}; let ok = 0;
+  const started = Date.now(); let blockStreak = 0; let attempted = 0;
   for (const p of subs) {
+    if (Date.now() - started > DEADLINE_MS) { failed[p.host] = 'skipped: run deadline reached'; continue; }
+    attempted++;
     try {
-      fresh.push(...parseArchive(await getJson(`https://${p.host}/api/v1/archive?sort=new&limit=${PER_PUB_FETCH}`), p, now, MAX_AGE_MS, PER_PUB_FETCH));
-      ok++; // a quiet publication (no recent posts) is normal, not a failure
-    } catch (e) { failed[p.host] = (e as Error).message; }
+      fresh.push(...parseArchive(await getJson(`https://${p.host}/api/v1/archive?sort=new&limit=${PER_PUB_FETCH}`, ARCHIVE_RETRIES), p, now, MAX_AGE_MS, PER_PUB_FETCH));
+      ok++; blockStreak = 0; // a quiet publication (no recent posts) is normal, not a failure
+    } catch (e) {
+      const msg = (e as Error).message;
+      failed[p.host] = msg;
+      blockStreak = /^HTTP (403|429)$/.test(msg) ? blockStreak + 1 : 0;
+      if (ok === 0 && blockStreak >= BLOCK_STREAK_LIMIT) {
+        throw new Error(`Substack is refusing this runner: the first ${blockStreak} publications all returned ${msg} (${profileErr ?? 'profile ok'}). Nothing written.`);
+      }
+    }
+    if (attempted % PROGRESS_EVERY === 0) console.log(`substack-refresh: ${attempted}/${subs.length} tried, ${ok} read, ${Object.keys(failed).length} failed`);
     await sleep(SPACING_MS);
   }
   if (ok === 0) throw new Error(`no publication could be read (${Object.keys(failed).length} failed)`);
