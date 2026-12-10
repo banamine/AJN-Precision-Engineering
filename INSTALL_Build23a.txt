@@ -1,0 +1,8 @@
+Build 23a (final) - Rush pick fix + Morning Update file rule: .ia.mp4 if present, otherwise the original MP4. No sampling gate. Replaces earlier 23a zips.
+Unzip over the project root (10 files; nothing to delete).
+ - Rush pick fix: server/audioChannels.ts, src/onair/plannerAdapter.ts, src/onair/rushPick.test.ts
+ - server/rush.ts + server/rushMuManifest.test.ts: Morning Update rule (manifest if present; else .ia.mp4; else the original MP4)
+ - src/data/rushMuManifest.json: empty placeholder (optional, not needed). rushMuOriginalYears.json is GONE: if an old copy exists in your Builder, it is harmless and unused; delete it if you like.
+ - tools/build_rush_mu_manifest.py: optional full pass, not needed.
+ - package.json: adds the tests.
+Verify: npm run test:schedule, npx tsc --noEmit.

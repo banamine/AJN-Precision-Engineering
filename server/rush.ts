@@ -13,7 +13,7 @@ export type RushKind = 'video' | 'audio';
 export interface RushIndexEntry { id: string; date: string; year: number; role?: RushRole; }
 export interface RushTrack { file: string; durationSeconds: number; size?: number; format?: string; archivePath: string; mediaUrl: string; }
 export interface RushResolvedItem {
-  id: string; role: RushRole; kind: RushKind; source: 'cache' | 'archive'; resolvedAt: string; tracks: RushTrack[];
+  id: string; role: RushRole; kind: RushKind; source: 'cache' | 'archive' | 'manifest'; resolvedAt: string; tracks: RushTrack[];
 }
 export interface RushUnavailableItem {
   id: string; role: 'morning-update'; kind: 'video'; unavailable: { reason: string };
@@ -80,24 +80,27 @@ const track = (id: string, f: CacheEntry['files'][number]): RushTrack => {
   return { ...f, archivePath, mediaUrl: `/api/archive/proxy?path=${encodeURIComponent(archivePath)}` };
 };
 
-type CodecEvidence = { file: string; videoCodec: string; audioCodec: string };
-// Keep the three owner-verified original-codec entries in this allowed file;
-// the source branch stored them in a separate JSON that is outside this PR's scope.
-const verifiedOriginalCodecs: Record<string, CodecEvidence> = {
-  'rush-limbaugh-radio-show-morning-update-2014-07-04': {
-    file: 'Rush Limbaugh - Jul 04 2014 - Morning Update.mp4', videoCodec: 'h264', audioCodec: 'aac',
-  },
-  'rush-limbaugh-radio-show-morning-update-2015-06-18': {
-    file: 'Rush Limbaugh - Jun 18 2015 - Morning Update.mp4', videoCodec: 'h264', audioCodec: 'aac',
-  },
-  'rush-limbaugh-radio-show-morning-update-2016-06-30': {
-    file: 'Rush Limbaugh - Jun 30 2016 - Morning Update.mp4', videoCodec: 'h264', audioCodec: 'aac',
-  },
-};
+/** Packaged Morning Update eligibility manifest (src/data/rushMuManifest.json, built offline by tools/build_rush_mu_manifest.py).
+ *  When it has items it is the only rule: an id in `items` plays that exact file (h.264 IA derivative, or an original ffprobe-verified h264+aac),
+ *  any other id is unavailable with its recorded reason. No runtime metadata call, no guessing. An empty manifest keeps the metadata rule below. */
+export interface RushMuEntry { file: string; kind: 'ia' | 'original-verified'; durationSeconds: number; size?: number; format?: string; videoCodec?: string; audioCodec?: string }
+export interface RushMuManifest { schemaVersion: 1; builtAt?: string; items: Record<string, RushMuEntry>; rejected?: Record<string, string> }
+let muManifest: RushMuManifest | null = null;
+let muCount = 0;
+async function loadMuManifest(): Promise<RushMuManifest> {
+  if (muManifest) return muManifest;
+  try {
+    const mod: any = await import('../src/data/rushMuManifest.json');
+    const m = (mod.default ?? mod) as RushMuManifest;
+    muManifest = m && typeof m.items === 'object' && m.items ? m : { schemaVersion: 1, items: {} };
+  } catch { muManifest = { schemaVersion: 1, items: {} }; }
+  muCount = Object.keys(muManifest.items).length;
+  return muManifest;
+}
+export function setRushMuManifestForTests(m?: RushMuManifest) { muManifest = m ?? { schemaVersion: 1, items: {} }; muCount = Object.keys(muManifest.items).length; }
 
-/** MP4 selection is evidence-based: prefer the h.264 IA derivative; only admit
- *  an original MPEG4 file when its H.264/AAC codecs have been verified. */
-export function morningUpdateFilesFromMetadata(meta: any, id: string): CacheEntry['files'] {
+/** MP4 selection: prefer the h.264 IA derivative, otherwise the item's original MP4. */
+export function morningUpdateFilesFromMetadata(meta: any, _id?: string): CacheEntry['files'] {
   const files = (Array.isArray(meta?.files) ? meta.files : [])
     .filter((f: any) => f && typeof f.name === 'string' && /\.mp4$/i.test(f.name) && !/^true$/i.test(String(f.private ?? '')))
     .map((f: any) => ({
@@ -117,13 +120,11 @@ export function morningUpdateFilesFromMetadata(meta: any, id: string): CacheEntr
     return [{ file, durationSeconds, size, format }];
   }
 
-  const evidence = verifiedOriginalCodecs[id];
-  if (!evidence || evidence.videoCodec !== 'h264' || evidence.audioCodec !== 'aac') return [];
-  const original = files.find((f: any) =>
-    f.file === evidence.file
-    && f.raw.source === 'original'
-    && !/\.ia\.mp4$/i.test(f.file)
-    && /mpeg4/i.test(String(f.format ?? '')));
+  // Owner decision 2026-12-10: no per-file gate. No .ia.mp4 derivative -> play the item's original MP4.
+  // A file that really fails to play surfaces as an explicit error in the player, never a silent fallback.
+  const original = files
+    .filter((f: any) => f.raw.source === 'original' && !/\.ia\.mp4$/i.test(f.file) && /mpeg4/i.test(String(f.format ?? '')))
+    .sort((a: any, b: any) => a.file.localeCompare(b.file))[0];
   if (!original) return [];
   const { file, durationSeconds, size, format } = original;
   return [{ file, durationSeconds, size, format }];
@@ -194,6 +195,14 @@ export function resolveRushItem(id: string, role: RushRole): Promise<RushItemRes
 export async function resolveRushItem(id: string, role: RushRole = 'full-show'): Promise<RushItemResolution> {
   if (role === 'morning-update') {
     try {
+      const man = await loadMuManifest();
+      if (muCount > 0) {
+        const e = man.items[id];
+        if (!e) return { id, role, kind: 'video', unavailable: { reason: man.rejected?.[id] ?? 'Not eligible in the Morning Update manifest (no h.264 IA derivative and no verified original)' } };
+        rushStats.cacheHits++;
+        const { file, durationSeconds, size, format } = e;
+        return { id, role, kind: 'video', source: 'manifest', resolvedAt: man.builtAt ?? '', tracks: [track(id, { file, durationSeconds, size, format })] };
+      }
       const hit = loadCache()[id];
       if (hit?.kind === 'video' && hit.files.length) {
         rushStats.cacheHits++;

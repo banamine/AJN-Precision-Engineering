@@ -51,11 +51,26 @@ export function dayKeyAt(ms: number): string {
 const clipSrc = (c: FillClip, tag: string, why: string): Src => ({ src: c.src, programId: `fill-${c.showId}-${hash32(c.src + c.startSec)}`, guid: `${c.src}#${c.startSec}`, channelId: c.channelId, showId: c.showId, baseSec: c.startSec, name: c.channel, title: c.title, networkTag: '', tag, filler: true, clipDate: c.clipDate, why, durSec: c.durSec });
 const slotSrc = (s: EditionSlot): Src => ({ src: s.src, programId: s.programId, guid: s.guid, channelId: s.channelId, showId: s.showId, artUrl: s.artUrl, baseSec: 0, name: tidyShowName(s.showName), title: s.title, networkTag: s.showId === 'bannon-war-room' ? WAR_ROOM_TAG : '', tag: s.label ? s.label.toUpperCase() : 'TODAY', filler: false, clipDate: null, why: 'fresh podcast', durSec: s.durationSeconds });
 
-/** Pick five Rush hours, earliest year first, spread evenly (one per pinned slot). */
-function pickRush(rush: readonly FillClip[]): (FillClip | null)[] {
-  if (!rush.length) return [null, null, null, null, null];
-  const sorted = [...rush].sort((a, b) => (a.clipDate ?? '').localeCompare(b.clipDate ?? '') || a.src.localeCompare(b.src));
-  return [0, 1, 2, 3, 4].map((i) => sorted[Math.min(sorted.length - 1, Math.floor((i * sorted.length) / 5))] ?? null);
+/** Pick the five Rush slots: one hour per year (the first hour of that year's show), only years that have today's exact month/day when any do,
+ *  spread by rank over the eligible years (index round(i*(n-1)/4)), oldest to newest. Fewer than five years: all of them, the other slots stay empty. */
+export function pickRush(rush: readonly FillClip[], dateKey?: string): { slots: (FillClip | null)[]; years: number[]; exact: boolean } {
+  const md = dateKey ? dateKey.slice(5) : '';
+  const dated = rush.filter((c) => c.clipDate);
+  const exactList = md ? dated.filter((c) => (c.clipDate as string).slice(5) === md) : [];
+  const exact = exactList.length > 0;
+  const list = exact ? exactList : dated;
+  const byYear = new Map<number, FillClip>();
+  for (const c of [...list].sort((a, b) => (a.clipDate ?? '').localeCompare(b.clipDate ?? '') || a.title.localeCompare(b.title) || a.src.localeCompare(b.src))) {
+    const y = Number((c.clipDate as string).slice(0, 4));
+    if (!byYear.has(y)) byYear.set(y, c);
+  }
+  const years = [...byYear.keys()].sort((a, b) => a - b);
+  const n = years.length;
+  const slots: (FillClip | null)[] = [null, null, null, null, null];
+  if (n === 0) return { slots, years, exact };
+  const idx = n >= 5 ? [0, 1, 2, 3, 4].map((i) => Math.round((i * (n - 1)) / 4)) : years.map((_, i) => i);
+  idx.forEach((k, i) => { slots[i] = byYear.get(years[k]) ?? null; });
+  return { slots, years: idx.map((k) => years[k]), exact };
 }
 
 export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
@@ -86,7 +101,10 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
 
   const mkClips = (prefix: string, list: readonly FillClip[], tag: string, why: string): Clip[] =>
     list.filter((c) => c.durSec > 0).map((c, i) => { const id = `${prefix}:${i}`; sources.set(id, clipSrc(c, tag, why)); const clip = { id, name: c.title || c.channel, durationSec: c.durSec }; clipById.set(id, clip); return clip; });
-  const rushPicked = pickRush(pool.rush ?? []);
+  const rushPick = pickRush(pool.rush ?? [], ctx.dateKey ?? edition.dateKey);
+  const rushPicked = rushPick.slots;
+  if (!rushPick.exact && (pool.rush ?? []).length) notes.push("Rush: no show for today's exact month/day in the pool, using the nearest dates");
+  if (rushPick.years.length && rushPick.years.length < 5) notes.push(`Rush: only ${rushPick.years.length} years available (${rushPick.years.join(', ')}), the other slots are skipped`);
   const rushSlots = rushPicked.map((c, i) => { if (!c) return null; const id = `rush:${i}`; sources.set(id, clipSrc(c, 'ARCHIVE', 'Rush Limbaugh, On This Day')); return { id, name: c.title || c.channel, durationSec: c.durSec } as Clip; });
   const dateKey = ctx.dateKey ?? edition.dateKey;
   const paulHarvey = mkClips('harvey', rotatedPool(pool.harvey ?? [], 'harvey', dateKey, PER_DAY.harvey), 'ARCHIVE', 'Paul Harvey short');

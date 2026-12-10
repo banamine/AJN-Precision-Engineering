@@ -9,7 +9,7 @@ import { archiveApiFetch } from './archiveLimiter';
 import { getRushIndex, resolveRushItem as resolveAudioItem, type RushIndexEntry, type RushTrack } from './rush';
 import { buildInfowarsRadioChannel, INFOWARS_CHANNEL_ID } from './infowarsRadio';
 
-const RUSH_EPISODES = 8;
+const RUSH_EPISODES = 12; // one full show per year, 2005-2017
 const OTR_ITEMS = 10;
 const OTR_FILES_PER_ITEM = 4;
 const CONCURRENCY = 2;
@@ -40,11 +40,19 @@ function trackProgram(t: RushTrack, o: { guideId: string; channelId: string; tit
   } as Program;
 }
 
-/** Rush — On This Day: same month/day in every year, nearest dates as fill. */
+/** Rush — On This Day: full shows only (Morning Updates are video prelims, resolved separately), one per year, the date nearest today's month/day
+ *  in each year (exactly today's when the year has one), oldest year first. */
 export function pickRushEpisodes(index: RushIndexEntry[], now: Date, n = RUSH_EPISODES): RushIndexEntry[] {
-  return [...index]
-    .map((e) => ({ e, d: dayDistance(e.date, now) }))
-    .sort((a, b) => a.d - b.d || a.e.date.localeCompare(b.e.date))
+  const best = new Map<number, { e: RushIndexEntry; d: number }>();
+  for (const e of index) {
+    if (e.role === 'morning-update') continue;
+    const d = dayDistance(e.date, now);
+    if (!Number.isFinite(d)) continue;
+    const cur = best.get(e.year);
+    if (!cur || d < cur.d || (d === cur.d && e.date < cur.e.date)) best.set(e.year, { e, d });
+  }
+  return [...best.values()]
+    .sort((a, b) => a.d - b.d || a.e.year - b.e.year)
     .slice(0, n).map((x) => x.e)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
