@@ -1,30 +1,29 @@
-// AJN On Air Phase 3: the 24-hour day planner (05:00 Denver to 05:00 Denver).
+// AJN On Air: the 24-hour day planner (05:00 Denver to 05:00 Denver). NO MUSIC.
 // Pure TypeScript: no audio, no network, no DOM, no wall clock. Everything it needs comes in through DayInputs.
 //
 // The day:  05:00-18:00 morning loop (fresh podcasts)  |  18:00-23:00 evening (current AJN shows, then the weekday specialty show)
-//           23:00-05:00 overnight cycles (songs, then Paul Harvey clip + station ID + news clip).
+//           23:00-05:00 overnight (old-time radio, Paul Harvey clip, station ID, news clip, repeat).
 // Pinned slots: five Rush "On This Day" clips (07:30, 10:30, 14:00, 18:30, 22:00) and the two daypart changes (18:00, 23:00).
-// Soft slide: a pinned slot may start up to 5 minutes early or 15 minutes late. Nothing is cut to hit a pin if a break
-// boundary lands inside that window: the planner stops the running show at its break and resumes it after the slot.
-// Only when no break lands inside the window does it cut in mid-talk (flagged "cut-in", with a bumper). Never dead air:
-// when a queue runs out, music fills until the next pin.
-import { MusicPicker, makeRng, DEFAULT_SOURCE_WEIGHTS, TIERS, STATION_ID_SEC, PAUL_HARVEY_FILLER_SEC, type BreakPick, type BreakTier } from './musicPicker';
-import type { MusicTrack } from './musicLibrary';
-import { buildPodcastSegments, planBreakPoints, type BuildOpts, type EpisodeInfo, type PodcastPlan } from './breakPlanner';
-import { buildAlexJonesSegments, nextClockBoundary } from './alexJonesClock';
+// Soft slide: a pinned slot may start up to 5 minutes early or 15 minutes late. When a show would run past the window the planner stops it at an
+// Alex Jones clock break if one falls inside the window, otherwise it cuts in mid-talk (flagged "cut-in") and resumes the rest after the slot.
+// Gaps (no fresh podcast, an evening that is not full, the overnight hours) are filled with old-time radio episodes chosen by LENGTH so the
+// next pinned slot lands in its window; a gap too short for one episode gets a short sequence of Paul Harvey, news and station ID.
+// Never dead air without a warning: if a gap cannot be filled from real clips, the plan says so.
+import { buildPodcastSegments, type BreakItem, type BreakSource, type BreakTier, type EpisodeInfo, type PlannedBreak, type PodcastPlan } from './breakPlanner';
+import { buildAlexJonesSegments, nextClockBoundary, CLOCK_TAIL_NO_ID_SEC } from './alexJonesClock';
 import { denverMs, denverParts, hhmm, weekdayOfDateKey } from './denverClock';
 import { specialtyFor, type SpecialtyKey } from './weekdayRotation';
 
 export const SLIDE_EARLY_SEC = 5 * 60;
 export const SLIDE_LATE_SEC = 15 * 60;
-export const OVERNIGHT_MIN_SONG_SEC = 42 * 60;
+export const STATION_ID_SEC = 10;
 export const DAY_START: [number, number] = [5, 0];
 export const EVENING_START: [number, number] = [18, 0];
 export const OVERNIGHT_START: [number, number] = [23, 0];
 /** Rush "On This Day" pinned slots (Denver hour, minute), in order. */
 export const RUSH_PIN_TIMES: [number, number][] = [[7, 30], [10, 30], [14, 0], [18, 30], [22, 0]];
-/** Estimates use each break's target length; real picks differ a little, so the planner aims this far inside the late edge of the window. */
-export const ESTIMATE_MARGIN_SEC = 3 * 60;
+/** Planner estimates are exact (real clip lengths); this small margin keeps a unit from ending a hair past the late edge. */
+export const ESTIMATE_MARGIN_SEC = 60;
 /** A cut-in is never placed closer than this to either end of an episode. */
 const CUT_MARGIN_SEC = 30;
 
@@ -32,11 +31,13 @@ export type Phase = 'morning' | 'evening' | 'overnight';
 export type ShowKind = 'standard' | 'alex-jones';
 export interface TalkShow { id: string; name: string; kind: ShowKind; episode: EpisodeInfo }
 export interface Clip { id: string; name: string; durationSec: number }
+export type OtrFamilyKey = 'suspense' | 'cbs' | 'dimx' | 'backup';
+export interface OtrClip extends Clip { family: OtrFamilyKey }
 
 export interface DayInputs {
   /** The broadcast day's start date in Denver, "YYYY-MM-DD". The day runs 05:00 that date to 05:00 the next date. */
   dateKey: string;
-  /** Fresh podcasts for 05:00-18:00, in play order (derive from dailyLoopSources + the daily edition). */
+  /** Fresh podcasts for 05:00-18:00, in play order. */
   morningLoop: readonly TalkShow[];
   /** Current AJN / War Room shows for 18:00 on, in play order. */
   eveningShows: readonly TalkShow[];
@@ -44,32 +45,23 @@ export interface DayInputs {
   specialty: Partial<Record<SpecialtyKey, readonly TalkShow[]>>;
   /** Five Rush clips, one per pinned slot. null = no episode for that slot today (it is skipped and reported). */
   rushSlots: readonly (Clip | null)[];
+  /** Paul Harvey and news clips in today's rotated order (see rotation.ts): the planner takes them in order and never uses one twice in a day. */
   paulHarvey: readonly Clip[];
   news: readonly Clip[];
-  music: {
-    tracks: readonly MusicTrack[]; genres: ReadonlySet<string>;
-    /** Chance per source tag that a break draws from it (default: 0.5 for the app library's Pop & Hits pool, about 35-40% of songs). */
-    sourceWeights?: Readonly<Record<string, number>>;
-  };
-  /**
-   * Backup when no archive music can be planned at all (empty or unusable library): the break becomes a Live 109 stretch of the
-   * same length, labelled as a backup, stations alternating. Leave undefined to fall back to a Paul Harvey clip instead.
-   * (Songs that fail to LOAD while playing are handled at run time by musicFailover.ts.)
-   */
-  backup?: { stations: readonly string[] };
-  /** Seed for the random choices. Default: a hash of dateKey, so the same day always plans the same way. */
-  seed?: number;
+  /** Old-time radio episodes in today's rotated order. Main families first choice; 'backup' only when the main three are used up. */
+  otr: readonly OtrClip[];
+  /** Station ID length in seconds (default 10). The adapter picks the real file. */
+  stationIdSec?: number;
 }
 
-export type EntryKind = 'talk' | 'music' | 'clip' | 'station-id';
+export type EntryKind = 'talk' | 'clip' | 'station-id';
 export interface DayEntry {
   startMs: number; endMs: number; phase: Phase; kind: EntryKind; label: string;
   showId?: string; fromSec?: number; toSec?: number;
-  tier?: BreakTier; tracks?: string[]; relaxed?: string[];
-  /** clip roles: 'rush-on-this-day' | 'paul-harvey' | 'paul-harvey-fallback' | 'news'. music roles: 'break' | 'bridge' | 'overnight-run' */
+  /** clip roles: 'rush-on-this-day' | 'paul-harvey' | 'news' | 'otr' */
   role?: string;
-  /** Live backup entries only: the station to tune. */
-  station?: string;
+  /** otr clips: which pick the episode is from. */
+  family?: OtrFamilyKey;
 }
 export interface SlideRecord { label: string; pinMs: number; firedMs: number; slideSec: number }
 export interface DayPlan {
@@ -80,21 +72,21 @@ export interface DayPlan {
 }
 
 const hash32 = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const avg = (xs: readonly Clip[]): number => (xs.length ? xs.reduce((a, c) => a + c.durationSec, 0) / xs.length : 0);
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Estimate: where a show's breaks will land, using each tier's target length (no picker, no randomness).
-
-const breakEstSec = (tier: BreakTier): number => TIERS[tier].targetSec + (TIERS[tier].stationId ? STATION_ID_SEC : 0);
+// Estimate: where a show ends, using the average clip length for its breaks (no clips are taken).
 
 interface Estimate {
   endMs: number;
-  /** Time at which each mid-episode break has finished; afterBreaks = how many breaks were counted. */
+  /** Time at which each mid-show break (Alex Jones clock) has finished; afterBreaks = how many breaks were counted. */
   boundaries: { tMs: number; afterBreaks: number }[];
   /** Stretches of talk, with the episode position where each begins. */
   talk: { fromMs: number; toMs: number; fromPos: number }[];
 }
+export interface BreakEstimates { closingSec: number; clockMidSec: number; clockShortSec: number }
 
-export function estimateShow(show: TalkShow, cursorSec: number, startMs: number): Estimate {
+export function estimateShow(show: TalkShow, cursorSec: number, startMs: number, est: BreakEstimates): Estimate {
   const dur = show.episode.durationSec;
   const boundaries: Estimate['boundaries'] = [];
   const talk: Estimate['talk'] = [];
@@ -105,24 +97,19 @@ export function estimateShow(show: TalkShow, cursorSec: number, startMs: number)
     while (pos < dur) {
       const s = (t / 1000) % 3600;
       const b = nextClockBoundary(s);
-      const chunk = Math.min(dur - pos, b.atSec - s);
+      let chunk = Math.min(dur - pos, b.atSec - s);
+      if (b.tier === 'clock-short' && dur - (pos + chunk) > 0 && dur - (pos + chunk) < CLOCK_TAIL_NO_ID_SEC) chunk = dur - pos;
       talk.push({ fromMs: t, toMs: t + chunk * 1000, fromPos: pos });
       pos += chunk; t += chunk * 1000;
       if (pos >= dur) break;
-      t += breakEstSec(b.tier) * 1000; n++;
+      t += (b.tier === 'clock-mid' ? est.clockMidSec : est.clockShortSec) * 1000; n++;
       boundaries.push({ tMs: t, afterBreaks: n });
     }
   } else {
-    let n = 0;
-    for (const p of planBreakPoints(dur).filter((q) => q.atSec > cursorSec)) {
-      talk.push({ fromMs: t, toMs: t + (p.atSec - pos) * 1000, fromPos: pos });
-      t += (p.atSec - pos) * 1000 + breakEstSec(p.tier) * 1000; pos = p.atSec; n++;
-      boundaries.push({ tMs: t, afterBreaks: n });
-    }
     talk.push({ fromMs: t, toMs: t + (dur - pos) * 1000, fromPos: pos });
     t += (dur - pos) * 1000;
   }
-  t += breakEstSec('bumper') * 1000;
+  t += est.closingSec * 1000;
   return { endMs: t, boundaries, talk };
 }
 
@@ -162,7 +149,7 @@ export function planDay(inp: DayInputs): DayPlan {
   const endMs = denverMs(inp.dateKey, 24 + DAY_START[0], DAY_START[1]);
   const weekday = weekdayOfDateKey(inp.dateKey);
   const specialtyKey = specialtyFor(weekday);
-  const picker = new MusicPicker(inp.music.tracks, inp.music.genres, makeRng(inp.seed ?? hash32(inp.dateKey)), inp.music.sourceWeights ?? DEFAULT_SOURCE_WEIGHTS);
+  const idSec = inp.stationIdSec ?? STATION_ID_SEC;
   const entries: DayEntry[] = [];
   const slides: SlideRecord[] = [];
   const warnings: string[] = [];
@@ -179,55 +166,69 @@ export function planDay(inp: DayInputs): DayPlan {
   let phase = 'morning' as Phase;
   let queue: QueueItem[] = inp.morningLoop.map((show) => ({ show, cursorSec: 0 }));
   let pinIdx = 0;
-  let bridgeWarned = false;
-  let backupIdx = 0;
-  const backupWarned = new Set<Phase>();
-  let phIdx = inp.paulHarvey.length ? hash32(inp.dateKey + 'ph') % inp.paulHarvey.length : 0;
-  let newsIdx = inp.news.length ? hash32(inp.dateKey + 'news') % inp.news.length : 0;
+  const gapWarned = new Set<string>();
+  const warnOnce = (k: string, msg: string): void => { if (!gapWarned.has(k)) { gapWarned.add(k); warnings.push(msg); } };
 
   const add = (e: Omit<DayEntry, 'phase'>): void => { entries.push({ ...e, phase }); t = e.endMs; };
 
-  const addBreak = (pick: BreakPick, role: string, label: string, showId?: string): void => {
-    if (pick.fallback === 'paul-harvey' && inp.backup && inp.backup.stations.length) {
-      const station = inp.backup.stations[backupIdx++ % inp.backup.stations.length];
-      if (!backupWarned.has(phase)) { backupWarned.add(phase); warnings.push(`${phase}: no archive music could be planned, Live 109 backup (${station}) used for music breaks`); }
-      add({ startMs: t, endMs: t + TIERS[pick.tier].targetSec * 1000, kind: 'music', role: 'backup-live-109', label: `Live 109 backup: ${station}`, showId, tier: pick.tier, station, relaxed: pick.relaxed });
-    } else if (pick.fallback === 'paul-harvey') {
-      add({ startMs: t, endMs: t + PAUL_HARVEY_FILLER_SEC * 1000, kind: 'clip', role: 'paul-harvey-fallback', label: 'Paul Harvey (no usable song)', showId, tier: pick.tier, relaxed: pick.relaxed });
-    } else {
-      const songSec = pick.tracks.reduce((a, x) => a + (x.durationSec as number), 0);
-      add({ startMs: t, endMs: t + songSec * 1000, kind: 'music', role, label, showId, tier: pick.tier, tracks: pick.tracks.map((x) => x.id), relaxed: pick.relaxed });
+  // --- spoken break clips: each Paul Harvey / news / old-time radio clip is used once per day -------------------------
+  let phIdx = 0; let newsIdx = 0;
+  const usedOtr = new Set<string>();
+  const nextPh = (): Clip | null => (phIdx < inp.paulHarvey.length ? inp.paulHarvey[phIdx++] : null);
+  const nextNews = (): Clip | null => (newsIdx < inp.news.length ? inp.news[newsIdx++] : null);
+  const phAvg = avg(inp.paulHarvey); const newsAvg = avg(inp.news);
+  const estimates: BreakEstimates = { closingSec: idSec + phAvg, clockMidSec: newsAvg || idSec, clockShortSec: idSec };
+  const trailerEstSec = idSec + phAvg + newsAvg;
+
+  const idItem: BreakItem = { kind: 'station-id', sec: idSec };
+  const clipItem = (role: 'paul-harvey' | 'news', c: Clip): BreakItem => ({ kind: 'clip', role, clip: c });
+  const total = (items: BreakItem[]): number => items.reduce((a, i) => a + (i.kind === 'station-id' ? i.sec : i.clip.durationSec), 0);
+  const breaks: BreakSource = {
+    pick(tier: BreakTier): PlannedBreak {
+      const items: BreakItem[] = [];
+      if (tier === 'closing') {
+        items.push(idItem);
+        const c = nextPh();
+        if (c) items.push(clipItem('paul-harvey', c)); else warnOnce('ph', `${phase}: the Paul Harvey clips for today are used up, later breaks are a station ID only`);
+      } else if (tier === 'clock-mid') {
+        const c = nextNews();
+        if (c) items.push(clipItem('news', c));
+        else { warnOnce('news', `${phase}: the news clips for today are used up, later Alex Jones clock breaks are a station ID only`); items.push(idItem); }
+      } else items.push(idItem); // 'cut', 'rush-after', 'clock-short'
+      return { tier, items, totalSec: total(items) };
+    },
+  };
+
+  const addBreak = (pick: PlannedBreak, showId?: string): void => {
+    for (const it of pick.items) {
+      if (it.kind === 'station-id') add({ startMs: t, endMs: t + it.sec * 1000, kind: 'station-id', label: 'Station ID', showId });
+      else add({ startMs: t, endMs: t + it.clip.durationSec * 1000, kind: 'clip', role: it.role, label: it.role === 'news' ? `News: ${it.clip.name}` : `Paul Harvey: ${it.clip.name}`, showId: it.clip.id });
     }
-    if (pick.stationId) add({ startMs: t, endMs: t + STATION_ID_SEC * 1000, kind: 'station-id', label: 'Station ID', showId });
   };
 
   const addPlan = (show: TalkShow, plan: PodcastPlan): void => {
     for (const seg of plan.segments) {
-      if (seg.kind === 'talk') {
-        add({ startMs: t, endMs: t + (seg.toSec - seg.fromSec) * 1000, kind: 'talk', label: `${show.name}: ${show.episode.title}`, showId: show.id, fromSec: seg.fromSec, toSec: seg.toSec });
-      } else {
-        addBreak(seg.pick, 'break', `Music (${seg.tier})`, show.id);
-      }
+      if (seg.kind === 'talk') add({ startMs: t, endMs: t + (seg.toSec - seg.fromSec) * 1000, kind: 'talk', label: `${show.name}: ${show.episode.title}`, showId: show.id, fromSec: seg.fromSec, toSec: seg.toSec });
+      else addBreak(seg.pick, show.id);
     }
   };
 
-  const runShow = (item: QueueItem, opts: BuildOpts): void => {
+  const runShow = (item: QueueItem, opts: { fromSec?: number; toSec?: number; stopAfterBreaks?: number; closing?: 'bumper' | 'none' }): void => {
     const build = item.show.kind === 'alex-jones' ? buildAlexJonesSegments : buildPodcastSegments;
-    const plan = build(item.show.episode, picker, t, { fromSec: item.cursorSec, ...opts });
+    const plan = build(item.show.episode, breaks, t, { fromSec: item.cursorSec, ...opts });
     addPlan(item.show, plan);
     item.cursorSec = plan.cursorSec;
   };
 
-  const clipEntry = (clip: Clip, role: string, label: string): void =>
-    add({ startMs: t, endMs: t + clip.durationSec * 1000, kind: 'clip', role, label, showId: clip.id });
+  const clipEntry = (clip: Clip, role: string, label: string, family?: OtrFamilyKey): void =>
+    add({ startMs: t, endMs: t + clip.durationSec * 1000, kind: 'clip', role, label, showId: clip.id, ...(family ? { family } : {}) });
 
   const enterPhase = (p: 'evening' | 'overnight'): void => {
     for (const q of queue) if (q.cursorSec < q.show.episode.durationSec) unplayed.push({ phase, showId: q.show.id, remainingSec: Math.round(q.show.episode.durationSec - q.cursorSec) });
     phase = p;
-    bridgeWarned = false;
     if (p === 'evening') {
       const spec = inp.specialty[specialtyKey] ?? [];
-      if (!spec.length) warnings.push(`no episodes supplied for the weekday specialty "${specialtyKey}": the evening gap is filled with music`);
+      if (!spec.length) warnings.push(`no episodes supplied for the weekday specialty "${specialtyKey}": the evening gap is filled with old-time radio`);
       queue = [...inp.eveningShows, ...spec].map((show) => ({ show, cursorSec: 0 }));
     } else queue = [];
   };
@@ -240,46 +241,79 @@ export function planDay(inp: DayInputs): DayPlan {
     if (pin.kind === 'daypart') { enterPhase(pin.phase); return false; }
     const clip = inp.rushSlots[pin.slot] ?? null;
     if (!clip) { warnings.push(`${pin.label}: no Rush "On This Day" episode for today, slot skipped`); return false; }
+    const prev = entries[entries.length - 1];
+    if (!prev || prev.kind !== 'station-id') add({ startMs: t, endMs: t + idSec * 1000, kind: 'station-id', label: 'Station ID' }); // every Rush slot opens with an ID
     clipEntry(clip, 'rush-on-this-day', `Rush Limbaugh, On This Day: ${clip.name}`);
-    addBreak(picker.pick('bumper', t), 'break', 'Music (bumper)');
+    addBreak(breaks.pick('rush-after', t));
     return false;
   };
 
-  const bridge = (pinMs: number): void => {
-    if (!bridgeWarned) { warnings.push(`${phase}: show queue ran out at ${hhmm(t)}, music fills until the next pinned slot`); bridgeWarned = true; }
-    const gap = (pinMs - SLIDE_EARLY_SEC * 1000 - t) / 1000;
-    addBreak(picker.pick(gap >= 600 ? 'mid' : 'bumper', t), 'bridge', 'Music (fill)');
-  };
-
-  const overnightCycle = (): void => {
-    let songSec = 0;
-    while (songSec < OVERNIGHT_MIN_SONG_SEC) {
-      if (t >= endMs - SLIDE_EARLY_SEC * 1000) break; // no new song run after 04:55: the cycle finishes with its clips
-      const startT = t;
-      addBreak(picker.pick('mid', t), 'overnight-run', 'Music (overnight)');
-      songSec += (t - startT) / 1000;
+  // --- gap fill: old-time radio chosen by length, then short clip sequences -------------------------------------------
+  const lateOkSec = SLIDE_LATE_SEC - ESTIMATE_MARGIN_SEC;
+  const familyOrder = (): OtrFamilyKey[] => (phase === 'overnight' ? ['cbs', 'suspense', 'dimx', 'backup'] : ['suspense', 'dimx', 'cbs', 'backup']);
+  const pickOtr = (gapSec: number, earlySec: number): OtrClip | null => {
+    const free = inp.otr.filter((c) => !usedOtr.has(c.id) && c.durationSec > 0);
+    if (!free.length) return null;
+    const main = free.filter((c) => c.family !== 'backup');
+    const pool = main.length ? main : free;
+    const minUnit = Math.min(...pool.map((c) => c.durationSec)) + trailerEstSec;
+    const remOf = (c: OtrClip): number => gapSec - (c.durationSec + trailerEstSec);
+    const isFinal = (c: OtrClip): boolean => { const r = remOf(c); return r <= earlySec && r >= -lateOkSec; };
+    for (const fam of familyOrder()) {
+      const finals = pool.filter((c) => c.family === fam && isFinal(c));
+      if (finals.length) return finals.reduce((m, c) => (Math.abs(remOf(c)) < Math.abs(remOf(m)) ? c : m));
     }
-    if (inp.paulHarvey.length) { const c = inp.paulHarvey[phIdx++ % inp.paulHarvey.length]; clipEntry(c, 'paul-harvey', `Paul Harvey: ${c.name}`); }
-    else warnings.push('overnight: no Paul Harvey clips supplied, cycle has no clip');
-    add({ startMs: t, endMs: t + STATION_ID_SEC * 1000, kind: 'station-id', label: 'Station ID' });
-    if (inp.news.length) { const c = inp.news[newsIdx++ % inp.news.length]; clipEntry(c, 'news', `News: ${c.name}`); }
-    else warnings.push('overnight: no news clips supplied, cycle has no news clip');
+    for (const fam of familyOrder()) {
+      const c = pool.find((x) => x.family === fam && remOf(x) >= minUnit);
+      if (c) return c;
+    }
+    return null;
+  };
+  /** Fill from t until the pin's early edge: old-time radio when one fits, otherwise a short Paul Harvey / news / ID sequence. */
+  const fillGap = (pinMs: number, why: string, earlySec: number): void => {
+    for (let guard = 0; guard < 200; guard++) {
+      const gapSec = (pinMs - t) / 1000;
+      if (t >= pinMs - earlySec * 1000) return;
+      if (gapSec - earlySec < 30) { t = pinMs - earlySec * 1000; return; } // a hole under 30 s is not worth another clip
+      const c = pickOtr(gapSec, earlySec);
+      if (c) {
+        usedOtr.add(c.id);
+        clipEntry(c, 'otr', `Old-time radio: ${c.name}`, c.family);
+        add({ startMs: t, endMs: t + idSec * 1000, kind: 'station-id', label: 'Station ID' });
+        const ph = nextPh(); if (ph) clipEntry(ph, 'paul-harvey', `Paul Harvey: ${ph.name}`); else warnOnce('ph', `${phase}: the Paul Harvey clips for today are used up, later breaks are a station ID only`);
+        const nw = nextNews(); if (nw) clipEntry(nw, 'news', `News: ${nw.name}`); else warnOnce('news', `${phase}: the news clips for today are used up`);
+        continue;
+      }
+      // Nothing fits as old-time radio: a short sequence (Paul Harvey, news, station ID) that lands on the window.
+      const ph = nextPh(); const nw = nextNews();
+      if (!ph && !nw) {
+        const to = pinMs - earlySec * 1000;
+        warnings.push(`GAP ${hhmm(t)}-${hhmm(to)} (${why}): no old-time radio, Paul Harvey or news clip left to fill it, nothing is planned there`);
+        t = to; return;
+      }
+      const room = (): number => (pinMs - t) / 1000 + 60; // a unit may run at most 60 s past the pin
+      if (ph && ph.durationSec <= room()) clipEntry(ph, 'paul-harvey', `Paul Harvey: ${ph.name}`);
+      if (nw && nw.durationSec <= room()) clipEntry(nw, 'news', `News: ${nw.name}`);
+      add({ startMs: t, endMs: t + idSec * 1000, kind: 'station-id', label: 'Station ID' });
+    }
   };
 
   for (let guard = 0; guard < 5000; guard++) {
     const pin = pins[pinIdx];
     if (!pin) break;
-    if (t >= pin.ms - SLIDE_EARLY_SEC * 1000) { const stop = firePin(pin); pinIdx++; if (stop) break; continue; }
-    if (phase === 'overnight') { overnightCycle(); continue; }
+    // The day's end pin never fires early: the next day's first show starts on the 05:00 clock, so the last unit must reach it (a short overshoot is cut by appendNextDay).
+    const earlySec = pin.kind === 'end' ? 0 : SLIDE_EARLY_SEC;
+    if (t >= pin.ms - earlySec * 1000) { const stop = firePin(pin); pinIdx++; if (stop) break; continue; }
+    if (phase === 'overnight') { fillGap(pin.ms, 'overnight', earlySec); continue; }
     while (queue.length && queue[0].cursorSec >= queue[0].show.episode.durationSec) queue.shift();
     const item = queue[0];
-    if (!item) { bridge(pin.ms); continue; }
+    if (!item) { fillGap(pin.ms, phase === 'morning' ? 'no fresh podcast left' : 'evening shows used up', earlySec); continue; }
     if (!(item.show.episode.durationSec > 0)) { warnings.push(`${item.show.name}: episode has no usable length, skipped`); queue.shift(); continue; }
-    const cut = chooseCut(estimateShow(item.show, item.cursorSec, t), pin.ms, item.cursorSec, item.show.episode.durationSec);
+    const cut = chooseCut(estimateShow(item.show, item.cursorSec, t, estimates), pin.ms, item.cursorSec, item.show.episode.durationSec);
     if (cut.kind === 'full') { runShow(item, {}); queue.shift(); }
     else if (cut.kind === 'boundary') runShow(item, { stopAfterBreaks: cut.stopAfterBreaks });
     else {
-      warnings.push(`cut-in: ${item.show.name} cut mid-talk near ${hhmm(pin.ms)} for ${pin.label} (no break fell inside the slide window); ${pin.kind === 'rush' ? 'it resumes afterwards' : 'the rest of it is not played today'}`);
+      warnings.push(`cut-in: ${item.show.name} cut mid-talk near ${hhmm(pin.ms)} for ${pin.label}; ${pin.kind === 'rush' ? 'it resumes afterwards' : 'the rest of it is not played today'}`);
       runShow(item, { toSec: cut.toSec, closing: 'bumper' });
     }
     // A part stopped for a daypart change is not resumed: enterPhase records the leftover as unplayed.
@@ -293,34 +327,30 @@ export function planDay(inp: DayInputs): DayPlan {
 
 const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
-export function formatDayPlan(plan: DayPlan, byId: (id: string) => string = (id) => id): string {
+export function formatDayPlan(plan: DayPlan): string {
   const lines: string[] = [];
   let lastPhase = '';
   for (const e of plan.entries) {
     if (e.phase !== lastPhase) { lines.push('', `=== ${e.phase.toUpperCase()} ===`); lastPhase = e.phase; }
     const len = mmss((e.endMs - e.startMs) / 1000);
-    const extra = e.kind === 'talk' ? ` [${mmss(e.fromSec as number)}-${mmss(e.toSec as number)}]` : e.tracks ? ` [${e.tracks.join(', ')}]` : '';
-    const flag = e.relaxed && e.relaxed.length ? ` (relaxed: ${e.relaxed.join(', ')})` : '';
-    lines.push(`${hhmm(e.startMs)}  ${e.kind.padEnd(10)} ${len.padStart(6)}  ${e.label}${extra}${flag}`);
+    const extra = e.kind === 'talk' ? ` [${mmss(e.fromSec as number)}-${mmss(e.toSec as number)}]` : '';
+    lines.push(`${hhmm(e.startMs)}  ${e.kind.padEnd(10)} ${len.padStart(6)}  ${e.label}${extra}`);
   }
-  void byId;
   return lines.join('\n');
 }
 
 export interface DaySummary {
-  totalMin: number; talkMin: number; musicMin: number; clipMin: number; idCount: number;
-  songsPlayed: number; distinctSongs: number; popSongs: number; backupMin: number; relaxedBreaks: number;
+  totalMin: number; talkMin: number; otrMin: number; clipMin: number; idCount: number; paulHarveyCount: number; newsCount: number; otrCount: number;
   firstStart: string; lastEnd: string;
 }
 export function summarizeDay(plan: DayPlan): DaySummary {
-  const min = (k: EntryKind) => Math.round(plan.entries.filter((e) => e.kind === k).reduce((a, e) => a + (e.endMs - e.startMs), 0) / 60000);
-  const songs = plan.entries.flatMap((e) => e.tracks ?? []);
+  const dur = (f: (e: DayEntry) => boolean) => Math.round(plan.entries.filter(f).reduce((a, e) => a + (e.endMs - e.startMs), 0) / 60000);
+  const cnt = (f: (e: DayEntry) => boolean) => plan.entries.filter(f).length;
   const first = plan.entries[0]; const last = plan.entries[plan.entries.length - 1];
   return {
-    totalMin: Math.round(((last?.endMs ?? plan.startMs) - plan.startMs) / 60000), talkMin: min('talk'), musicMin: min('music'), clipMin: min('clip'),
-    idCount: plan.entries.filter((e) => e.kind === 'station-id').length, songsPlayed: songs.length, distinctSongs: new Set(songs).size, popSongs: songs.filter((id) => id.startsWith('pop::')).length,
-    backupMin: Math.round(plan.entries.filter((e) => e.role === 'backup-live-109').reduce((a, e) => a + (e.endMs - e.startMs), 0) / 60000),
-    relaxedBreaks: plan.entries.filter((e) => e.relaxed && e.relaxed.length).length,
+    totalMin: Math.round(((last?.endMs ?? plan.startMs) - plan.startMs) / 60000),
+    talkMin: dur((e) => e.kind === 'talk'), otrMin: dur((e) => e.role === 'otr'), clipMin: dur((e) => e.kind === 'clip' && e.role !== 'otr'),
+    idCount: cnt((e) => e.kind === 'station-id'), paulHarveyCount: cnt((e) => e.role === 'paul-harvey'), newsCount: cnt((e) => e.role === 'news'), otrCount: cnt((e) => e.role === 'otr'),
     firstStart: first ? hhmm(first.startMs) : '-', lastEnd: last ? hhmm(last.endMs) : '-',
   };
 }

@@ -53,6 +53,8 @@ export const GUIDES: Guide[] = [
     description: 'Curated classic cinema resolved from the verified Movies Classics Archive manifest' },
   { id: 'old-british-tv', name: 'Old British TV', type: 'video', enabled: true,
     description: 'British dramas, comedies, soaps, children\'s TV and adverts from the @old_british_tv689 Archive uploads' },
+  { id: 'canadian-cinema', name: 'Canadian Cinema', type: 'video', enabled: true,
+    description: 'Canadian features, classic Mountie films, northern B-movies and documentaries from the Canadian Film Archive and verified Archive.org items' },
 ];
 
 const channelsMap = new Map<string, Channel>();
@@ -1093,6 +1095,9 @@ async function getScheduleForGuideRaw(guideId='cable-tv',movieNow?:Date):Promise
     // Real Archive durations; a deterministic daily rotation (same module as Movies) so each channel
     // fills the 24h day and moves on to the next episodes tomorrow.
     return (await import('./server/britishTv')).britishTvChannels(movieNow??new Date());
+  }
+  if(guideId==='canadian-cinema'){
+    return (await import('./server/canadianTv')).canadianTvChannels(movieNow??new Date());
   }
   if(guideId==='science-documentaries'){
     const programs=getCanonicalPrograms().filter((program)=>program.guideId===guideId && program.channelId==='nova-wonders');

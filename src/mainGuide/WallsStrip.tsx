@@ -6,6 +6,7 @@ import { WALL_STATIONS, rememberWallStation, type WallStationId } from '../walls
 export function wallForChannel(guideId: string, channelName: string): WallStationId | null {
   if (guideId === 'old-british-tv') return 'british-tv';
   if (guideId === 'classic-tv') return 'classic-tv';
+  if (guideId === 'canadian-cinema') return 'canadian-tv';
   if (/retro/i.test(channelName)) return 'retro-tv';
   if (/canad/i.test(channelName)) return 'canadian-tv';
   return null;

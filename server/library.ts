@@ -11,6 +11,7 @@ export const LIBRARY_SOURCES: Array<{ guideId: string; category: (ch: ScheduleCh
   { guideId: 'movies-classics-vault', category: () => 'classics' },
   { guideId: 'classic-tv', category: () => 'classics' },
   { guideId: 'old-british-tv', category: () => 'classics' },
+  { guideId: 'canadian-cinema', category: () => 'classics' },
   { guideId: 'audio-podcasts', category: (ch) => (ch.mediaType === 'audio' ? 'audio' : null) },
 ];
 const PER_CHANNEL = 60, PER_CATEGORY = 400;

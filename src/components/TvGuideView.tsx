@@ -27,7 +27,7 @@ const AJN_RESOURCE_GUIDE: Guide = {
 // Display-only short names so the eight guide buttons stay one line and equal width (server names are unchanged).
 const GUIDE_SHORT_NAMES: Record<string, string> = {
   'cable-tv': 'Cable TV', 'classic-tv': 'Classic TV', 'audio-podcasts': 'Audio & Podcasts', 'science-documentaries': 'Documentaries',
-  'live-tv': 'Live TV', 'movies-classics-vault': 'Movies', 'old-british-tv': 'British TV', 'ajn-archive-special-feeds': 'AJN Feeds',
+  'live-tv': 'Live TV', 'movies-classics-vault': 'Movies', 'old-british-tv': 'British TV', 'canadian-cinema': 'Canadian', 'ajn-archive-special-feeds': 'AJN Feeds',
 };
 
 export function TvGuideView({ onSelectProgram, onNavigate, active = true, playingChannelId = null }: TvGuideViewProps) {

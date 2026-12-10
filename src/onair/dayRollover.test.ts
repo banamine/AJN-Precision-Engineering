@@ -5,14 +5,10 @@ import { test } from 'node:test';
 import { buildPlannerDay, dayKeyAt, mergeNewPlan, nextDayKey, rolloverAction, sameSchedule, segmentsAfter, appendNextDay, dayKeyOfSegment, BRIDGE_MS } from './plannerAdapter';
 import { segmentIndexAt, type Segment } from './runOfShow';
 import { AJN_PLAYOUT as E } from './engine.js';
-import songsData from '../data/onAirSongs.json';
 import stationIds from '../data/stationIds.json';
-import type { MusicTrack } from './musicLibrary';
 import type { Edition } from '../utils/dailyEdition';
 import { denverMs } from './denverClock';
 
-const songs = songsData as unknown as MusicTrack[];
-const genres = new Set(songs.map((t) => t.genre));
 const D1 = '2026-12-01'; const D2 = '2026-12-02';
 const slot = (n: number, min: number, tag = '') => ({ showId: `show${n}`, showName: `Show ${n} (podcast)`, channelId: `ch${n}`, programId: `prog${n}${tag}`, guid: `g${n}${tag}`, title: `Episode ${n}${tag}`, src: `https://example.test/ep${n}${tag}.mp3`, publishedMs: null, durationSeconds: min * 60, durationSource: 'rss' as const, startMs: 0, endMs: 0, label: 'NEW' as never });
 const MINS = [62, 48, 95, 35, 70, 120, 55, 40, 85, 66, 30, 75, 90, 52];
@@ -20,9 +16,8 @@ const mkEdition = (dateKey: string, id: string, tag = '', extra: ReturnType<type
 let uid = 0;
 const fc = (kind: string, i: number, dur: number, channel?: string) => ({ kind, channelId: `c-${kind}`, channel: channel ?? kind, showId: `${kind}${i}-${uid}`, title: `${kind} ${i}`, src: `https://example.test/${kind}${i}-${uid++}.mp3`, startSec: 0, durSec: dur, clipDate: `20${10 + i}-12-01` });
 const many = (kind: string, n: number, dur: number, ch?: string) => Array.from({ length: n }, (_, i) => fc(kind, i, dur, ch));
-const pool = { schemaVersion: 1, builtAt: 'x', news: many('news', 6, 300), long: many('long', 3, 3 * 3600, 'INFO WARS SURVIVAL'), quash: many('quash', 3, 700), talk: [...many('talk', 3, 5400, 'Coast to Coast AM'), ...many('talk', 3, 5400, 'Long John Nebel'), ...many('talk', 3, 5400, 'New World Order Exposed (1969)')], harvey: many('harvey', 5, 240), rush: many('rush', 6, 2200), ajfresh: many('ajfresh', 3, 3 * 3600), missing: [] } as never;
-const STATION = 'Classic Rock 109';
-const plan = (edition: Edition | null, dateKey?: string) => buildPlannerDay({ edition, pool, songs, genres, stationIds: stationIds as never, backupStations: [STATION, 'Classic Hits 109'], ...(dateKey ? { dateKey } : {}) });
+const pool = { schemaVersion: 1, builtAt: 'x', news: many('news', 40, 300), long: many('long', 3, 3 * 3600, 'INFO WARS SURVIVAL'), quash: many('quash', 3, 700), talk: [...many('talk', 3, 5400, 'Coast to Coast AM'), ...many('talk', 3, 5400, 'Long John Nebel'), ...many('talk', 3, 5400, 'New World Order Exposed (1969)')], harvey: many('harvey', 60, 240), rush: many('rush', 6, 2200), ajfresh: many('ajfresh', 3, 3 * 3600), otr: Array.from({ length: 60 }, (_, i) => ({ ...fc('otr', i, [1800, 2700, 1500, 2640][i % 4]), family: (['suspense', 'cbs', 'dimx', 'cbs'] as const)[i % 4] })), missing: [] } as never;
+const plan = (edition: Edition | null, dateKey?: string) => buildPlannerDay({ edition, pool, stationIds: stationIds as never, ...(dateKey ? { dateKey } : {}) });
 
 /** Overlapping audio: the same range of one episode (or clip) scheduled twice. `episodesOnly`: ignore filler clips. */
 function replays(list: readonly Segment[], episodesOnly = false): number {
@@ -96,21 +91,21 @@ test('a newer edition arriving at any music break never replays an episode, neve
   assert.ok(A.ok && B.ok);
   let cuts = 0;
   A.segments.forEach((m, k) => {
-    if (m.type !== 'music') return;
+    if (m.plannerKind !== 'station-id') return;
     cuts++;
     const after = m.endMs; const played = A.segments.slice(0, k + 1);
-    const merged = [...played, ...mergeNewPlan(played, segmentsAfter(B, after), after, STATION)];
+    const merged = [...played, ...mergeNewPlan(played, segmentsAfter(B, after), after, pool)];
     assert.equal(replays(merged, true), 0, `replay after cut at ${k}`);
     for (let i = k + 2; i < merged.length; i++) assert.ok(Math.abs(merged[i].startMs - merged[i - 1].endMs) <= 1, `gap at ${i} (cut ${k})`);
     // the shows planned after the cut keep their planned start times
-    for (const g of segmentsAfter(B, after)) { const same = merged.find((x) => x.id === g.id); if (same) assert.equal(same.startMs, g.startMs); }
+    for (const g of segmentsAfter(B, after)) { const same = merged.slice(k + 1).find((x) => x.id === g.id); if (same && same.startOffsetSec === g.startOffsetSec) assert.equal(same.startMs, g.startMs); }
   });
   assert.ok(cuts > 20);
 });
 
 test('a newer edition that changes nothing still to come is a no-op (nothing is replaced)', () => {
   const A = plan(mkEdition(D1, 'eA')); const B = plan(mkEdition(D1, 'eB'));
-  const k = A.segments.findIndex((g) => g.type === 'music' && g.startMs > denverMs(D1, 9));
+  const k = A.segments.findIndex((g) => g.plannerKind === 'station-id' && g.startMs > denverMs(D1, 9));
   const after = A.segments[k].endMs;
   assert.ok(sameSchedule(segmentsAfter(B, after), A.segments.filter((g) => g.startMs >= after - 60_000)));
 });
@@ -125,8 +120,8 @@ test('day roll-over: far from the end nothing happens; within 3 h of the end the
   const day1 = plan(mkEdition(D1, 'e1')); const ros = day1.segments; const end = ros[ros.length - 1].endMs;
   const build = (e: Edition, k: string) => plan(e, k);
   const ed2 = mkEdition(D2, 'e2', 'd2');
-  assert.equal(rolloverAction(ros, end - 5 * 3600_000, ed2, build, null, STATION).kind, 'none');
-  const act = rolloverAction(ros, end - 2 * 3600_000, ed2, build, ros[ros.length - 40].id, STATION);
+  assert.equal(rolloverAction(ros, end - 5 * 3600_000, ed2, build, null, pool).kind, 'none');
+  const act = rolloverAction(ros, end - 2 * 3600_000, ed2, build, ros[ros.length - 40].id, pool);
   assert.equal(act.kind, 'next-day');
   if (act.kind !== 'next-day') return;
   assert.equal(act.dayKey, D2);
@@ -135,24 +130,25 @@ test('day roll-over: far from the end nothing happens; within 3 h of the end the
   assert.equal(firstNext.startMs, denverMs(D2, 5), 'the new day starts at 05:00 sharp');
   assert.ok(!merged.some((g) => dayKeyOfSegment(g) === D1 && g.startMs >= denverMs(D2, 5)), "yesterday's overshoot past 05:00 is dropped");
   assert.equal(replays(merged, true), 0, "tomorrow's episodes are not yesterday's");
-  assert.equal(rolloverAction(merged, end - 2 * 3600_000, ed2, build, null, STATION).kind, 'none', 'already appended: not appended twice');
+  assert.equal(rolloverAction(merged, end - 2 * 3600_000, ed2, build, null, pool).kind, 'none', 'already appended: not appended twice');
 });
 
 test('day roll-over: tomorrow\'s edition missing => nothing early, then a live-station stand-in near the end; never a wrap to yesterday\'s first show', () => {
   const day1 = plan(mkEdition(D1, 'e1')); const ros = day1.segments; const end = ros[ros.length - 1].endMs;
   const build = (e: Edition, k: string) => plan(e, k);
   const sameDayEdition = mkEdition(D1, 'e1');
-  assert.equal(rolloverAction(ros, end - 2 * 3600_000, sameDayEdition, build, null, STATION).kind, 'none');
-  assert.equal(rolloverAction(ros, end - 21 * 60_000, sameDayEdition, build, null, STATION).kind, 'none');
-  const act = rolloverAction(ros, end - 19 * 60_000, null, build, null, STATION);
+  assert.equal(rolloverAction(ros, end - 2 * 3600_000, sameDayEdition, build, null, pool).kind, 'none');
+  assert.equal(rolloverAction(ros, end - 21 * 60_000, sameDayEdition, build, null, pool).kind, 'none');
+  const act = rolloverAction(ros, end - 19 * 60_000, null, build, null, pool);
   assert.equal(act.kind, 'bridge');
   if (act.kind !== 'bridge') return;
-  assert.equal(act.segment.startMs, end); assert.equal(act.segment.durationMs, BRIDGE_MS); assert.equal(act.segment.type, 'music');
-  const extended = [...ros, act.segment];
-  assert.equal(rolloverAction(extended, end + 10 * 60_000, null, build, null, STATION).kind, 'none');   // the stand-in itself has 40 min
-  assert.equal(rolloverAction(extended, end + BRIDGE_MS - 19 * 60_000, null, build, null, STATION).kind, 'bridge'); // and is renewed, still no replay
+  assert.equal(act.segments[0].startMs, end); assert.ok(act.segments.every((g) => g.type === 'podcast' && g.filler)); // real filler, never music
+  assert.ok(act.segments.reduce((a, g) => a + g.durationMs, 0) <= BRIDGE_MS);
+  const extended = [...ros, ...act.segments];
+  assert.equal(rolloverAction(extended, end + 5 * 60_000, null, build, null, pool).kind, 'none');   // the stand-in itself covers the next minutes
+  assert.equal(rolloverAction(extended, extended[extended.length - 1].endMs - 19 * 60_000, null, build, null, pool).kind, 'bridge'); // and is renewed, still no replay
   // when tomorrow's edition finally arrives, it replaces the stand-in and starts on the clock
-  const late = rolloverAction(extended, end + 10 * 60_000, mkEdition(D2, 'e2', 'd2'), build, act.segment.id, STATION);
+  const late = rolloverAction(extended, end + 10 * 60_000, mkEdition(D2, 'e2', 'd2'), build, act.segments[0].id, pool);
   assert.equal(late.kind, 'next-day');
 });
 

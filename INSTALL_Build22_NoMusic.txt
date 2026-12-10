@@ -1,0 +1,14 @@
+Build 22 - On Air without music (old-time radio fillers)
+1. Unzip over the project root (replaces the 15 files at their paths).
+2. DELETE these 9 files (the zip cannot delete):
+ src/onair/breakPlanner.test.ts
+ src/onair/musicLibrary.ts
+ src/onair/musicMix.test.ts
+ src/onair/musicPicker.ts
+ src/onair/musicSilence.test.ts
+ src/onair/popLibrary.ts
+ src/onair/songChangeFade.test.ts
+ src/onair/trackMix.test.ts
+ (dayPlanner.test.ts is REPLACED, not deleted)
+3. Verify: npm run test:schedule  (all pass), npx tsc --noEmit (no errors)
+4. After publish: open /api/onair/filler -> expect otr > 0, news > 0, missing empty.

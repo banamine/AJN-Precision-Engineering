@@ -6,8 +6,11 @@
 import { buildArchiveProxyUrl } from '../src/utils/archivePlayback';
 import type { Program, ScheduleChannel } from '../src/types';
 
+export type OtrFamily = 'suspense' | 'cbs' | 'dimx' | 'backup';
 export interface FillClip {
-  kind: 'news' | 'long' | 'quash' | 'talk' | 'harvey' | 'rush' | 'ajfresh';
+  kind: 'news' | 'long' | 'quash' | 'talk' | 'harvey' | 'rush' | 'ajfresh' | 'otr';
+  /** otr only: which old-time radio pick the episode belongs to. */
+  family?: OtrFamily;
   channelId: string; channel: string; showId: string; title: string;
   src: string; startSec: number; durSec: number;
   /** YYYY-MM-DD of the recording when known (never today's date by default). */
@@ -19,6 +22,8 @@ export interface FillerPool {
   talk?: FillClip[];
   /** Paul Harvey "The Rest of the Story" shorts (about 4 min each). */
   harvey?: FillClip[];
+  /** Old-time radio episodes (SUSPENSE, CBS Radio Mystery Theater, Dimension X / Atom Age) used as filler where music used to play. Backup families only play when the main three are empty. */
+  otr?: FillClip[];
   /** Rush Limbaugh hours with today's month/day, one file per hour, several years. */
   rush?: FillClip[];
   /** Current Alex Jones shows from the AJN feed (last few days, newest first). The evening plays these; days and afternoons play the archive. */
@@ -110,17 +115,30 @@ export function quashClips(programs: readonly Program[]): { clips: FillClip[]; m
 }
 
 /** Talk Radio archive shows from the Audio & Podcasts guide, matched by channel id. The guide repeats a file through its day, so rows are de-duplicated by archive path. */
-const TALK_SOURCES: { match: (id: string) => boolean; kind: 'talk' | 'harvey' | 'rush'; label: string }[] = [
+const TALK_SOURCES: { match: (id: string) => boolean; kind: 'talk' | 'harvey' | 'rush' | 'otr'; label: string; family?: OtrFamily }[] = [
   { match: (id) => id.startsWith('otr-coast-2-coast'), kind: 'talk', label: 'Coast to Coast AM' },
   { match: (id) => id === 'long-john-nebel', kind: 'talk', label: 'Long John Nebel' },
   { match: (id) => id.startsWith('nwt-audio-new-world-order-exposed'), kind: 'talk', label: 'New World Order Exposed (1969)' },
   { match: (id) => id === 'otr-paul-harvey-trots-23', kind: 'harvey', label: 'Paul Harvey · The Rest of the Story' },
+  { match: (id) => id === 'otr-suspense-radio-digitally-restored-collection', kind: 'otr', label: 'SUSPENSE', family: 'suspense' },
+  { match: (id) => id.startsWith('otr-cbsrmt-'), kind: 'otr', label: 'CBS Radio Mystery Theater', family: 'cbs' },
+  { match: (id) => id === 'otr-otrr-dimension-x-singles', kind: 'otr', label: 'Dimension X', family: 'dimx' },
+  { match: (id) => id === 'otr-science-fiction-radio-atom-age-adventures', kind: 'otr', label: 'Science Fiction Radio: Atom Age Adventures', family: 'dimx' },
+  { match: (id) => id === 'otr-lightsoutoldtimeradio', kind: 'otr', label: 'Lights Out', family: 'backup' },
+  { match: (id) => id === 'otr-otrr-crime-classics-singles', kind: 'otr', label: 'Crime Classics', family: 'backup' },
+  { match: (id) => id === 'otr-otrr-space-patrol-singles', kind: 'otr', label: 'Space Patrol', family: 'backup' },
+  { match: (id) => id === 'otr-otrr-dark-fantasy-singles', kind: 'otr', label: 'Dark Fantasy', family: 'backup' },
+  { match: (id) => id.startsWith('otr-iwcf-'), kind: 'otr', label: 'I Was a Communist for the FBI', family: 'backup' },
   { match: (id) => id === 'rush-on-this-day', kind: 'rush', label: 'Rush Limbaugh' },
 ];
-const TALK_MIN_SEC = 600, HARVEY_MIN_SEC = 60, HARVEY_MAX_SEC = 900;
-export function audioClips(channels: readonly ScheduleChannel[]): { talk: FillClip[]; harvey: FillClip[]; rush: FillClip[]; missing: string[] } {
-  const out = { talk: [] as FillClip[], harvey: [] as FillClip[], rush: [] as FillClip[] };
-  const seen = new Set<string>(); const found = new Set<string>();
+const TALK_MIN_SEC = 600, HARVEY_MIN_SEC = 60, HARVEY_MAX_SEC = 900, OTR_MIN_SEC = 900, OTR_MAX_SEC = 4800;
+/** Story identity for Paul Harvey titles: lower case, no (JR)/(noisy)/(year) tags, no punctuation. */
+export function harveyStoryKey(title: string): string {
+  return title.toLowerCase().replace(/\((jr|noisy|\d{4})\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+export function audioClips(channels: readonly ScheduleChannel[]): { talk: FillClip[]; harvey: FillClip[]; rush: FillClip[]; otr: FillClip[]; missing: string[] } {
+  const out = { talk: [] as FillClip[], harvey: [] as FillClip[], rush: [] as FillClip[], otr: [] as FillClip[] };
+  const seen = new Set<string>(); const found = new Set<string>(); const seenStory = new Set<string>();
   for (const ch of channels) {
     const src = TALK_SOURCES.find((t) => t.match(ch.id));
     if (!src) continue;
@@ -128,15 +146,19 @@ export function audioClips(channels: readonly ScheduleChannel[]): { talk: FillCl
       const dur = Number((p.metadata as { durationSeconds?: number } | undefined)?.durationSeconds);
       if (!p.archivePath || !(dur > 0)) continue;
       if (src.kind === 'talk' && dur < TALK_MIN_SEC) continue;
+      if (src.kind === 'otr' && (dur < OTR_MIN_SEC || dur > OTR_MAX_SEC)) continue;
       if (src.kind === 'harvey' && (dur < HARVEY_MIN_SEC || dur > HARVEY_MAX_SEC)) continue;
+      if (src.kind === 'harvey' && /\(noisy\)/i.test(String(p.title ?? ''))) continue; // low-fidelity transfers are not aired
+      if (src.kind === 'harvey') { const sk = harveyStoryKey(String(p.title ?? '')); if (seenStory.has(sk)) continue; seenStory.add(sk); } // same story, (JR) re-read or not: once
       const key = `${src.kind}|${p.archivePath}`;
       if (seen.has(key)) continue;
       seen.add(key); found.add(src.label);
-      out[src.kind].push({ kind: src.kind, channelId: ch.id, channel: src.label, showId: ch.id, title: p.title, src: buildArchiveProxyUrl(p.archivePath), startSec: 0, durSec: Math.round(dur), clipDate: src.kind === 'rush' ? dateFromText(p.title) : null });
+      out[src.kind].push({ kind: src.kind, channelId: ch.id, channel: src.label, showId: ch.id, title: p.title, src: buildArchiveProxyUrl(p.archivePath), startSec: 0, durSec: Math.round(dur), clipDate: src.kind === 'rush' ? dateFromText(p.title) : null, ...(src.family ? { family: src.family } : {}) });
     }
   }
   out.rush.sort((a, b) => (a.clipDate ?? '').localeCompare(b.clipDate ?? '') || a.title.localeCompare(b.title));
-  const missing = TALK_SOURCES.map((t) => t.label).filter((l, i, a) => a.indexOf(l) === i && !found.has(l)).map((l) => `talk source "${l}": nothing usable in the Audio & Podcasts guide`);
+  out.otr.sort((a, b) => a.src.localeCompare(b.src));
+  const missing = TALK_SOURCES.filter((t) => t.family !== 'backup').map((t) => t.label).filter((l, i, a) => a.indexOf(l) === i && !found.has(l)).map((l) => `talk source "${l}": nothing usable in the Audio & Podcasts guide`);
   return { ...out, missing };
 }
 
@@ -169,5 +191,5 @@ export function ajnFreshClips(items: readonly AjnFeedItemLike[], now: Date, prox
 export function buildFillerPool(input: { scheduleChannels: readonly ScheduleChannel[]; manifest: { channels: { id: string; name: string; rows: ManifestRow[] }[] }; quashPrograms: readonly Program[]; audioChannels?: readonly ScheduleChannel[]; ajnFresh?: readonly FillClip[]; now?: Date; newsMaxAgeDays?: number }): FillerPool {
   const n = newsClips(input.scheduleChannels, input.now ?? new Date(), input.newsMaxAgeDays ?? NEWS_MAX_AGE_DAYS), l = longClips(input.manifest), q = quashClips(input.quashPrograms);
   const a = audioClips(input.audioChannels ?? []);
-  return { schemaVersion: 1, builtAt: (input.now ?? new Date()).toISOString(), news: n.clips, long: l.clips, quash: q.clips, talk: a.talk, harvey: a.harvey, rush: a.rush, ajfresh: [...(input.ajnFresh ?? [])], missing: [...n.missing, ...l.missing, ...q.missing, ...(input.audioChannels ? a.missing : [])] };
+  return { schemaVersion: 1, builtAt: (input.now ?? new Date()).toISOString(), news: n.clips, long: l.clips, quash: q.clips, talk: a.talk, harvey: a.harvey, rush: a.rush, otr: a.otr, ajfresh: [...(input.ajnFresh ?? [])], missing: [...n.missing, ...l.missing, ...q.missing, ...(input.audioChannels ? a.missing : [])] };
 }

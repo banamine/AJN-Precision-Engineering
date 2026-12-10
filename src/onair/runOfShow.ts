@@ -92,14 +92,6 @@ export function buildRunOfShowFromEdition(edition: Edition | null, params: OnAir
     });
     seq += 1; cursor += dur;
     if (cursor >= horizonMs) break;
-    const station = STATION_ORDER[musicIdx % 2];
-    push({
-      id: `seg-mus-${firstSeq}-${musicIdx + 1}`, type: 'music', name: params.musicSource === 'Library' ? `Music Block ${musicIdx + 1} (Library)` : `Music Block ${musicIdx + 1} (${station})`,
-      showName: station, episodeTitle: null, networkTag: params.musicSource === 'Library' ? 'LIBRARY' : 'LIVE 109', publishedDate: dateLabel(cursor),
-      editionTag: slot.label ? slot.label.toUpperCase() : 'TODAY', musicStation: station, musicSource: params.musicSource,
-      startMs: cursor, endMs: cursor + musicMs, durationMs: musicMs,
-    });
-    musicIdx += 1; cursor += musicMs;
   }
   return out;
 }
@@ -132,15 +124,6 @@ export function buildRunOfShowFromPlan(plan: readonly PlanItem[], params: OnAirP
       });
     } else continue;
     seq += 1; cursor += dur;
-    if (!it.musicAfter || cursor >= horizonMs) continue;
-    const station = STATION_ORDER[musicIdx % 2];
-    const mMs = it.musicSec ? Math.round(it.musicSec * 1000) : musicMs;
-    push({
-      id: `seg-mus-${firstSeq}-${musicIdx + 1}`, type: 'music', name: params.musicSource === 'Library' ? `Music Block ${musicIdx + 1} (Library)` : `Music Block ${musicIdx + 1} (${station})`,
-      showName: station, episodeTitle: null, networkTag: params.musicSource === 'Library' ? 'LIBRARY' : 'LIVE 109', publishedDate: dateLabel(cursor),
-      editionTag: it.tag, musicStation: station, musicSource: params.musicSource, startMs: cursor, endMs: cursor + mMs, durationMs: mMs, ...(it.musicSec ? { musicSec: it.musicSec } : {}),
-    });
-    musicIdx += 1; cursor += mMs;
   }
   return out;
 }

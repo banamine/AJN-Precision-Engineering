@@ -12,7 +12,6 @@ import { mediaTypeFor, programPath, tuneIn } from '../guide/liveTune';
 import { localHours } from '../guide/groupProgramsForGrid';
 import { computeRowWindow } from '../guide/virtualRows';
 import { bufferGaugeMetadata } from '../utils/bufferGauge';
-import { matchesTitle, bookmarkId, loadWatchLater, saveWatchLater, addWatchLater, removeWatchLater, isInWatchLater, type WatchLaterItem } from '../guide/guideTools';
 import {
   WINDOW_MIN, STEP_MIN, buildRows, canScrubLater, cellAt, cellLabel, followStartMin, formatClock, formatRange, formatRemaining, groupCounts, maxEndMin,
   nowMinutes, progressPct, scrubStart, searchRows, showsEndCap, visibleCells,
@@ -35,7 +34,7 @@ interface Props {
 type TabId = GuideTab | 'pages';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'live-tv', label: 'Live TV' }, { id: 'cable-tv', label: 'Cable TV' }, { id: 'classic-tv', label: 'Classic TV' },
-  { id: 'movies-classics-vault', label: 'Movies' }, { id: 'old-british-tv', label: 'British TV' }, { id: 'science-documentaries', label: 'Documentaries' },
+  { id: 'movies-classics-vault', label: 'Movies' }, { id: 'old-british-tv', label: 'British TV' }, { id: 'canadian-cinema', label: 'Canadian' }, { id: 'science-documentaries', label: 'Documentaries' },
   { id: 'audio-podcasts', label: 'Audio & Podcasts' }, { id: 'ajn-archive-special-feeds', label: 'AJN Feeds' }, { id: 'pages', label: 'AJN Pages' },
 ];
 const PAGE_LINKS: { dest: Destination; label: string; text: string }[] = [
@@ -123,7 +122,6 @@ export default function MainGuidePage({ onSelectProgram, onNavigate, nowPlaying,
   const [startPin, setStartPin] = useState<StartPin | null>(() => readStart());
   const [tab, setTab] = useState<TabId>(() => readStart()?.tab ?? readLast()?.tab ?? 'cable-tv');
   const [favs, setFavs] = useState<string[]>(() => readFavs());
-  const [watchList, setWatchList] = useState<WatchLaterItem[]>(() => loadWatchLater());
   // a channel to scroll to once its guide has loaded (the start pin on open, or "Go to start")
   const pendingScroll = useRef<StartPin | null>(readStart());
   const [scrollTick, setScrollTick] = useState(0);
@@ -184,19 +182,12 @@ export default function MainGuidePage({ onSelectProgram, onNavigate, nowPlaying,
   const groups = useMemo(() => groupCounts(allRows), [allRows]);
   const isFav = useCallback((r: GuideRowModel) => favs.includes(favId(tab, r.channel.id)), [favs, tab]);
   const favCount = useMemo(() => allRows.filter(isFav).length, [allRows, isFav]);
-  const MY_LIST_GROUP = '★ My List';
-  const hasBookmark = useCallback((r: GuideRowModel) => {
-    return r.channel.programs.some((p) => isInWatchLater(watchList, bookmarkId(tab, r.channel.id, p.id)));
-  }, [watchList, tab]);
-  const myListCount = useMemo(() => allRows.filter(hasBookmark).length, [allRows, hasBookmark]);
-
   const rows = useMemo(() => {
     if (group === FAV_GROUP) return allRows.filter(isFav);
-    if (group === MY_LIST_GROUP) return allRows.filter(hasBookmark);
     const base = group === 'All' ? allRows : allRows.filter((r) => r.channel.group === group);
     // favorites first inside All; the rest keep their order
     return group === 'All' && favCount > 0 ? [...base.filter(isFav), ...base.filter((r) => !isFav(r))] : base;
-  }, [allRows, group, isFav, favCount, hasBookmark]);
+  }, [allRows, group, isFav, favCount]);
   const nowMin = nowMinutes(nowMs);
   const nowHour = nowMin / 60;
   const maxEnd = useMemo(() => maxEndMin(rows), [rows]);

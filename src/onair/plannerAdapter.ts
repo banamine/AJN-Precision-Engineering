@@ -1,16 +1,13 @@
 // AJN On Air Phase 5: turns the 24-hour day planner's schedule into the run of show the playout engine plays.
 // Pure TypeScript: no React, no audio, no network, no wall clock. Everything comes in through PlannerCtx.
-// Real data only: songs are the app library's Pop & Hits songs with a verified length (popLibrary.ts); talk is today's fresh
-// edition plus the real filler pool; station IDs are the files in public/audio/station-ids. When something needed is missing
+// No music. Real data only: talk is today's fresh edition plus the real filler pool (Paul Harvey, news, old-time radio); station IDs are the files in public/audio/station-ids. When something needed is missing
 // the build says so in `reason` and the page keeps the classic run of show: nothing is invented to fill a gap.
 import type { Edition, EditionSlot } from '../utils/dailyEdition';
-import type { FillClip, FillerPool } from '../../server/onairFiller';
-import { planDay, summarizeDay, type Clip, type DayInputs, type DayPlan, type DayEntry, type DaySummary, type TalkShow } from './dayPlanner';
-import type { MusicTrack } from './musicLibrary';
-import type { LibTrack } from './libraryTracks';
+import type { FillClip, FillerPool, OtrFamily } from '../../server/onairFiller';
+import { planDay, summarizeDay, type Clip, type OtrClip, type DayInputs, type DayPlan, type DayEntry, type DaySummary, type TalkShow } from './dayPlanner';
+import { rotatedPool } from './rotation';
 import { tidyShowName, type Segment } from './runOfShow';
 import { denverParts, denverMs } from './denverClock';
-import { splitArtistTitle } from './popLibrary';
 import type { SpecialtyKey } from './weekdayRotation';
 
 export interface StationIdItem { id: string; file: string; kind: string; dayparts: string[]; seconds: number }
@@ -19,11 +16,7 @@ export interface StationIdManifest { basePath: string; items: StationIdItem[] }
 export interface PlannerCtx {
   edition: Edition | null;
   pool: FillerPool | null;
-  /** Songs with a verified length and a real file path (Pop & Hits). */
-  songs: readonly MusicTrack[];
-  genres: ReadonlySet<string>;
   stationIds: StationIdManifest;
-  backupStations: readonly string[];
   /** Denver date of the broadcast day to plan; default = the edition's date. */
   dateKey?: string;
   seed?: number;
@@ -39,7 +32,8 @@ export interface PlannerBuild {
   notes: string[];
 }
 
-const MIN_SONGS = 20;
+/** Clips set aside per day in each rotating pool: the next day starts this many places further on, so nothing comes round again until the pool is used up. */
+export const PER_DAY = { harvey: 30, news: 12, otr: 14 } as const;
 const SPECIALTY_CLIPS = 4;
 const WAR_ROOM_TAG = "REAL AMERICA'S VOICE";
 const hash32 = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -69,7 +63,6 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
   const { edition, pool } = ctx;
   if (!edition || !edition.loop.length) return fail("today's fresh podcast edition is not available");
   if (!pool) return fail('the filler pool (news, Paul Harvey, Rush) is not available');
-  if (ctx.songs.length < MIN_SONGS) return fail(`only ${ctx.songs.length} library songs with a verified length (need ${MIN_SONGS})`);
   if (!ctx.stationIds.items.length) return fail('no station ID files listed');
 
   const sources = new Map<string, Src>();
@@ -80,7 +73,7 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
   const morningLoop = edition.loop.filter((s) => s.durationSeconds > 0).map((s) => addShow(`slot:${s.programId}`, tidyShowName(s.showName), kindOf(s.showName), slotSrc(s)));
   const fresh = (pool.ajfresh ?? []).filter((c) => c.durSec > 0).slice(0, 3);
   const eveningShows = fresh.map((c, i) => addShow(`aj-fresh:${i}`, 'The Alex Jones Show', 'alex-jones', clipSrc(c, 'LATEST', 'current Alex Jones show')));
-  if (!eveningShows.length) notes.push('no current Alex Jones shows in the pool: the evening is filled with archive and music');
+  if (!eveningShows.length) notes.push('no current Alex Jones shows in the pool: the evening is filled with archive shows and old-time radio');
 
   const talkBy = (match: RegExp): TalkShow[] => (pool.talk ?? []).filter((c) => match.test(c.channel) && c.durSec > 0).slice(0, SPECIALTY_CLIPS).map((c, i) => addShow(`talk:${c.channel}:${i}`, c.channel, 'standard', clipSrc(c, 'ARCHIVE TALK', 'archive talk hour')));
   const specialty: Partial<Record<SpecialtyKey, TalkShow[]>> = {
@@ -95,20 +88,25 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
     list.filter((c) => c.durSec > 0).map((c, i) => { const id = `${prefix}:${i}`; sources.set(id, clipSrc(c, tag, why)); const clip = { id, name: c.title || c.channel, durationSec: c.durSec }; clipById.set(id, clip); return clip; });
   const rushPicked = pickRush(pool.rush ?? []);
   const rushSlots = rushPicked.map((c, i) => { if (!c) return null; const id = `rush:${i}`; sources.set(id, clipSrc(c, 'ARCHIVE', 'Rush Limbaugh, On This Day')); return { id, name: c.title || c.channel, durationSec: c.durSec } as Clip; });
-  const paulHarvey = mkClips('harvey', pool.harvey ?? [], 'ARCHIVE', 'Paul Harvey short');
-  const news = mkClips('news', pool.news ?? [], 'FILLER', 'news clip');
-
   const dateKey = ctx.dateKey ?? edition.dateKey;
-  const inputs: DayInputs = {
-    dateKey, seed: ctx.seed, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news,
-    music: { tracks: ctx.songs, genres: ctx.genres },
-    backup: { stations: ctx.backupStations },
-  };
+  const paulHarvey = mkClips('harvey', rotatedPool(pool.harvey ?? [], 'harvey', dateKey, PER_DAY.harvey), 'ARCHIVE', 'Paul Harvey short');
+  const news = mkClips('news', rotatedPool(pool.news ?? [], 'news', dateKey, PER_DAY.news), 'FILLER', 'news clip');
+  const otrFam = new Map<string, OtrFamily>();
+  const otr: OtrClip[] = [];
+  for (const fam of ['suspense', 'cbs', 'dimx', 'backup'] as OtrFamily[]) {
+    const list = (pool.otr ?? []).filter((c) => (c.family ?? 'backup') === fam);
+    for (const c of rotatedPool(list, `otr-${fam}`, dateKey, PER_DAY.otr)) {
+      const id = `otr:${otr.length}`; sources.set(id, clipSrc(c, 'OLD-TIME RADIO', `old-time radio: ${c.channel}`)); otrFam.set(id, fam);
+      otr.push({ id, name: c.title ? `${c.channel}: ${c.title}` : c.channel, durationSec: c.durSec, family: fam });
+    }
+  }
+  if (!otr.length) notes.push('no old-time radio episodes in the pool: gaps are filled with Paul Harvey and news clips only');
+
+  const idItems = ctx.stationIds.items.filter((x) => x.kind === 'station-id');
+  const inputs: DayInputs = { dateKey, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news, otr, stationIdSec: idItems.length ? Math.round(idItems.reduce((a, x) => a + x.seconds, 0) / idItems.length) : undefined };
   let plan: DayPlan;
   try { plan = planDay(inputs); } catch (e) { return fail(`the day planner failed: ${e instanceof Error ? e.message : String(e)}`); }
 
-  const songById = new Map(ctx.songs.map((t) => [t.id, t]));
-  const libTrack = (t: MusicTrack): LibTrack => { const at = splitArtistTitle(t.title, undefined); return { src: t.file, title: t.title || at.title, artist: t.artist || at.artist, album: '', durationMs: Math.round((t.durationSec as number) * 1000), estimated: false }; };
   const idFor = (e: DayEntry, n: number): StationIdItem => {
     const hour = denverParts(e.startMs).hour;
     const dp = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 23 ? 'daytime' : 'late-night';
@@ -153,18 +151,6 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
         id: `seg-pln-${dateKey}-${seq}`, type: 'podcast', name: 'AJN Station ID', showName: 'AJN On Air', episodeTitle: 'Station ID', networkTag: '', publishedDate: dateLabel(e.startMs), editionTag: 'STATION ID',
         musicStation: null, musicSource: null, durationMs: Math.round(it.seconds * 1000), src: `${ctx.stationIds.basePath}${it.file}`, programId: `stationid-${it.id}-${seq}`, guid: `${ctx.stationIds.basePath}${it.file}`, showId: 'ajn-station-id',
         filler: true, why: 'station ID', plannerKind: 'station-id',
-      });
-    } else if (e.kind === 'music') {
-      const seq = segs.length + 1;
-      const backup = e.role === 'backup-live-109';
-      const tracks = backup ? [] : (e.tracks ?? []).map((id) => songById.get(id)).filter((t): t is MusicTrack => !!t).map(libTrack);
-      if (!backup && !tracks.length) { notes.push(`music entry with no usable songs at ${e.label}`); continue; }
-      const durMs = backup ? Math.round(e.endMs - e.startMs) : tracks.reduce((a, t) => a + t.durationMs, 0);
-      const station = e.station ?? ctx.backupStations[0] ?? 'Classic Rock 109';
-      push({
-        id: `seg-pln-${dateKey}-${seq}`, type: 'music', name: backup ? `Live 109 backup (${station})` : `Music (${e.tier ?? 'break'})`, showName: backup ? station : 'Library music', episodeTitle: null,
-        networkTag: backup ? 'LIVE 109' : 'LIBRARY', publishedDate: dateLabel(e.startMs), editionTag: backup ? 'BACKUP' : 'MUSIC', musicStation: station, musicSource: backup ? 'Live 109' : 'Library',
-        plannedSource: backup ? 'Live 109' : 'Library', durationMs: durMs, musicSec: Math.round(durMs / 1000), plannerKind: backup ? 'backup' : 'music', ...(backup ? {} : { plannedTracks: tracks }),
       });
     }
   }
@@ -214,19 +200,39 @@ export function appendNextDay(ros: readonly Segment[], next: readonly Segment[],
   return [...keep, ...next].map((s, i) => ({ ...s, index: i + 1 }));
 }
 
-/** A live-station stand-in that bridges a gap when the next day's podcasts are not published yet. Never a replay of an old episode. */
-export function bridgeSegment(startMs: number, durMs: number, station: string, n: number): Segment {
+/** A stand-in that covers a gap when the next day's podcasts are not published yet or a plan was cut. Always real filler (an old-time radio episode or a Paul Harvey / news clip), never a replay of an old episode and never music. */
+export interface StandIn { src: string; programId: string; guid: string; channelId?: string; showId?: string; name: string; title: string; durSec: number }
+export function standInSegment(startMs: number, durMs: number, s: StandIn, n: number): Segment {
+  const dur = Math.min(durMs, Math.round(s.durSec * 1000));
   return {
-    id: `seg-bridge-${startMs}-${n}`, index: 0, type: 'music', name: `Live 109 backup (${station})`, showName: station, episodeTitle: null, networkTag: 'LIVE 109',
-    publishedDate: denverParts(startMs).dateKey, editionTag: 'BACKUP', musicStation: station, musicSource: 'Live 109', plannedSource: 'Live 109', durationMs: durMs, musicSec: Math.round(durMs / 1000), plannerKind: 'backup',
-    startMs, endMs: startMs + durMs, plannedStartMs: startMs, plannedEndMs: startMs + durMs, origPlannedStartMs: startMs, origPlannedEndMs: startMs + durMs, actualStartMs: null, actualEndMs: null, driftMs: 0,
+    id: `seg-bridge-${startMs}-${n}`, index: 0, type: 'podcast', name: s.name, showName: s.name, episodeTitle: s.title, networkTag: '', publishedDate: denverParts(startMs).dateKey, editionTag: 'FILLER',
+    musicStation: null, musicSource: null, src: s.src, programId: s.programId, guid: s.guid, channelId: s.channelId, showId: s.showId, filler: true, why: 'stand-in for a gap', plannerKind: 'otr',
+    durationMs: dur, endOffsetSec: Math.round(dur / 1000),
+    startMs, endMs: startMs + dur, plannedStartMs: startMs, plannedEndMs: startMs + dur, origPlannedStartMs: startMs, origPlannedEndMs: startMs + dur, actualStartMs: null, actualEndMs: null, driftMs: 0,
   } as unknown as Segment;
+}
+/** Picks real stand-ins from the pool for a gap: the longest old-time radio episode that fits, then Paul Harvey clips. Returns [] when the pool has nothing. */
+export function standInsForGap(pool: FillerPool | null, startMs: number, gapMs: number, used: Set<string>): Segment[] {
+  if (!pool) return [];
+  const out: Segment[] = []; let t = startMs; let left = gapMs; let n = 0;
+  const asIn = (c: FillClip): StandIn => ({ src: c.src, programId: `fill-${c.showId}-${hash32(c.src + c.startSec)}`, guid: `${c.src}#${c.startSec}`, channelId: c.channelId, showId: c.showId, name: c.channel, title: c.title, durSec: c.durSec });
+  const take = (list: readonly FillClip[]): FillClip | null => {
+    const fit = list.filter((c) => !used.has(c.src) && c.durSec * 1000 <= left + 60_000).sort((a, b) => b.durSec - a.durSec);
+    return fit[0] ?? null;
+  };
+  for (let g = 0; g < 40 && left > 60_000; g++) {
+    const c = take((pool.otr ?? []).filter((x) => x.family !== 'backup')) ?? take(pool.otr ?? []) ?? take(pool.harvey ?? []);
+    if (!c) break;
+    used.add(c.src);
+    const seg = standInSegment(t, left, asIn(c), n++); out.push(seg); t += seg.durationMs; left -= seg.durationMs;
+  }
+  return out;
 }
 
 export const ROLLOVER_LEAD_MS = 3 * 3600_000;
 export const BRIDGE_LEAD_MS = 20 * 60_000;
 export const BRIDGE_MS = 40 * 60_000;
-export type RolloverAction = { kind: 'none' } | { kind: 'next-day'; segments: Segment[]; dayKey: string } | { kind: 'bridge'; segment: Segment };
+export type RolloverAction = { kind: 'none' } | { kind: 'next-day'; segments: Segment[]; dayKey: string } | { kind: 'bridge'; segments: Segment[] };
 
 /**
  * What the list that is playing needs so it never runs out and wraps back to an old day's first show.
@@ -234,7 +240,7 @@ export type RolloverAction = { kind: 'none' } | { kind: 'next-day'; segments: Se
  *  - Within 20 min of the end and no plan for the next day: a 40-minute live-station stand-in. It is replaced when the edition arrives.
  * `buildFor` plans one day from an edition (the page passes buildPlannerDay with its songs, pool and station IDs).
  */
-export function rolloverAction(ros: readonly Segment[], nowMs: number, edition: Edition | null, buildFor: (ed: Edition, dayKey: string) => PlannerBuild, activeId: string | null, station: string): RolloverAction {
+export function rolloverAction(ros: readonly Segment[], nowMs: number, edition: Edition | null, buildFor: (ed: Edition, dayKey: string) => PlannerBuild, activeId: string | null, pool: FillerPool | null): RolloverAction {
   if (!ros.length) return { kind: 'none' };
   const last = ros[ros.length - 1];
   let lastKey: string | null = null;
@@ -248,7 +254,10 @@ export function rolloverAction(ros: readonly Segment[], nowMs: number, edition: 
     const b = buildFor(edition, nextKey);
     if (b.ok && b.segments.length) return { kind: 'next-day', segments: appendNextDay(ros, b.segments, activeId), dayKey: nextKey };
   }
-  if (untilEnd <= BRIDGE_LEAD_MS) return { kind: 'bridge', segment: bridgeSegment(last.endMs, BRIDGE_MS, station, ros.length) };
+  if (untilEnd <= BRIDGE_LEAD_MS) {
+    const segs = standInsForGap(pool, last.endMs, BRIDGE_MS, new Set(ros.map((s) => s.guid ?? '').filter(Boolean).map((g) => g.split('#')[0])));
+    if (segs.length) return { kind: 'bridge', segments: segs };
+  }
   return { kind: 'none' };
 }
 
@@ -257,9 +266,9 @@ export function rolloverAction(ros: readonly Segment[], nowMs: number, edition: 
  *  - Audio that already played (or is playing) is never played again: a part of an episode that overlaps played audio is replaced by a stand-in of the same length
  *    (the unplayed rest of the episode still plays, ending when the plan said); a fully played one becomes a stand-in.
  *  - A gap between the cut and the new plan's first segment is covered by a stand-in, so every later segment stays on its planned Denver time.
- * Stand-ins are live-station music (bridgeSegment), labelled as backup; they are never an old episode.
+ * Stand-ins are real filler (old-time radio or Paul Harvey, standInsForGap); a gap the pool cannot fill stays a gap, it is never music or an old episode.
  */
-export function mergeNewPlan(played: readonly Segment[], fresh: readonly Segment[], afterMs: number, station: string): Segment[] {
+export function mergeNewPlan(played: readonly Segment[], fresh: readonly Segment[], afterMs: number, pool: FillerPool | null): Segment[] {
   const ledger = new Map<string, [number, number][]>();
   const note = (s: Segment): void => {
     if (s.type !== 'podcast' || !s.guid || s.plannerKind === 'station-id') return;
@@ -267,8 +276,9 @@ export function mergeNewPlan(played: readonly Segment[], fresh: readonly Segment
     const l = ledger.get(s.guid) ?? []; l.push([a, b]); ledger.set(s.guid, l);
   };
   for (const s of played) note(s);
-  const out: Segment[] = []; let n = 0; let cursor = afterMs;
-  const standIn = (from: number, to: number): void => { if (to - from > 1000) out.push(bridgeSegment(from, to - from, station, n++)); };
+  const out: Segment[] = []; let cursor = afterMs;
+  const usedSrc = new Set(played.map((s) => (s.guid ?? '').split('#')[0]).filter(Boolean));
+  const standIn = (from: number, to: number): void => { if (to - from > 1000) out.push(...standInsForGap(pool, from, to - from, usedSrc)); };
   for (const f of fresh) {
     if (f.startMs > cursor) standIn(cursor, f.startMs);
     cursor = f.endMs;

@@ -1,0 +1,8 @@
+IF YOU ALREADY APPLIED THE BUILDER GUIDE-POLISH JOB: do NOT replace the 5 UI files below; make these exact one-line edits instead.
+(The other files are new or untouched by that job and can be dropped in as is.)
+
+1. src/components/TvGuideView.tsx, in GUIDE_SHORT_NAMES: after  'old-british-tv': 'British TV',  add  'canadian-cinema': 'Canadian',
+2. src/mainGuide/prefs.ts, in GUIDE_TAB_IDS: after  'old-british-tv',  add  'canadian-cinema',
+3. src/mainGuide/MainGuidePage.tsx, in TABS: after  { id: 'old-british-tv', label: 'British TV' },  add  { id: 'canadian-cinema', label: 'Canadian' },
+4. src/mainGuide/WallsStrip.tsx, in wallForChannel: after the classic-tv line add  if (guideId === 'canadian-cinema') return 'canadian-tv';
+5. src/mainGuide/walls.test.ts: add  eq(wallForChannel('canadian-cinema', 'Canadian Drama'), 'canadian-tv', 'canadian');  and change the guide count check from 8 to 9.

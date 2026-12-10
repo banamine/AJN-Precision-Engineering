@@ -140,7 +140,7 @@ const exportSnaps=createLastGoodCache<ExportSnapshot>({
   label:'Guide snapshot',
 });
 function guideSnapshot(guideId:string):Promise<ExportSnapshot>{return exportSnaps.get(guideId);}
-const EXPORT_GUIDES=['cable-tv','classic-tv','live-tv','audio-podcasts','movies-classics-vault','science-documentaries','old-british-tv'];
+const EXPORT_GUIDES=['cable-tv','classic-tv','live-tv','audio-podcasts','movies-classics-vault','science-documentaries','old-british-tv','canadian-cinema'];
 // Home carousel: ONE airing program per genre guide, read from the cached guide snapshots (no extra Archive traffic).
 // A guide whose snapshot is not ready within 3.5 s is reported in "pending" instead of blocking the page or being faked.
 const HOME_NOW_GUIDES=['cable-tv','classic-tv','movies-classics-vault','science-documentaries','audio-podcasts','old-british-tv'];
@@ -382,7 +382,7 @@ app.get('/api/schedule',async(req,res)=>{
   if(req.query.light==='1'&&guideId!=='classic-tv'&&guideId!=='audio-podcasts')return res.status(400).json({error:'light mode is available only for classic-tv or audio-podcasts'});
  // Date injection is a Movies-only test hook, never a production clock override.
  let movieNow:Date|undefined;
- if(process.env.NODE_ENV==='test'&&(guideId==='movies-classics-vault'||guideId==='old-british-tv')&&req.query.now!==undefined){
+ if(process.env.NODE_ENV==='test'&&(guideId==='movies-classics-vault'||guideId==='old-british-tv'||guideId==='canadian-cinema')&&req.query.now!==undefined){
   const value=req.query.now;
   if(typeof value!=='string'||! /^\d{4}-\d{2}-\d{2}T.*Z$/.test(value)){
    return res.status(400).json({error:'now must be a UTC ISO date at or after 2026-01-01',channels:[]});

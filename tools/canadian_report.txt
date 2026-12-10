@@ -1,0 +1,148 @@
+items=143 channels={'can-comedy': 16, 'can-crime': 22, 'can-docs': 11, 'can-drama': 32, 'can-family': 13, 'can-genre': 14, 'can-history': 16, 'can-indigenous': 4, 'can-mounties': 15}
+PROBLEMS (0):
+
+
+OK  # 1 100 Days in the Jungle -> 100 Days In The Jungle (2002).ia.mp4 [h.264 IA] 92min 2328MB -> can-crime
+OK  # 2 3 Seasons (3 saisons) -> 3 Seasons (2009).ia.mp4 [h.264 IA] 100min 1270MB -> can-crime
+OK  # 3 A Beachcombers Christmas -> A Beachcombers Christmas (2004).ia.mp4 [h.264 IA] 90min 1430MB -> can-family
+OK  # 4 A Scream from Silence (Mourir à tue-tête) -> A Scream from Silence (1979).ia.mp4 [h.264 IA] 96min 1656MB -> can-drama
+OK  # 5 A Silent Love -> A Silent Love (2004).ia.mp4 [h.264 IA] 100min 1864MB -> can-drama
+OK  # 6 A Windigo Tale -> A Windigo Tale (2010).ia.mp4 [h.264 IA] 91min 1557MB -> can-indigenous
+OK  # 7 Angel at Sea (Un ange à la mer) -> Angel at Sea (2009).ia.mp4 [h.264 IA] 86min 1346MB -> can-drama
+OK  # 8 Bayo -> Bayo (1985).ia.mp4 [h.264 IA] 98min 1509MB -> can-drama
+OK  # 9 Bethune – The Making of a Hero -> Bethune - The Making of a Hero (1990).ia.mp4 [h.264 IA] 116min 1991MB -> can-history
+OK  #10 Black Robe -> Black Robe (1991).ia.mp4 [h.264 IA] 101min 2003MB -> can-history
+OK  #11 Cadavers (Cadavres) -> CADAVERS (2009).ia.mp4 [h.264 IA] 116min 2416MB -> can-crime
+OK  #12 Call of the Wild – Dog of the Yukon -> Call of the Wild - Dog of the Yukon (1997).mp4 [h.264] 91min 528MB -> can-family
+OK  #13 Childstar -> Childstar (2004).ia.mp4 [h.264 IA] 99min 974MB -> can-comedy
+OK  #14 Dancing in the Dark -> Dancing in the Dark (1986).ia.mp4 [h.264 IA] 98min 1595MB -> can-drama
+OK  #15 Dracula – Pages from a Virgin's Diary -> Dracula - Pages from a Virgin’s Diary (2002).ia.mp4 [h.264 IA] 74min 1951MB -> can-genre
+OK  #16 Drylanders -> Drylanders (1963).ia.mp4 [h.264 IA] 69min 1187MB -> can-history
+OK  #17 Eclipse -> Eclipse (1994).ia.mp4 [h.264 IA] 97min 1038MB -> can-drama
+OK  #18 Emotional Arithmetic -> Emotional Arithmetic (2007).ia.mp4 [h.264 IA] 99min 1728MB -> can-drama
+OK  #19 Falling Angels -> Falling Angels (2003).ia.mp4 [h.264 IA] 104min 1633MB -> can-drama
+OK  #20 Foolproof -> Foolproof (2003).ia.mp4 [h.264 IA] 94min 1010MB -> can-crime
+OK  #21 Going to Kansas City -> Going to Kansas City (1998).ia.mp4 [h.264 IA] 93min 1596MB -> can-drama
+OK  #22 Horse Latitudes -> Horse Latitudes (1975).ia.mp4 [h.264 IA] 41min 1059MB -> can-crime
+OK  #23 In Praise of Older Women -> In Praise of Older Women (1978).ia.mp4 [h.264 IA] 110min 2942MB -> can-drama
+OK  #24 It's Hard to Be Human -> It’s Hard to Be Human (2018).ia.mp4 [h.264 IA] 78min 840MB -> can-comedy
+OK  #25 Jack & Ella -> Jack & Ella (2002).ia.mp4 [h.264 IA] 97min 1418MB -> can-drama
+OK  #26 Jacob Two-Two Meets the Hooded Fang -> Jacob Two-Two Meets The Hooded Fang (1999).ia.mp4 [h.264 IA] 95min 1199MB -> can-family
+OK  #27 Johnny Mnemonic -> Johnny Mnemonic (1995).ia.mp4 [h.264 IA] 96min 1588MB -> can-genre
+OK  #28 Joy -> Joy (1977).ia.mp4 [h.264 IA] 98min 1981MB -> can-drama
+OK  #29 Keeping Track -> Keeping Track (1987).ia.mp4 [h.264 IA] 100min 1286MB -> can-crime
+OK  #30 Kissed by Lightning -> Kissed by Lightning (2009).ia.mp4 [h.264 IA] 89min 1113MB -> can-indigenous
+OK  #31 Kitchen Party -> Kitchen Party (1997).ia.mp4 [h.264 IA] 83min 1581MB -> can-comedy
+OK  #32 Last Night -> Last Night (1998).ia.mp4 [h.264 IA] 95min 977MB -> can-comedy
+OK  #33 Lilies (Les Feluettes) -> Lilies (1996).ia.mp4 [h.264 IA] 96min 1189MB -> can-history
+OK  #34 Machine Gun Molly (Monica la mitraille) -> Machine Gun Molly (2004).ia.mp4 [h.264 IA] 125min 4027MB -> can-crime
+OK  #35 Madeleine Is... -> Madeleine Is (1971).ia.mp4 [h.264 IA] 89min 2898MB -> can-drama
+OK  #36 Malarek -> Malarek (1988).ia.mp4 [h.264 IA] 96min 2089MB -> can-crime
+OK  #37 Mars and April (Mars et Avril) -> Mars and April (2012).ia.mp4 [h.264 IA] 91min 1372MB -> can-genre
+OK  #38 Martha, Ruth & Edie -> Martha, Ruth & Edie (1988).ia.mp4 [h.264 IA] 91min 1751MB -> can-drama
+OK  #39 Mon Oncle Antoine -> Mon Oncle Antoine (1971).ia.mp4 [h.264 IA] 104min 1020MB -> can-drama
+OK  #40 My American Cousin -> My American Cousin (1985).ia.mp4 [h.264 IA] 89min 1532MB -> can-comedy
+OK  #41 Noir -> NOIR (2015).ia.mp4 [h.264 IA] 109min 918MB -> can-crime
+OK  #42 New Waterford Girl -> New Waterford Girl (1999).ia.mp4 [h.264 IA] 97min 941MB -> can-comedy
+OK  #43 Nico the Unicorn -> Nico the Unicorn (1998).ia.mp4 [h.264 IA] 95min 1333MB -> can-family
+OK  #44 Night Magic -> Night Magic (1985).ia.mp4 [h.264 IA] 92min 1679MB -> can-genre
+OK  #45 Nobody Waved Good-bye -> Nobody Waved Good-bye (1964).ia.mp4 [h.264 IA] 80min 1681MB -> can-drama
+OK  #46 Nuremberg, Part I -> Nuremberg (2000, Part I).ia.mp4 [h.264 IA] 92min 1141MB -> can-history
+OK  #47 Nuremberg, Part II -> Nuremberg (2000, Part II).ia.mp4 [h.264 IA] 94min 1837MB -> can-history
+OK  #48 Obsessed (aka Hitting Home) -> Obsessed aka Hitting Home (1988).ia.mp4 [h.264 IA] 103min 1377MB -> can-crime
+OK  #49 One Man -> One Man (1977).ia.mp4 [h.264 IA] 87min 1369MB -> can-crime
+OK  #50 Overdrawn at the Memory Bank -> Overdrawn at the Memory Bank (1983).ia.mp4 [h.264 IA] 84min 1315MB -> can-genre
+OK  #51 Owd Bob -> Owd Bob (1998).ia.mp4 [h.264 IA] 94min 1480MB -> can-family
+OK  #52 Paradise -> Paradise (1982).ia.mp4 [h.264 IA] 93min 2470MB -> can-family
+OK  #53 Parsley Days -> Parsley Days (2000).ia.mp4 [h.264 IA] 78min 1951MB -> can-comedy
+OK  #54 Pig's Law (La loi du cochon) -> Pig's Law (2001).ia.mp4 [h.264 IA] 96min 2171MB -> can-crime
+OK  #55 Pocahontas – The Legend -> Pocahontas - The Legend (1995).ia.mp4 [h.264 IA] 103min 2167MB -> can-family
+OK  #56 Porch Stories -> Porch Stories (2015).ia.mp4 [h.264 IA] 73min 1243MB -> can-drama
+OK  #57 Possible Worlds -> Possible Worlds (2000).ia.mp4 [h.264 IA] 92min 1783MB -> can-genre
+OK  #58 Pure -> Pure (2005).ia.mp4 [h.264 IA] 78min 1357MB -> can-drama
+OK  #59 Salt on Our Skin -> Salt on Our Skin (1992).ia.mp4 [h.264 IA] 110min 1515MB -> can-drama
+OK  #60 Sam & Me -> Sam & Me (1991).ia.mp4 [h.264 IA] 93min 1321MB -> can-comedy
+OK  #61 Silence Lies (Tromper le silence) -> Silence Lies (2010).ia.mp4 [h.264 IA] 102min 1709MB -> can-drama
+OK  #62 Stardom -> Stardom (2000).ia.mp4 [h.264 IA] 103min 1960MB -> can-comedy
+OK  #63 Stay with Me (Reste avec moi) -> Stay with Me (2010).ia.mp4 [h.264 IA] 100min 1807MB -> can-drama
+OK  #64 Suzanne -> Suzanne (1980).ia.mp4 [h.264 IA] 102min 2183MB -> can-drama
+OK  #65 Sweet Amerika -> Sweet Amerika (2008).ia.mp4 [h.264 IA] 101min 2083MB -> can-drama
+OK  #66 The Agency -> The Agency (1980).ia.mp4 [h.264 IA] 93min 2321MB -> can-crime
+OK  #67 The Angel and the Woman (L'Ange et la Femme) -> The Angel and the Woman (1977).ia.mp4 [h.264 IA] 85min 1451MB -> can-genre
+OK  #68 The Apprenticeship of Duddy Kravitz -> The Apprenticeship of Duddy Kravitz (1977).ia.mp4 [h.264 IA] 121min 2219MB -> can-comedy
+OK  #69 The Bay of Love and Sorrows -> The Bay of Love and Sorrows (2002).ia.mp4 [h.264 IA] 94min 2137MB -> can-drama
+OK  #70 The Blue Butterfly -> The Blue Butterfly (2004).ia.mp4 [h.264 IA] 97min 2182MB -> can-family
+OK  #71 The Claim -> The Claim (2000).ia.mp4 [h.264 IA] 121min 2443MB -> can-history
+OK  #72 The Company of Strangers -> The Company of Strangers (1990).ia.mp4 [h.264 IA] 101min 2460MB -> can-drama
+OK  #73 The Disappeared -> The Disappeared (2012).ia.mp4 [h.264 IA] 90min 2057MB -> can-drama
+OK  #74 The Embargo Project -> The Embargo Project (2015).ia.mp4 [h.264 IA] 72min 1199MB -> can-indigenous
+OK  #75 The Ernie Game -> The Ernie Game (1967).ia.mp4 [h.264 IA] 88min 2084MB -> can-drama
+OK  #76 The Hanging Garden -> The Hanging Garden (1997).mp4 [MPEG4] 91min 745MB -> can-family
+OK  #77 The Legacy (La Donation) -> The Legacy (2009).ia.mp4 [h.264 IA] 95min 1299MB -> can-drama
+OK  #78 The Life Before This -> The Life Before This (1999).ia.mp4 [h.264 IA] 92min 1765MB -> can-drama
+OK  #79 The Lotus Eaters -> The Lotus Eaters (1993).ia.mp4 [h.264 IA] 101min 2397MB -> can-family
+OK  #80 The Myth of the Male Orgasm -> The Myth of the Male Orgasm (1993).ia.mp4 [h.264 IA] 90min 2289MB -> can-comedy
+OK  #81 The New Beachcombers -> The New Beachcombers (2002).ia.mp4 [h.264 IA] 90min 1207MB -> can-family
+OK  #82 The Outside Chance of Maximilian Glick -> The Outside Chance of Maximilian Glick (1988).ia.mp4 [h.264 IA] 95min 1416MB -> can-comedy
+OK  #83 The Republic of Love -> The Republic of Love (2003).ia.mp4 [h.264 IA] 96min 2057MB -> can-comedy
+OK  #84 The Saracen Woman (La Sarrasine) -> The Saracen Woman (1992).ia.mp4 [h.264 IA] 109min 2071MB -> can-history
+OK  #85 The Snow Walker -> The Snow Walker (2003).ia.mp4 [h.264 IA] 110min 1145MB -> can-drama
+OK  #86 The Suburbanators -> The Suburbanators (1995).ia.mp4 [h.264 IA] 86min 1722MB -> can-comedy
+OK  #87 The Wars -> The Wars (1983).ia.mp4 [h.264 IA] 120min 1671MB -> can-history
+OK  #88 To Walk with Lions -> To Walk with Lions (1999).mp4 [h.264] 110min 635MB -> can-family
+OK  #89 Treasure Island -> Treasure Island (1999).ia.mp4 [h.264 IA] 95min 1180MB -> can-family
+OK  #90 Varian's War -> Varian's War (2001).ia.mp4 [h.264 IA] 121min 2430MB -> can-history
+OK  #91 Waydowntown -> Waydowntown (2000).ia.mp4 [h.264 IA] 83min 1799MB -> can-comedy
+OK  #92 Whale Music -> Whale Music (1994).ia.mp4 [h.264 IA] 111min 2157MB -> can-comedy
+OK  #93 When Night Is Falling -> When Night is Falling (1995).ia.mp4 [h.264 IA] 94min 1844MB -> can-drama
+OK  #94 Where the Spirit Lives -> Where The Spirit Lives (1989).ia.mp4 [h.264 IA] 98min 835MB -> can-indigenous
+OK  #95 White Room -> White Room (1990).ia.mp4 [h.264 IA] 92min 1838MB -> can-crime
+OK  #96 White Skin (La peau blanche) -> White Skin aka La peau blanche (2004).ia.mp4 [h.264 IA] 88min 1776MB -> can-genre
+OK  #97 Witchboard – The Possession -> Witchboard - The Possession (1995).ia.mp4 [h.264 IA] 93min 1214MB -> can-genre
+OK  #98 Your Ticket Is No Longer Valid -> Your Ticket is No Longer Valid (1981).ia.mp4 [h.264 IA] 92min 1379MB -> can-drama
+OK  #99 Zero Patience -> Zero Patience (1993).ia.mp4 [h.264 IA] 100min 1406MB -> can-genre
+OK  the-grey-fox-1982 -> The Grey Fox (1982)/mp4/The Grey Fox - 1982.mp4 [MPEG4] 90min -> can-history
+OK  49thParallel -> 49thParallel.mp4 [MPEG4] 121min -> can-history
+OK  alien-thunder-donald-sutherland -> Alien Thunder  DONALD SUTHERLAND  Western Movie  Full Length Classic Feature Film  English.ia.mp4 [h.264 IA] 88min -> can-history
+OK  the-trap-1966 -> The Trap (1966).mp4 [MPEG4] 105min -> can-history
+OK  sailor-of-the-king -> Sailor Of The King.mp4 [MPEG4] 82min -> can-history
+OK  a-difficult-year-2023-canadian-sub -> A DIFFICULT YEAR (2023) Canadian sub.ia.mp4 [h.264 IA] 2min -> can-history
+OK  WhisperingCity -> WhisperingCity1947.mp4 [h.264] 90min -> can-crime
+OK  johnny-stool-pigeon-1949 -> Johnny Stool Pigeon {1949}.mp4 [MPEG4] 75min -> can-crime
+OK  special-inspector-1938 -> Special Inspector 1938 colorized.mp4 [MPEG4] 54min -> can-crime
+OK  What_Price_Vengeance_1937 -> What_Price_Vengeance.mp4 [h.264] 56min -> can-crime
+OK  UndercoverMen -> UndercoverMen-1934.mp4 [MPEG4] 60min -> can-crime
+OK  cold-front-1989_202406 -> Cold Front 1989.mp4 [MPEG4] 89min -> can-crime
+OK  stateline-motel-lultima-chance -> Stateline Motel, L'ultima chance.mp4 [h.264] 96min -> can-crime
+OK  never-take-candy-from-a-stranger -> Never Take Candy from a Stranger.mp4 [h.264] 80min -> can-crime
+OK  Rituals1977 -> Rituals (1977).mp4 [h.264] 95min -> can-genre
+OK  dark-realm-the-housesitter -> Dark Realm - The Housesitter.ia.mp4 [h.264 IA] 43min -> can-genre
+OK  my.-bloody.-valentine.-1981.-dc.-remastered.-1080p.-blu-ray.x-265-rarbg -> My.Bloody.Valentine.1981.DC.REMASTERED.1080p.BluRay.x265-RARBG.ia.mp4 [h.264 IA] 93min -> can-genre
+SEARCH 'rolling vengeance 1987' -> ['rolling.-vengeance.-1987.1080p.-blu-ray.-h-264.-aac-rarbg', 'rolling-vengeance-1987_202110', 'rolling-vengeance', 'rolling-vengeance-1987_202502']
+OK  rolling.-vengeance.-1987.1080p.-blu-ray.-h-264.-aac-rarbg -> Rolling.Vengeance.1987.1080p.BluRay.H264.AAC-RARBG.ia.mp4 [h.264 IA] 91min -> can-genre
+OK  renfrew_of_the_royal_mounted -> renfrew_of_the_royal_mounted.mp4 [h.264] 56min -> can-mounties
+OK  OnTheGreatWhiteTrail -> OnTheGreatWhiteTrail.mp4 [h.264] 57min -> can-mounties
+OK  Sky_Bandits_1940 -> Sky_Bandits_1940.mp4 [h.264] 55min -> can-mounties
+OK  TheTrailBeyond1934 -> TheTrailBeyond1934.mp4 [h.264] 54min -> can-mounties
+OK  Bush_Pilot_1947 -> Bush_Pilot_1947.mp4 [h.264] 57min -> can-mounties
+OK  MasonoftheMounted -> MasonoftheMounted.mp4 [h.264] 52min -> can-mounties
+OK  the_drifter -> the_drifter.mp4 [h.264] 66min -> can-mounties
+OK  red_blood_of_courage -> red_blood_of_courage.mp4 [h.264] 46min -> can-mounties
+OK  ValleyOfWantedMen -> ValleyOfWantedMen-1935.mp4 [MPEG4] 59min -> can-mounties
+OK  caryl_of_the_mountains -> caryl_of_the_mountains.mp4 [h.264] 57min -> can-mounties
+OK  phantom_patrol -> phantom_patrol.mp4 [h.264] 53min -> can-mounties
+OK  northwest_trail_ipod -> northwest_trail.mp4 [MPEG4] 60min -> can-mounties
+OK  neath-canadian-skies-1946 -> Neath Canadian Skies (1946).mp4 [MPEG4] 40min -> can-mounties
+OK  pMuSW733y7EMfJyy -> cp49.mp4 [MPEG4] 95min -> can-mounties
+OK  mark_of_the_avenger_1938 -> mark_of_the_avenger.mp4 [MPEG4] 67min -> can-mounties
+OK  nanookOfTheNorth1922 -> NanookOfTheNorth1922.mp4 [MPEG4] 77min -> can-docs
+OK  the-viking_1931 -> The Viking - (1931).mp4 [h.264] 69min -> can-docs
+OK  The_Corporation_ -> TheCorporation-Movie-Part1.mp4 [h.264] 85min -> can-docs
+OK  crossbar-1979 -> Crossbar (1979).mp4 [MPEG4] 80min -> can-docs
+OK  insidefightingchina -> Inside Fighting China-phNG2f3DFps.mp4 [MPEG4] 19min -> can-docs
+OK  the-thrifty-pig-1941 -> The Thrifty Pig (1941).ia.mp4 [h.264 IA] 4min -> can-docs
+OK  donalds-decision-1942 -> Donald's Decision (1942).ia.mp4 [h.264 IA] 3min -> can-docs
+OK  freshhare1942_202003 -> Fresh Hare (1942).mp4 [MPEG4] 7min -> can-docs
+OK  ozzie-of-the-mounted-1928 -> Ozzie of the Mounted (1928).mp4 [MPEG4] 5min -> can-docs
+OK  canadian-capers-1931 -> Canadian Capers (1931).mp4 [MPEG4] 3min -> can-docs
+OK  AtomicWeatherman -> Atomic Weatherman.mp4 [h.264] 18min -> can-docs
