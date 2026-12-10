@@ -100,5 +100,54 @@ export function createSubstackStore(opts: SubstackStoreOptions = {}) {
   }
   return { get };
 }
-const store = createSubstackStore();
-export const getSubstackNews = (): Promise<SubstackState> => store.get();
+// ---- Scheduled-file reader (replaces live Substack fetching on the server) ----
+// A GitHub Action (.github/workflows/ajn-substack-refresh.yml) merges new posts into substack_items.json on the data-substack branch a few times a
+// day. The server only READS that file (cached in memory, ETag aware) and never contacts Substack. A failed read keeps the last good list; an empty
+// or unusable file never replaces a good list.
+export const SUBSTACK_DATA_URL = process.env.SUBSTACK_DATA_URL || 'https://raw.githubusercontent.com/banamine/AJN-Precision-Engineering/data-substack/substack_items.json';
+export const SUBSTACK_FILE_TTL_MS = 15 * 60_000;
+export const SUBSTACK_FILE_RETRY_MS = 2 * 60_000;
+export const SUBSTACK_FILE_MAX_AGE_MS = 14 * 24 * 3_600_000;
+interface SubstackDataFile { updatedAt?: string; pubs?: { total?: number; ok?: number; failed?: number }; items?: unknown[] }
+const httpsOnly = (v: unknown): string | undefined => (typeof v === 'string' && /^https:\/\//i.test(v) ? v : undefined);
+function cleanItem(raw: unknown): SubstackItem | null {
+  const o = raw as Record<string, unknown> | null;
+  const id = str(o?.id, 200); const title = str(o?.title, 240); const url = httpsOnly(o?.url); const source = str(o?.source, 80);
+  const when = Date.parse(String(o?.publishedAt ?? ''));
+  if (!id || !title || !url || !source || !Number.isFinite(when)) return null;
+  const image = httpsOnly(o?.image);
+  return { id, title, url, source, publishedAt: new Date(when).toISOString(), ...(image ? { image } : {}), ...(o?.video === true ? { video: true } : {}) };
+}
+export function createSubstackFileStore(opts: { url?: string; fetchImpl?: typeof fetch; now?: () => number } = {}) {
+  const url = opts.url ?? SUBSTACK_DATA_URL; const now = opts.now ?? Date.now; const doFetch = opts.fetchImpl ?? fetch;
+  let state: SubstackState = { items: [], pubs: { total: 0, ok: 0, failed: 0 }, errors: [], fetchedAt: null, status: 'error' };
+  let etag: string | null = null; let lastAttempt = 0; let lastOk = false; let inflight: Promise<void> | null = null;
+  async function load(): Promise<void> {
+    lastAttempt = now();
+    try {
+      const headers: Record<string, string> = { 'user-agent': 'ajn-precision-engineering/news', accept: 'application/json' };
+      if (etag) headers['if-none-match'] = etag;
+      const res = await doFetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.status === 304) { lastOk = true; return; }
+      if (!res.ok) { await res.body?.cancel().catch(() => {}); throw new Error(`HTTP ${res.status}`); }
+      const body = JSON.parse(await readTextCapped(res, MAX_BYTES)) as SubstackDataFile;
+      const items = (Array.isArray(body.items) ? body.items : []).map(cleanItem).filter((i): i is SubstackItem => i !== null);
+      if (!items.length) throw new Error('data file has no usable items');
+      const p = body.pubs ?? {};
+      state = { items, pubs: { total: Number(p.total) || 0, ok: Number(p.ok) || 0, failed: Number(p.failed) || 0 }, errors: [], fetchedAt: str(body.updatedAt, 40) ?? null, status: 'ok' };
+      etag = res.headers.get('etag'); lastOk = true;
+    } catch (e) {
+      lastOk = false; // keep the last good list and report the failure by name
+      state = { ...state, errors: [`data file: ${describe(e)}`], status: state.items.length ? 'ok' : 'error' };
+    }
+  }
+  async function get(force = false): Promise<SubstackState> {
+    const fresh = lastAttempt > 0 && now() - lastAttempt < (lastOk ? SUBSTACK_FILE_TTL_MS : SUBSTACK_FILE_RETRY_MS);
+    if (force || !fresh) { inflight ??= load().finally(() => { inflight = null; }); await inflight; }
+    const cutoff = now() - SUBSTACK_FILE_MAX_AGE_MS;
+    return { ...state, items: state.items.filter((i) => Date.parse(i.publishedAt) >= cutoff) };
+  }
+  return { get };
+}
+const fileStore = createSubstackFileStore();
+export const getSubstackNews = (): Promise<SubstackState> => fileStore.get();

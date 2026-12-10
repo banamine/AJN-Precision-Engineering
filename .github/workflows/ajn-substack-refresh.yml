@@ -1,0 +1,75 @@
+name: AJN Substack Refresh
+# A few times a day: read the public Substack subscriptions of @libertyexpress, fetch only each publication's newest posts (one request at a time,
+# spaced, 429-aware), MERGE them into the existing substack_items.json, and publish that single file to the data-substack branch as ONE commit
+# (force-pushed, so history never grows). main is never touched: no PR, no CI, no deploy. The app only READS the file.
+
+on:
+  schedule:
+    - cron: '17 1,6,11,16,21 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build the file and upload it as an artifact; do not publish'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ajn-substack-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh Substack data file
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Load existing data file
+        run: |
+          mkdir -p .substack
+          if git ls-remote --exit-code --heads origin data-substack >/dev/null 2>&1; then
+            git fetch --depth=1 origin data-substack
+            git show FETCH_HEAD:substack_items.json > .substack/substack_items.json
+          else
+            echo "First run: no data-substack branch yet"
+          fi
+
+      - name: Refresh
+        id: refresh
+        run: npx tsx tools/substack-refresh.mts --in .substack/substack_items.json --out .substack/out.json
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: substack-refresh
+          path: .substack/out.json
+          if-no-files-found: ignore
+
+      - name: Publish to data-substack
+        if: steps.refresh.outputs.changed == 'true' && env.DRY_RUN != 'true'
+        run: |
+          set -euo pipefail
+          cp .substack/out.json /tmp/substack_items.json
+          git config user.name "ajn-substack-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan data-substack-new
+          git rm -rf --quiet .
+          cp /tmp/substack_items.json substack_items.json
+          git add substack_items.json
+          git commit -m "Substack refresh $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push --force origin data-substack-new:data-substack

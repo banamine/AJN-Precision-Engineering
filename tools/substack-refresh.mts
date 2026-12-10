@@ -10,7 +10,7 @@ const MAX_AGE_MS = 14 * 24 * 3_600_000;
 const PER_PUB_FETCH = 10;
 const PER_PUB_KEEP = 12;
 const TOTAL_CAP = 400;
-const SPACING_MS = 2000;
+const SPACING_MS = Number(process.env.SUBSTACK_SPACING_MS ?? 2000);
 const TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_WAIT_MS = 60_000;
@@ -26,3 +26,69 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 async function getJson(url: string): Promise<unknown> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.status === 429 && attempt < MAX_RETRIES) {
+      const ra = Number(res.headers.get('retry-after'));
+      await res.body?.cancel().catch(() => {});
+      await sleep(Math.min(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 15_000 * (attempt + 1), MAX_RETRY_WAIT_MS));
+      continue;
+    }
+    if (!res.ok) { await res.body?.cancel().catch(() => {}); throw new Error(`HTTP ${res.status}`); }
+    return await res.json();
+  }
+}
+
+function loadExisting(): DataFile | null {
+  if (!inPath || !existsSync(inPath)) return null;
+  const d = JSON.parse(readFileSync(inPath, 'utf8')) as DataFile; // a corrupt existing file must stop the run
+  if (!Array.isArray(d.items)) throw new Error('existing file has no items array');
+  return d;
+}
+
+async function main(): Promise<void> {
+  const now = Date.now();
+  const old = loadExisting();
+  let subs: SubstackPub[] = old?.subscriptions ?? [];
+  let profileErr: string | null = null;
+  try {
+    const list = parseProfile(await getJson(`https://substack.com/api/v1/user/${encodeURIComponent(SUBSTACK_HANDLE)}/public_profile`));
+    if (!list.length) throw new Error('profile had no usable subscriptions');
+    subs = list;
+  } catch (e) { profileErr = `profile: ${(e as Error).message}`; } // keep the last known subscription list
+  if (!subs.length) throw new Error(profileErr ?? 'no subscriptions known');
+
+  const fresh: SubstackItem[] = []; const failed: Record<string, string> = {}; let ok = 0;
+  for (const p of subs) {
+    try {
+      fresh.push(...parseArchive(await getJson(`https://${p.host}/api/v1/archive?sort=new&limit=${PER_PUB_FETCH}`), p, now, MAX_AGE_MS, PER_PUB_FETCH));
+      ok++; // a quiet publication (no recent posts) is normal, not a failure
+    } catch (e) { failed[p.host] = (e as Error).message; }
+    await sleep(SPACING_MS);
+  }
+  if (ok === 0) throw new Error(`no publication could be read (${Object.keys(failed).length} failed)`);
+
+  const byId = new Map<string, SubstackItem>();
+  for (const i of old?.items ?? []) byId.set(i.id, i);
+  for (const i of fresh) byId.set(i.id, i);
+  const cutoff = now - MAX_AGE_MS;
+  const perSource = new Map<string, number>();
+  const items: SubstackItem[] = [];
+  for (const i of [...byId.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))) {
+    if (Date.parse(i.publishedAt) < cutoff) continue;
+    const n = perSource.get(i.source) ?? 0;
+    if (n >= PER_PUB_KEEP) continue;
+    perSource.set(i.source, n + 1);
+    items.push(i);
+    if (items.length >= TOTAL_CAP) break;
+  }
+
+  const failedCount = Object.keys(failed).length;
+  const changed = JSON.stringify([items, subs]) !== JSON.stringify([old?.items ?? [], old?.subscriptions ?? []]);
+  const out: DataFile = { version: 1, updatedAt: new Date(now).toISOString(), pubs: { total: subs.length, ok, failed: failedCount }, failed: Object.fromEntries(Object.entries(failed).slice(0, 25)), subscriptions: subs, items };
+  if (changed) { mkdirSync(dirname(outPath), { recursive: true }); writeFileSync(outPath, JSON.stringify(out) + '\n'); }
+  const oldIds = new Set((old?.items ?? []).map((i) => i.id));
+  console.log(`substack-refresh: publications ${subs.length}, read ${ok}, failed ${failedCount}; new posts ${items.filter((i) => !oldIds.has(i.id)).length}; kept ${items.length}; changed ${changed}`);
+  for (const [h, r] of Object.entries(failed).slice(0, 25)) console.log(`  failed ${h}: ${r}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
+}
+
+main().catch((e) => { console.error(`substack-refresh failed: ${(e as Error).message}`); process.exit(1); });
