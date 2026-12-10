@@ -11,12 +11,12 @@ import type { CityPhotoResponse, CityPhoto } from '../../server/cityPhotos';
 export const cityKeyOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** A news item. `url`, `image`, `blurb` and `platform` come from Citizen Free Press / the extra feeds; text is shown as plain text only. */
-export interface Headline { id: string; text: string; publishedMs: number; source: string; url?: string; image?: string; blurb?: string; platform?: 'x' | 'rumble' | 'youtube' | 'archive' }
+export interface Headline { id: string; text: string; publishedMs: number; source: string; url?: string; image?: string; blurb?: string; platform?: 'x' | 'rumble' | 'youtube' | 'archive'; video?: boolean }
 export interface OnThisDay { date: string; title: string }
 /** One real Archive.org item from /api/onair/on-this-day (usgovernmentmirrors, dated today's month/day in an earlier year). */
 export interface ArchiveItem { identifier: string; title: string; collectionName: string; date: string; year: number; mediatype: 'texts' | 'audio' | 'movies'; thumbnail: string; url: string }
 export interface OnAirData {
-  headlines: Headline[]; /** News slide pool (48 h); `headlines` is the ticker (short window). */ newsItems: Headline[]; digestLines: string[]; weatherLines: string[] | null; onThisDay: OnThisDay | null; archiveItems: ArchiveItem[];
+  headlines: Headline[]; /** News slide pool (48 h); `headlines` is the ticker (short window). */ newsItems: Headline[]; /** Recent posts from the AJN account's Substack subscriptions (7 days). */ substackItems: Headline[]; digestLines: string[]; weatherLines: string[] | null; onThisDay: OnThisDay | null; archiveItems: ArchiveItem[];
   /** Weather card background for the city on screen (null until loaded, or when none is available). */
   weatherPhoto: CityPhoto | null;
   digestStatus: 'loading' | 'ready' | 'error';
@@ -146,10 +146,30 @@ export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMa
       let next = 15 * 60_000;
       try {
         const r = await fetch('/api/onair/extra-news', { signal: ctl.signal, cache: 'no-store' });
-        const j = (await r.json().catch(() => null)) as { status?: string; items?: Array<{ id: string; title: string; source: string; publishedAt: string; url?: string }> } | null;
-        if (r.ok && j?.status === 'ok' && Array.isArray(j.items)) { if (alive) setExtraNews(j.items.filter((i) => i && i.title && Number.isFinite(Date.parse(i.publishedAt))).map((i) => ({ id: i.id, text: i.title, publishedMs: Date.parse(i.publishedAt), source: i.source, url: typeof i.url === 'string' && /^https:\/\//.test(i.url) ? i.url : undefined }))); }
+        const j = (await r.json().catch(() => null)) as { status?: string; items?: Array<{ id: string; title: string; source: string; publishedAt: string; url?: string; image?: string }> } | null;
+        if (r.ok && j?.status === 'ok' && Array.isArray(j.items)) { if (alive) setExtraNews(j.items.filter((i) => i && i.title && Number.isFinite(Date.parse(i.publishedAt))).map((i) => ({ id: i.id, text: i.title, publishedMs: Date.parse(i.publishedAt), source: i.source, url: typeof i.url === 'string' && /^https:\/\//.test(i.url) ? i.url : undefined, image: typeof i.image === 'string' && /^https:\/\//.test(i.image) ? i.image : undefined }))); }
         else next = 2 * 60_000;
       } catch (e) { if ((e as Error).name === 'AbortError') return; next = 2 * 60_000; }
+      if (alive) timer = window.setTimeout(() => { void load(); }, next);
+    };
+    void load();
+    return () => { alive = false; ctl.abort(); if (timer) window.clearTimeout(timer); };
+  }, []);
+
+  // Substack: posts from the AJN account's subscriptions, read by the server (/api/onair/substack-news). Failure or an empty list adds nothing.
+  const [substackItems, setSubstackItems] = useState<Headline[]>([]);
+  useEffect(() => {
+    let alive = true, timer: number | undefined; const ctl = new AbortController();
+    const load = async (): Promise<void> => {
+      let next = 30 * 60_000;
+      try {
+        const r = await fetch('/api/onair/substack-news', { signal: ctl.signal, cache: 'no-store' });
+        const j = (await r.json().catch(() => null)) as { status?: string; items?: Array<{ id: string; title: string; url: string; source: string; publishedAt: string; image?: string; video?: boolean }> } | null;
+        if (r.ok && j?.status === 'ok' && Array.isArray(j.items)) {
+          if (alive) setSubstackItems(j.items.filter((i) => i && i.title && /^https:\/\//.test(i.url) && Number.isFinite(Date.parse(i.publishedAt)))
+            .map((i): Headline => ({ id: i.id, text: i.title, publishedMs: Date.parse(i.publishedAt), source: i.source, url: i.url, image: typeof i.image === 'string' && /^https:\/\//.test(i.image) ? i.image : undefined, video: i.video === true })));
+        } else next = 3 * 60_000;
+      } catch (e) { if ((e as Error).name === 'AbortError') return; next = 3 * 60_000; }
       if (alive) timer = window.setTimeout(() => { void load(); }, next);
     };
     void load();
@@ -181,7 +201,7 @@ export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMa
   const dig = digest.data?.digest ?? null;
   const { headlines, newsItems } = useMemo(() => {
     const items = (dig?.top ?? []).filter((i) => i.publishedAt && Number.isFinite(Date.parse(i.publishedAt)));
-    const mapped = items.map((i): Headline => ({ id: i.id, text: i.title, publishedMs: Date.parse(i.publishedAt as string), source: i.source }));
+    const mapped = items.map((i): Headline => ({ id: i.id, text: i.title, publishedMs: Date.parse(i.publishedAt as string), source: i.source, url: /^https:\/\//.test(i.url) ? i.url : undefined, image: i.imageUrl && /^https:\/\//.test(i.imageUrl) ? i.imageUrl : undefined }));
     const { ticker, slide } = splitNews([...mapped, ...extraNews, ...cfpNews], nowMs, headlineMaxAgeHours);
     return { headlines: ticker, newsItems: slide };
   }, [dig, extraNews, cfpNews, Math.floor(nowMs / 60_000), headlineMaxAgeHours]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,5 +217,5 @@ export function useOnAirData(_edition: Edition | null, nowMs: number, headlineMa
       d0 ? `Today: high ${toTemp(d0.high, units)}${tempUnit(units)} · low ${toTemp(d0.low, units)}${tempUnit(units)}` : '',
     ].filter(Boolean);
   }, [weather]);
-  return { headlines, newsItems, digestLines, weatherLines, onThisDay, archiveItems, weatherPhoto, digestStatus: digest.phase };
+  return { headlines, newsItems, substackItems, digestLines, weatherLines, onThisDay, archiveItems, weatherPhoto, digestStatus: digest.phase };
 }

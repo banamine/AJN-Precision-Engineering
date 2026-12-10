@@ -1,5 +1,5 @@
 // Extra news headlines for the On Air page: public RSS feeds from the Conservative Ledger site list (checked 2026-11-25).
-// Headlines and links only, never media. Each feed is fetched on the server, only that feed's own host is contacted (every redirect hop is
+// Headlines and links, plus an optional picture URL taken from the feed itself (the server never downloads pictures; the browser loads them). Each feed is fetched on the server, only that feed's own host is contacted (every redirect hop is
 // checked by safeFetch), the newest few items are kept in memory, and the last good list per feed survives a failure. A failing feed
 // is reported by name; an empty result is never counted as success. Fetched separately from the Daily News Digest, whose own pipeline is untouched.
 import { safeFetch, readTextCapped, SafeFetchError } from './safeFetch';
@@ -27,7 +27,7 @@ const FEED_TIMEOUT_MS = 12_000;
 const FEED_MAX_BYTES = 3 * 1024 * 1024;
 const CONCURRENCY = 4;
 
-export interface ExtraItem { id: string; title: string; url: string; source: string; publishedAt: string }
+export interface ExtraItem { id: string; title: string; url: string; source: string; publishedAt: string; image?: string }
 export interface ExtraFeedStatus { id: string; source: string; ok: boolean; items: number; error: string | null }
 export interface ExtraNewsState { items: ExtraItem[]; feeds: ExtraFeedStatus[]; fetchedAt: string | null }
 
@@ -46,6 +46,43 @@ function tag(block: string, name: string): string | undefined {
 export const clean = (s: string): string => decode(decode(s).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 const hash = (s: string): string => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 
+
+/** https only; no pixels, icons, svg/gif or logo-like paths. Returns the cleaned URL or undefined. */
+export function cleanImageUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const s = decode(raw).trim();
+  if (!s || s.length > 600) return undefined;
+  let u: URL; try { u = new URL(s); } catch { return undefined; }
+  if (u.protocol !== 'https:') return undefined;
+  const path = u.pathname.toLowerCase();
+  if (/\.(svg|ico|gif)(\?|$)/.test(path)) return undefined;
+  if (/(^|[\/_.-])(1x1|pixel|spacer|blank|tracking|beacon|favicon|sprite|placeholder|logo)([\/_.-]|$)/.test(path)) return undefined;
+  return u.toString();
+}
+const attr = (tagText: string, name: string): string | undefined => new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i').exec(tagText)?.slice(2).find((x) => x !== undefined);
+/** Best picture in one `<item>`: media:content / media:thumbnail (widest wins), image enclosure, else first <img> in the body. */
+export function pickItemImage(block: string): string | undefined {
+  let best: { url: string; w: number } | undefined;
+  const consider = (url: string | undefined, w: number) => { const c = cleanImageUrl(url); if (c && (!best || w > best.w)) best = { url: c, w }; };
+  for (const m of block.match(/<media:(?:content|thumbnail)\b[^>]*>/gi) ?? []) {
+    const type = (attr(m, 'type') ?? '').toLowerCase(); const medium = (attr(m, 'medium') ?? '').toLowerCase();
+    if (type && !type.startsWith('image/')) continue; if (medium && medium !== 'image') continue;
+    const url = attr(m, 'url'); if (!url) continue;
+    if (!type && !medium && !/\.(jpe?g|png|webp|avif)(\?|$)/i.test(url) && !/^<media:thumbnail/i.test(m)) continue;
+    consider(url, Number(attr(m, 'width')) || 1);
+  }
+  for (const m of block.match(/<enclosure\b[^>]*>/gi) ?? []) {
+    const type = (attr(m, 'type') ?? '').toLowerCase(); const url = attr(m, 'url');
+    if (url && (type.startsWith('image/') || (!type && /\.(jpe?g|png|webp|avif)(\?|$)/i.test(url)))) consider(url, 1);
+  }
+  if (!best) {
+    const body = (tag(block, 'content:encoded') ?? '') + (tag(block, 'description') ?? '');
+    const raw = decode(body);
+    for (const m of raw.match(/<img\b[^>]*>/gi) ?? []) { const c = cleanImageUrl(attr(m, 'src')); if (c) { best = { url: c, w: 0 }; break; } }
+  }
+  return best?.url;
+}
+
 /** Parse RSS 2.0 `<item>` blocks. Items without a title, an https link or a valid, not-future date are dropped (no invented dates). Newest first. */
 export function parseRssItems(xml: string, feed: ExtraFeed, nowMs: number, limit = EXTRA_ITEMS_PER_FEED): ExtraItem[] {
   const out: ExtraItem[] = []; const seen = new Set<string>();
@@ -55,7 +92,8 @@ export function parseRssItems(xml: string, feed: ExtraFeed, nowMs: number, limit
     const when = Date.parse(clean(tag(block, 'pubDate') ?? tag(block, 'dc:date') ?? ''));
     if (!title || !/^https:\/\//i.test(link) || !Number.isFinite(when) || when > nowMs + 3600_000) continue;
     const id = `${feed.id}:${hash(link)}`; if (seen.has(id)) continue; seen.add(id);
-    out.push({ id, title, url: link, source: feed.source, publishedAt: new Date(when).toISOString() });
+    const image = pickItemImage(block);
+    out.push({ id, title, url: link, source: feed.source, publishedAt: new Date(when).toISOString(), ...(image ? { image } : {}) });
   }
   return out.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, limit);
 }

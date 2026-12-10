@@ -75,3 +75,15 @@ test('pools empty: the plan says so (GAP warning) instead of inventing audio', (
   assert.ok(p.warnings.some((w) => /GAP/.test(w)));
 });
 test('same inputs, same day', () => { assert.equal(formatDayPlan(planDay(base())), formatDayPlan(planDay(base()))); });
+
+test('a station ID never repeats back to back, whatever the clip lengths (was a 1-3 minute run of IDs)', () => {
+  let seed = 12345; const rnd = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const rc = (p: string, n: number, lo: number, hi: number): Clip[] => Array.from({ length: n }, (_, i) => ({ id: `${p}${i}`, name: `${p} ${i}`, durationSec: Math.round(lo + rnd() * (hi - lo)) }));
+  for (let k = 0; k < 150; k++) {
+    const inp = base({ morningLoop: Array.from({ length: 2 + Math.floor(rnd() * 14) }, (_, i) => show(`p${i}`, 20 + rnd() * 90)), paulHarvey: rc('ph', 10 + Math.floor(rnd() * 70), 90, 420), news: rc('n', 5 + Math.floor(rnd() * 40), 120, 400), otr: otr(Math.floor(rnd() * 50)) });
+    const before = JSON.stringify([inp.paulHarvey, inp.news]);
+    const p = planDay(inp);
+    assert.equal(JSON.stringify([inp.paulHarvey, inp.news]), before, 'planDay must not reorder the caller\'s clip lists');
+    for (let i = 1; i < p.entries.length; i++) assert.ok(!(p.entries[i].kind === 'station-id' && p.entries[i - 1].kind === 'station-id'), `day ${k}: two station IDs in a row at ${new Date(p.entries[i].startMs).toISOString()}`);
+  }
+});

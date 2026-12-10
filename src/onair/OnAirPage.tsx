@@ -16,14 +16,12 @@ import { rankForToday } from '../desk/onThisDay';
 import { StoryWindow } from '../desk/StoryWindow';
 import { isSaved, loadSaved, saveSaved, toggleSaved } from '../desk/savedStories';
 import type { DeskItem } from '../desk/useDesk';
-import PanelCarousel from './PanelCarousel';
+import PictureReel from './PictureReel';
+import { buildReelPool, REEL_SLIDE_MS, MAX_POOL, type ReelInput } from './newsReel';
+import { bigSlotAt, CYCLE_MS, SLOT_MS, type Availability } from './bigPanelTable';
 import DeckPicture from './DeckPicture';
 import { loadLibraryAlbums, type LibAlbum } from './libraryTracks';
 import { useOnAirData, WEATHER_CITIES } from './useOnAirData';
-import { useAjnFeeds } from '../hooks/useAjnFeeds';
-import { bigPanelAt } from './bigPanelPlan';
-import { areaPanel, availableAreas, isAreaType, type AreaInputs } from './aroundTheApp';
-import AroundTheApp from './AroundTheApp';
 import { useTickerSpeed } from './useTickerSpeed';
 import { useOnAirFiller, poolSize } from './useOnAirFiller';
 import { DEFAULT_BACKFILL } from './backfill';
@@ -44,12 +42,10 @@ import stationIdsData from '../data/stationIds.json';
 import './onair.css';
 
 // One ticker only: the headlines run along the bottom, so there is no Headlines panel. "Still to come" replaces the old Missed shows and Around the clock panels.
-/** How long the large right-hand panel holds each of its contents before it crossfades to the next. */
-const BIG_PANEL_DWELL_MS = 45_000;
+/* The large right-hand panel runs on its own fixed slot table (bigPanelTable.ts): 20 slots of 90 s per 30-minute cycle. Slot A always shows the Show card. */
 /** The whole-day TV guide; it holds the big panel for three 15-second pages. */
 const LINEUP_TYPE = "Today's lineup";
 /* Board merge (2026-11-25): Last songs and Live now are inside the Now card and the music stage; Still to come duplicated Coming up; Homepage reel was never available. */
-const PANEL_CATALOG = ['Digest', 'Weather', 'On this day', 'Station ID card', 'Clock card', 'Show card'];
 const classicParams = DEFAULT_PARAMS;
 /** Day-planner mode: the planner chooses the songs, so the music source is the Library (backup stretches say Live 109 on their own segments). */
 const plannerParams = { ...DEFAULT_PARAMS, musicSource: 'Library' as const };
@@ -72,9 +68,9 @@ const kindForPanel = (type: string): string => {
   if (type === 'Clock card' || type === 'Live now') return 'now';
   if (type === 'Station ID card' || type === 'Still to come') return 'when';
   if (type === 'Digest') return 'digest';
+  if (type === 'Substack') return 'substack';
   if (type === 'Weather') return 'weather';
   if (type === LINEUP_TYPE) return 'lineup';
-  if (isAreaType(type)) return 'area';
   return 'story';
 };
 
@@ -269,28 +265,30 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   const libTrack = playout.blockTrack;
   const recent = np.recent.slice(0, 3);
   const lastSongs: string[] = effSrc === 'Live 109' ? recent.map((r, i) => `${i + 1}. ${r.artist ? `${r.artist} – ` : ''}${r.title}`) : [];
-  const availability: Record<string, boolean> = {
-    Digest: data.digestLines.length > 0, Weather: data.weatherLines !== null, 'Last songs': false,
-    'On this day': data.onThisDay !== null || data.archiveItems.length > 0 || rankedStories.length > 0, 'Live now': false, 'Homepage reel': false, 'Still to come': false,
-    'Station ID card': true, 'Clock card': true,
+  const reelPool = useMemo(() => {
+    const inputs: ReelInput[] = data.newsItems.map((h) => ({ id: h.id, text: h.text, publishedMs: h.publishedMs, source: h.source, url: h.url, image: h.image, video: h.video === true || h.platform === 'rumble' || h.platform === 'youtube' }));
+    return buildReelPool(inputs, nowMs);
+  }, [data.newsItems, Math.floor(nowMs / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Substack reel: its own pool (7-day window, everything with a picture) so a Substack turn shows only Substack posts.
+  const substackPool = useMemo(() => {
+    const inputs: ReelInput[] = data.substackItems.map((h) => ({ id: h.id, text: h.text, publishedMs: h.publishedMs, source: h.source, url: h.url, image: h.image, video: h.video === true }));
+    return buildReelPool(inputs, nowMs, { maxAgeMs: 7 * 24 * 3_600_000, minPool: MAX_POOL });
+  }, [data.substackItems, Math.floor(nowMs / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bigAvail: Availability = {
+    substack: substackPool.length > 0, // no Substack posts means the kind is skipped and the other weights scale up
+    library: data.onThisDay !== null || data.archiveItems.length > 0 || rankedStories.length > 0,
+    digest: reelPool.length > 0,
+    lineup: lineupRows.length > 0,
+    weather: data.weatherLines !== null,
   };
-  // Other-app panels: built only from data the page already has; an area with nothing real to show is left out of the rotation.
-  const ajnFeeds = useAjnFeeds();
-  const ajnAudio = useMemo(() => (ajnFeeds.data?.items ?? []).filter((i) => i.mediaType === 'audio' && (i.feedId === 'Alex' || i.feedId === 'WarRoom' || i.feedId === 'SundayLive' || i.feedId === 'AJNHourlyAudio')), [ajnFeeds.data]);
-  const bigTurn = Math.floor(nowMs / BIG_PANEL_DWELL_MS);
-  const areaInputs: AreaInputs = {
-    todayIso: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs)),
-    turn: bigTurn,
-    ajnAudio,
-    newEpisodes: ed ? ed.shelves.new.map((e) => ({ showName: e.showName, title: e.title, publishedMs: e.publishedMs })) : [],
-    stations: Object.keys(LIVE_STATIONS),
-    liveStation: liveStationId && seg ? seg.musicStation : null,
-    liveNow: np.current ? { artist: np.current.artist, title: np.current.title } : null,
-    liveRecent: np.recent.map((r) => ({ artist: r.artist, title: r.title })),
-    albums: (albums ?? []).map((a) => ({ t: a.t, g: a.g, n: a.tr.length })),
-  };
-  const areaTypesOn = availableAreas(areaInputs);
-  const panelTypes = cur ? (E.pickPanels({ dwellSec: params.panelDwellSec, libraryUnreachable: !!machine?.libraryUnreachable && rankedStories.length === 0 && data.archiveItems.length === 0 }, PANEL_CATALOG, availability, dp, cur.type, nowMs) as string[]) : [];
+  // Pool sizes steer the Substack/Digest split but are frozen for each 30-minute lap (or until a pool appears or empties), so the table never shifts mid-lap.
+  const lapNow = Math.floor(nowMs / CYCLE_MS);
+  const poolRef = useRef<{ lap: number; sub: number; dig: number } | null>(null);
+  const pr = poolRef.current;
+  if (!pr || pr.lap !== lapNow || (pr.sub > 0) !== (substackPool.length > 0) || (pr.dig > 0) !== (reelPool.length > 0)) poolRef.current = { lap: lapNow, sub: substackPool.length, dig: reelPool.length };
+  const bigSlot = bigSlotAt(nowMs, bigAvail, { substack: poolRef.current!.sub, digest: poolRef.current!.dig });
+  const bigType: string | null = bigSlot.kind === 'substack' ? 'Substack' : bigSlot.kind === 'library' ? 'On this day' : bigSlot.kind === 'digest' ? 'Digest' : bigSlot.kind === 'lineup' ? LINEUP_TYPE : bigSlot.kind === 'weather' ? 'Weather' : null;
+  const panelTypes: string[] = cur ? ['Show card', ...(bigType ? [bigType] : [])] : [];
 
   const whenLinesAll = nextAirings(list, nowMs, [
     { label: 'Alex Jones', re: /alex jones|infowars/i }, { label: 'Fox News', re: /fox news/i },
@@ -320,7 +318,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     if (type === 'Clock card') return nowLines;
     return [type];
   };
-  const panelTag = (t: string): string => ({ 'Show card': 'SHOW META', 'On this day': 'LIBRARY', Weather: 'WEATHER', 'Live now': 'LIVE 109', 'Last songs': 'MUSIC LOG', Digest: 'DIGEST', 'Still to come': 'TODAY', [LINEUP_TYPE]: 'TV GUIDE', 'Fresh on AJN': 'AJN', 'New in Podcasts': 'PODCASTS', 'On the radio': 'RADIO', 'Music library': 'MUSIC' } as Record<string, string>)[t] ?? 'AJN';
+  const panelTag = (t: string): string => ({ 'Show card': 'SHOW META', Substack: 'SUBSTACK', 'On this day': 'LIBRARY', Weather: 'WEATHER', 'Live now': 'LIVE 109', 'Last songs': 'MUSIC LOG', Digest: 'DIGEST', 'Still to come': 'TODAY', [LINEUP_TYPE]: 'TV GUIDE', 'Fresh on AJN': 'AJN', 'New in Podcasts': 'PODCASTS', 'On the radio': 'RADIO', 'Music library': 'MUSIC' } as Record<string, string>)[t] ?? 'AJN';
 
   // The weather panel just left the screen: queue the next city now (its forecast and photo load while it is off screen).
   const prevBigType = useRef<string | null>(null);
@@ -521,29 +519,19 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
           {[0, 1, 2, 3].map((pi) => {
             // Slots B, C and D are one larger panel that crossfades through their content (the engine still picks what each lane offers).
             if (pi >= 2 || (portrait && pi === 0)) return null;
-            const bigTypes = [1, 2, 3].map((k) => panelTypes[k]).filter((t): t is string => !!t);
-            const bigStep = Math.floor(nowMs / BIG_PANEL_DWELL_MS);
-            const storiesOn = rankedStories.length > 0 || data.archiveItems.length > 0;
-            /* Even turns are stories ("On this day"). The turns between them cycle through lineup, weather, other-app panels and a board card (see bigPanelPlan.ts);
-               each group walks its own list, so nothing repeats back to back. With no stories every turn is one of those. */
-            const type = pi === 0 ? panelTypes[0] : bigPanelAt(bigStep, {
-              story: storiesOn ? 'On this day' : null,
-              lineup: lineupRows.length > 0 ? LINEUP_TYPE : null,
-              weather: availability.Weather ? 'Weather' : null,
-              board: bigTypes.filter((t) => t !== 'On this day' && t !== 'Weather'),
-              areas: areaTypesOn,
-            });
+            /* Slot A is always the current item's Show card. The big panel follows the slot table (bigPanelTable.ts). */
+            const type = pi === 0 ? 'Show card' : bigType;
             const rect = pi === 0 ? lay.panels[0] : lay.panels[1];
             const changed = lastPanels.current[pi] !== null && lastPanels.current[pi] !== type;
             lastPanels.current[pi] = type ?? null;
             if (!type || !cur) return <div key={pi} className="frame-box frame-panel" style={boxStyle(rect)} />;
             const compact = rect.h < 200;
             const lines = panelLines(type);
-            const lockedA = pi === 0 && cur.type === 'podcast' && type === 'Show card';
+            const lockedA = pi === 0 && cur.type === 'podcast';
             const photo = type === 'Weather' ? data.weatherPhoto : null;
             const hasLib = type === 'On this day' && (data.archiveItems.length > 0 || rankedStories.length > 0);
             const moveText = false; /* text stays in the panel body, readable */ // // the small text goes up into the header line; the body is left for the picture
-            const countdown = pi === 0 ? (lockedA ? 'LOCKED' : `changes in ${E.panelChangesInSec(0, nowMs, params.panelDwellSec)} s`) : `changes in ${Math.max(1, Math.ceil((BIG_PANEL_DWELL_MS - (nowMs % BIG_PANEL_DWELL_MS)) / 1000))} s`;
+            const countdown = pi === 0 ? (lockedA ? 'LOCKED' : 'ON NOW') : `changes in ${Math.max(1, Math.ceil((SLOT_MS - bigSlot.withinMs) / 1000))} s`;
             return (
               <div key={`${pi}-${type}`} className={`frame-box frame-panel${pi === 1 ? ' frame-panel-big' : ''}${changed ? ' panel-fade' : ''}${photo ? ' has-photo' : ''}`} data-kind={kindForPanel(type)} style={photo ? ({ ...boxStyle(rect), '--photo': `url("${photo.url}")` } as React.CSSProperties) : boxStyle(rect)}>
                 <div className="panel-hdr"><span className="panel-title">{hasLib ? 'From the Library · On This Day' : panelTitle(type)}</span>{hasLib && pi === 1 ? <span className="panel-caption" ref={setCapHost} /> : null}{moveText ? <span className="panel-caption"><span title={lines.join(' · ')}>{lines.join(' · ')}</span></span> : null}<span className="panel-countdown">{countdown}</span></div>
@@ -551,13 +539,13 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
                   {moveText
                     ? (photo || !cur.artUrl ? null : <div className="panel-art"><img src={cur.artUrl} alt="" referrerPolicy="no-referrer" /></div>)
                     : hasLib
-                    ? <div className="panel-lines arch-lines"><ArchiveOnThisDay headlines={data.newsItems} items={data.archiveItems} rush={data.onThisDay} stories={rankedStories} nowMs={nowMs} compact={compact} big={pi === 1} captionHost={pi === 1 ? capHost : null} onOpenStory={(item, label, el) => setOpenStory({ item, label, el })} /></div>
-                    : isAreaType(type)
-                      ? <div className="panel-lines area-lines"><AroundTheApp panel={areaPanel(type, areaInputs)} /></div>
+                    ? <div className="panel-lines arch-lines"><ArchiveOnThisDay headlines={data.newsItems} items={data.archiveItems} rush={data.onThisDay} stories={rankedStories} nowMs={nowMs} entryClockMs={bigSlot.turnsBefore * SLOT_MS + bigSlot.withinMs} compact={compact} big={pi === 1} captionHost={pi === 1 ? capHost : null} onOpenStory={(item, label, el) => setOpenStory({ item, label, el })} /></div>
                     : type === LINEUP_TYPE
-                      ? <div className="panel-lines lineup-lines"><TodaysLineup rows={lineupRows} nowMs={nowMs} turnStartMs={Math.floor(nowMs / BIG_PANEL_DWELL_MS) * BIG_PANEL_DWELL_MS} /></div>
+                      ? <div className="panel-lines lineup-lines"><TodaysLineup rows={lineupRows} nowMs={nowMs} turnStartMs={bigSlot.startMs} /></div>
                     : type === 'Digest'
-                      ? <div className="panel-lines pc-lines"><PanelCarousel items={lines.map((l) => l.replace(/^[•\s]+/, ''))} nowMs={nowMs} /></div>
+                      ? <div className="panel-lines pc-lines reel-lines"><PictureReel pool={reelPool} count={bigSlot.turnsBefore * Math.floor(SLOT_MS / REEL_SLIDE_MS) + Math.floor(bigSlot.withinMs / REEL_SLIDE_MS)} intoSlideMs={bigSlot.withinMs % REEL_SLIDE_MS} nowMs={nowMs} /></div>
+                    : type === 'Substack'
+                      ? <div className="panel-lines pc-lines reel-lines"><PictureReel pool={substackPool} count={bigSlot.turnsBefore * Math.floor(SLOT_MS / REEL_SLIDE_MS) + Math.floor(bigSlot.withinMs / REEL_SLIDE_MS)} intoSlideMs={bigSlot.withinMs % REEL_SLIDE_MS} nowMs={nowMs} /></div>
                       : <div className={`panel-lines${type === 'Show card' ? ' pl-show' : ''}`}>{(compact && type === 'Show card' ? [lines[0], lines[2] ?? lines[1]] : lines.slice(0, compact ? 2 : lines.length)).map((l, i) => <div key={i} className="panel-line-item">{l}</div>)}</div>}
                   {!compact && <div className="panel-tags"><span className="role-tag">{hasLib ? 'LIBRARY' : panelTag(type)}</span>{photo && <a className="photo-credit" href={photo.pageUrl} target="_blank" rel="noopener noreferrer">Photo: {photo.author} · {photo.license}</a>}</div>}
                 </div>

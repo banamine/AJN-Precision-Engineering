@@ -120,17 +120,19 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
   }
   if (!otr.length) notes.push('no old-time radio episodes in the pool: gaps are filled with Paul Harvey and news clips only');
 
-  const idItems = ctx.stationIds.items.filter((x) => x.kind === 'station-id');
-  const inputs: DayInputs = { dateKey, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news, otr, stationIdSec: idItems.length ? Math.round(idItems.reduce((a, x) => a + x.seconds, 0) / idItems.length) : undefined };
+  // Every break uses the shortest station ID in the manifest (the 5.85 s one), never the long daypart cuts: an ID is a 5-second bumper.
+  const allIds = ctx.stationIds.items.filter((x) => x.kind === 'station-id');
+  const shortest = allIds.length ? Math.min(...allIds.map((x) => x.seconds)) : 0;
+  const idItems = allIds.filter((x) => x.seconds === shortest);
+  const inputs: DayInputs = { dateKey, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news, otr, stationIdSec: idItems.length ? Math.max(1, Math.round(shortest)) : undefined };
   let plan: DayPlan;
   try { plan = planDay(inputs); } catch (e) { return fail(`the day planner failed: ${e instanceof Error ? e.message : String(e)}`); }
 
   const idFor = (e: DayEntry, n: number): StationIdItem => {
     const hour = denverParts(e.startMs).hour;
     const dp = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 23 ? 'daytime' : 'late-night';
-    const ids = ctx.stationIds.items.filter((x) => x.kind === 'station-id');
-    const fit = ids.filter((x) => x.dayparts.includes(dp) || x.dayparts.includes('any'));
-    const list = fit.length ? fit : ids;
+    const fit = idItems.filter((x) => x.dayparts.includes(dp) || x.dayparts.includes('any'));
+    const list = fit.length ? fit : idItems;
     return list[(hash32(dateKey) + n) % list.length];
   };
 
@@ -163,6 +165,7 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
       const src = sources.get(e.showId ?? ''); if (!src) { notes.push(`clip entry without a source: ${e.label}`); continue; }
       spoken(e, { ...src, tag: e.role === 'rush-on-this-day' ? 'ARCHIVE' : src.tag }, 0, src.durSec, e.role ?? 'clip');
     } else if (e.kind === 'station-id') {
+      if (segs.length && segs[segs.length - 1].plannerKind === 'station-id') continue; // safety net: a station ID never follows a station ID
       const it = idFor(e, idN++);
       const seq = segs.length + 1;
       push({

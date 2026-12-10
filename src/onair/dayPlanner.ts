@@ -173,9 +173,15 @@ export function planDay(inp: DayInputs): DayPlan {
 
   // --- spoken break clips: each Paul Harvey / news / old-time radio clip is used once per day -------------------------
   let phIdx = 0; let newsIdx = 0;
+  const phList: Clip[] = inp.paulHarvey.slice(); const newsList: Clip[] = inp.news.slice(); // private copies: gap fill may reorder them, the caller's arrays are never touched
   const usedOtr = new Set<string>();
-  const nextPh = (): Clip | null => (phIdx < inp.paulHarvey.length ? inp.paulHarvey[phIdx++] : null);
-  const nextNews = (): Clip | null => (newsIdx < inp.news.length ? inp.news[newsIdx++] : null);
+  const nextPh = (): Clip | null => (phIdx < phList.length ? phList[phIdx++] : null);
+  const nextNews = (): Clip | null => (newsIdx < newsList.length ? newsList[newsIdx++] : null);
+  /** Gap fill only: the first not-yet-used clip that fits `maxSec`. Clips that are too long are left in the list, never thrown away. */
+  const takeFit = (list: readonly Clip[], idx: number, maxSec: number): { clip: Clip; at: number } | null => {
+    for (let i = idx; i < list.length; i++) if (list[i].durationSec <= maxSec) return { clip: list[i], at: i };
+    return null;
+  };
   const phAvg = avg(inp.paulHarvey); const newsAvg = avg(inp.news);
   const estimates: BreakEstimates = { closingSec: idSec + phAvg, clockMidSec: newsAvg || idSec, clockShortSec: idSec };
   const trailerEstSec = idSec + phAvg + newsAvg;
@@ -285,15 +291,19 @@ export function planDay(inp: DayInputs): DayPlan {
         continue;
       }
       // Nothing fits as old-time radio: a short sequence (Paul Harvey, news, station ID) that lands on the window.
-      const ph = nextPh(); const nw = nextNews();
-      if (!ph && !nw) {
+      // A clip too long for the hole is skipped (and kept for later), never thrown away. If no clip fits, nothing is planned there: a station ID is
+      // only added after a clip, so the same ID can never repeat back to back to fill time (that was the 1-3 minute repeating ID).
+      const room = (): number => (pinMs - t) / 1000 + 60; // a unit may run at most 60 s past the pin
+      let added = false;
+      const fp = takeFit(phList, phIdx, room());
+      if (fp) { if (fp.at !== phIdx) { [phList[phIdx], phList[fp.at]] = [phList[fp.at], phList[phIdx]]; } phIdx++; clipEntry(fp.clip, 'paul-harvey', `Paul Harvey: ${fp.clip.name}`); added = true; }
+      const fn = takeFit(newsList, newsIdx, room());
+      if (fn) { if (fn.at !== newsIdx) { [newsList[newsIdx], newsList[fn.at]] = [newsList[fn.at], newsList[newsIdx]]; } newsIdx++; clipEntry(fn.clip, 'news', `News: ${fn.clip.name}`); added = true; }
+      if (!added) {
         const to = pinMs - earlySec * 1000;
-        warnings.push(`GAP ${hhmm(t)}-${hhmm(to)} (${why}): no old-time radio, Paul Harvey or news clip left to fill it, nothing is planned there`);
+        warnings.push(`GAP ${hhmm(t)}-${hhmm(to)} (${why}): no old-time radio, Paul Harvey or news clip short enough is left to fill it, nothing is planned there`);
         t = to; return;
       }
-      const room = (): number => (pinMs - t) / 1000 + 60; // a unit may run at most 60 s past the pin
-      if (ph && ph.durationSec <= room()) clipEntry(ph, 'paul-harvey', `Paul Harvey: ${ph.name}`);
-      if (nw && nw.durationSec <= room()) clipEntry(nw, 'news', `News: ${nw.name}`);
       add({ startMs: t, endMs: t + idSec * 1000, kind: 'station-id', label: 'Station ID' });
     }
   };

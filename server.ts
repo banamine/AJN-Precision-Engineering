@@ -31,6 +31,7 @@ import { proxySliceRange } from './server/proxyRange';
 import { getDigestState } from './server/newsDigest';
 import { getExtraNews } from './server/extraNews';
 import { getCfpNews } from './server/cfpNews';
+import { getSubstackNews } from './server/substackNews';
 import { unplayableReason } from './server/sources/archiveLinks';
 import { Readable } from 'node:stream';
 import { gzip as gzipCb } from 'node:zlib';
@@ -526,6 +527,8 @@ app.get('/api/news/version',async(_req,res)=>{res.set('Cache-Control','no-store'
 app.get('/api/digest',async(_req,res)=>{const st=await getDigestState();res.set('Cache-Control','no-store');if(!st.digest)return res.status(503).json({status:st.status,error:st.error??'digest not loaded yet'});return res.json(st);});
 // Extra news headlines for On Air (13 public RSS feeds, headlines and links only, in memory). 503 only when no feed has ever loaded; per-feed status is always included.
 app.get('/api/onair/extra-news',async(_req,res)=>{const st=await getExtraNews();res.set('Cache-Control','no-store');if(!st.items.length)return res.status(503).json({status:'error',feeds:st.feeds,error:'no extra news feed has loaded yet'});return res.json({status:'ok',...st});});
+// Substack posts from the AJN account's subscriptions for the On Air picture reel (links and cover-image URLs only, in memory). 503 only when nothing has ever loaded.
+app.get('/api/onair/substack-news',async(_req,res)=>{const st=await getSubstackNews();res.set('Cache-Control','no-store');return res.status(st.status==='error'&&!st.items.length?503:200).json(st);});
 app.get('/api/onair/cfp-news',async(_req,res)=>{const st=await getCfpNews();res.set('Cache-Control','no-store');return res.status(st.status==='error'?503:200).json(st);});
 app.get('/api/playlists',(_req,res)=>{const playlists=getAllPlaylists();res.json({playlists,total:playlists.length});});
 app.get('/api/playlists/:playlistId',(req,res)=>{const p=getPlaylistById(req.params.playlistId);if(!p)return res.status(404).json({error:`Playlist not found: ${req.params.playlistId}`});res.json(p);});

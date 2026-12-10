@@ -61,7 +61,7 @@ function NewsRow({ h, nowMs }: { h: Headline; nowMs: number }) {
   );
 }
 
-export default function ArchiveOnThisDay({ items, rush, stories = [], headlines = [], nowMs, compact, onOpenStory, big, captionHost }: { headlines?: Headline[]; big?: boolean; captionHost?: HTMLElement | null; items: ArchiveItem[]; rush: OnThisDay | null; stories?: RankedStory[]; nowMs: number; compact: boolean; onOpenStory?: (item: DeskItem, dateLabel: string, el: HTMLElement) => void }) {
+export default function ArchiveOnThisDay({ items, rush, stories = [], headlines = [], nowMs, entryClockMs, compact, onOpenStory, big, captionHost }: { entryClockMs?: number; headlines?: Headline[]; big?: boolean; captionHost?: HTMLElement | null; items: ArchiveItem[]; rush: OnThisDay | null; stories?: RankedStory[]; nowMs: number; compact: boolean; onOpenStory?: (item: DeskItem, dateLabel: string, el: HTMLElement) => void }) {
   const [bad, setBad] = useState<Record<string, boolean>>({});
   const bar = useRef({ key: '', delay: 0, pct: 0 });
   // Library items that are already a Desk story (same Archive item) are shown once, as the story. The big panel now carries the remaining library items
@@ -72,7 +72,8 @@ export default function ArchiveOnThisDay({ items, rush, stories = [], headlines 
   const newsPool = useMemo(() => (big ? diverseHeadlines(headlines, NEWS_PER_SLIDE * NEWS_MAX_SLIDES) : []), [big, headlines]);
   const newsSlides = Math.min(NEWS_MAX_SLIDES, Math.ceil(newsPool.length / NEWS_PER_SLIDE));
   const entries = buildEntries(stories.length, stories.filter((s) => s.near).length, libItems.length, !big && !!rush, newsSlides);
-  const pick = pickEntry(entries, nowMs);
+  // entryClockMs is a resume clock: it only advances while this panel is on screen, so the slide order carries on where it left off. Ages still use real time (nowMs).
+  const pick = pickEntry(entries, entryClockMs ?? nowMs);
   if (!pick) return null;
   const { entry, n, total } = pick;
   const dwell = dwellOf(entry);

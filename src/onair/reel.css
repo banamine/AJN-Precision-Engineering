@@ -1,0 +1,24 @@
+/* Picture reel (On Air News Digest). Scoped under .onair-root like the rest of the page. */
+.onair-root .reel { position: relative; display: block; width: 100%; height: 100%; min-height: 0; overflow: hidden; border-radius: calc(10 * var(--u)); background: #0b0d14; color: #fff; text-decoration: none; cursor: pointer; isolation: isolate; }
+.onair-root div.reel { cursor: default; }
+.onair-root .reel-slide { position: absolute; inset: 0; overflow: hidden; }
+.onair-root .reel-out { z-index: 1; animation: reelOut 800ms ease-in forwards; }
+.onair-root .reel-cur { z-index: 2; }
+.onair-root .reel-img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 700ms ease; transform: scale(1); animation: reelZoom 9s linear forwards; }
+.onair-root .reel-img.is-in { opacity: 1; }
+.onair-root .reel-out .reel-img { animation: none; transform: scale(1.06); }
+.onair-root .reel-nophoto { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: calc(160 * var(--u)); font-weight: 800; letter-spacing: .06em; color: var(--gold, #d4af37); background: linear-gradient(135deg, #16203a, #0b0d14); }
+.onair-root .reel-scrim { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: calc(6 * var(--u)); padding: calc(40 * var(--u)) calc(22 * var(--u)) calc(16 * var(--u)); background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0.78) 45%, rgba(5, 8, 16, 0.92) 100%); }
+.onair-root .reel-head { font-size: max(12px, calc(44 * var(--u))); line-height: 1.15; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .85); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.onair-root .reel-meta { display: flex; align-items: center; gap: calc(12 * var(--u)); font-family: var(--font-mono); font-size: max(12px, calc(24 * var(--u))); color: rgba(255, 255, 255, .82); }
+.onair-root .reel-badge { padding: 1px calc(8 * var(--u)); border-radius: 3px; background: var(--gold, #d4af37); color: #111; font-weight: 800; letter-spacing: .08em; font-size: max(11px, calc(20 * var(--u))); }
+.onair-root .reel-progress { position: absolute; left: 0; bottom: 0; z-index: 4; height: 2px; width: 100%; background: var(--gold, #d4af37); transform-origin: left center; transform: scaleX(0); animation-name: reelBar; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes reelZoom { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes reelOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes reelBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .onair-root .reel-img { animation: none; transition: none; }
+  .onair-root .reel-out { animation: none; display: none; }
+  .onair-root .reel-progress { animation: none; transform: scaleX(0); }
+}
+.onair-root .panel-lines.reel-lines { padding: 0; gap: 0; height: 100%; overflow: hidden; justify-content: stretch; align-items: stretch; }
