@@ -1191,3 +1191,9 @@
 .onair-root .screen-frame[data-compact="yes"] .lt-pills > .lt-pill:nth-of-type(n+3) { display: none; }
 /* The floating REMOTE button (bottom 96 px, right) covered the Start On Air button on phones, so nobody could start audio. In a small box the Start bar sits above REMOTE. */
 .onair-root .screen-frame[data-compact="yes"] .gate-banner { bottom: calc(env(safe-area-inset-bottom, 0px) + 9.75rem); }
+
+/* Old-time radio episode synopsis under the stage title (CBS Radio Mystery Theater catalog). */
+.onair-root .otr-desc { font-size: calc(20 * var(--u)); line-height: 1.35; color: var(--muted); max-width: 60ch; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.onair-root .otr-desc .otr-adapted { font-style: italic; }
+.onair-root .otr-genre-chip { border-color: #a78bfa; color: #ddd6fe; }
+.onair-root .hero-stack .otr-desc { -webkit-line-clamp: 2; font-size: calc(16 * var(--u)); }

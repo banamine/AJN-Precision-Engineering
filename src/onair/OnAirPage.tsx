@@ -34,6 +34,7 @@ import { useLiveRadioNowPlaying } from '../hooks/useLiveRadioNowPlaying';
 import { ShowArt } from '../components/ShowArt';
 import { isReadableTitle } from './storyReadable';
 import OnAirCaptions, { archivePathOf } from './OnAirCaptions';
+import { useOtrEpisodeInfo, airedLabel } from './otrEpisodeInfo';
 import { useCaptionTrack } from '../news/captions/useCaptionTrack';
 import { buildPlannerDay, dayKeyAt, mergeNewPlan, rolloverAction, sameSchedule, segmentsAfter, segmentsFrom, type PlannerBuild } from './plannerAdapter';
 import TodaysLineup from './TodaysLineup';
@@ -254,6 +255,8 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   // Captions for news clips: the same Archive caption pipeline as the player; only TV News files match, everything else stays 'off'.
   const capPath = cur && cur.type === 'podcast' && cur.filler ? archivePathOf(cur.src) : undefined;
   const captionState = useCaptionTrack(capPath, () => playout.activeVideo() as HTMLVideoElement | null);
+  // Old-time radio filler: episode number, air date, genre and synopsis from public/data/cbsrmt-episodes.json, matched by the playing Archive file.
+  const otrInfo = useOtrEpisodeInfo(cur && cur.type === 'podcast' && cur.filler ? cur.src : undefined);
   const lineupAll = useMemo(() => buildLineup(list, drift), [list, drift]);
   const dayKeyNow = dayKeyAt(nowMs);
   const lineupRows = useMemo(() => rowsOfDay(lineupAll, nowMs), [lineupAll, dayKeyNow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -307,6 +310,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
     ({ 'Still to come': 'Tonight on AJN', 'Clock card': 'Now', 'Station ID card': 'When does it play', [LINEUP_TYPE]: "Today's Lineup · Denver time", 'Music library': 'From the Music Library' } as Record<string, string>)[t] ?? t;
   const panelLines = (type: string): string[] => {
     if (!cur) return [type];
+    if (type === 'Show card' && otrInfo) return [cur.showName, `#${otrInfo.number} · Aired ${airedLabel(otrInfo.aired)}`, otrInfo.title, `${otrInfo.genre} · ${otrInfo.showType}`].filter(Boolean);
     if (type === 'Show card') return [cur.showName, [cur.networkTag, cur.publishedDate].filter(Boolean).join(' · ') || (next ? `Next: ${next.name}` : ''), cur.episodeTitle ?? ''].filter(Boolean);
     if (type === 'Digest') return data.digestLines;
     if (type === 'Weather') return data.weatherLines ?? ['Weather unavailable'];
@@ -352,13 +356,17 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
             <div className="cover-box"><DeckPicture getEl={playout.activeVideo} fallback={<ShowArt label={cur.showName} mediaType="audio" src={cur.artUrl} className="h-full w-full" />} /></div>
             <div className="meta-col">
               <div className={`show-title ${fitClass(cur.showName)}`}>{cur.showName}</div>
-              <div className="episode-title">{cur.episodeTitle}</div>
+              <div className="episode-title">{otrInfo ? otrInfo.title : cur.episodeTitle}</div>
               <div className="btn-row">
+                {otrInfo && <span className="chip" data-testid="on-air-otr-number">Episode #{otrInfo.number}</span>}
+                {otrInfo && <span className="chip">Aired {airedLabel(otrInfo.aired)}</span>}
+                {otrInfo && <span className="chip otr-genre-chip">{otrInfo.genre} · {otrInfo.showType}</span>}
                 {cur.filler && cur.tag && <span className="chip" data-testid="on-air-filler-tag">{cur.tag}</span>}
                 {cur.filler && cur.clipDate && <span className="chip">{cur.tag === 'LATEST' ? 'Aired' : 'Recorded'} {cur.clipDate}</span>}
                 {cur.networkTag && <span className={cur.networkTag === "REAL AMERICA'S VOICE" ? 'chip net-rav' : cur.networkTag === 'AJN NETWORK' ? 'chip net-ajn' : 'chip'}>{cur.networkTag}</span>}
                 {cur.publishedDate && <span className="chip">Published {cur.publishedDate}</span>}
               </div>
+              {otrInfo && <div className="otr-desc" data-testid="on-air-otr-desc">{otrInfo.description}{otrInfo.adapted && <span className="otr-adapted"> {otrInfo.adapted}.</span>}</div>}
               <div className="meta-subline">Segment {cur.index} of {list.length}</div>
             </div>
           </div>
