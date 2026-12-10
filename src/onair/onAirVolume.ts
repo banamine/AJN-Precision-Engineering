@@ -15,7 +15,7 @@ export function saveOnAirMaster(volume: number, storage: Pick<Storage, 'setItem'
 
 /* Automatic level matching (learned per-source level, rise-and-stay, daypart trim) is OFF: On Air starts at the listener's level and stays there.
  * The listener's slider is the mix level; library music with real timings is cut at the planned times instead. Set true to bring the old behaviour back. */
-export const AUTO_LEVEL = false;
+export const AUTO_LEVEL = true; // ON: every show is brought to one common level (only ever turned down, never boosted).
 
 /** What a deck element is set to. shaped = the engine's equal-power crossfade share (0–1, 1 when the deck is simply playing). */
 export function deckOutput(shaped: number, learned: number, daypartTrim: number, master: number, auto: boolean = AUTO_LEVEL): number {
