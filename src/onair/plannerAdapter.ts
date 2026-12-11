@@ -11,6 +11,10 @@ import { denverParts, denverMs } from './denverClock';
 import type { SpecialtyKey } from './weekdayRotation';
 import { fillerArtFor } from './fillerArt';
 
+/** A station ID is a 6-second bumper: never longer, never more than one a minute. */
+export const STATION_ID_MAX_SEC = 6;
+export const STATION_ID_MIN_GAP_MS = 60_000;
+
 export interface StationIdItem { id: string; file: string; kind: string; dayparts: string[]; seconds: number }
 export interface StationIdManifest { basePath: string; items: StationIdItem[] }
 
@@ -121,10 +125,12 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
   }
   if (!otr.length) notes.push('no old-time radio episodes in the pool: gaps are filled with Paul Harvey and news clips only');
 
-  // Every break uses the shortest station ID in the manifest (the 5.85 s one), never the long daypart cuts: an ID is a 5-second bumper.
+  // Every break uses the shortest station ID in the manifest (the 5.85 s one), never the long daypart cuts: an ID is a 6-second bumper.
   const allIds = ctx.stationIds.items.filter((x) => x.kind === 'station-id');
   const shortest = allIds.length ? Math.min(...allIds.map((x) => x.seconds)) : 0;
-  const idItems = allIds.filter((x) => x.seconds === shortest);
+  const lastIdEndRef = { ms: -Infinity };
+  // HARD RULE: a station ID never plays longer than 6 s. Only manifest IDs of 6 s or less are eligible; if there are none, station IDs are left out (never a long one).
+  const idItems = allIds.filter((x) => x.seconds === shortest && x.seconds <= STATION_ID_MAX_SEC);
   const inputs: DayInputs = { dateKey, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news, otr, stationIdSec: idItems.length ? Math.max(1, Math.round(shortest)) : undefined };
   let plan: DayPlan;
   try { plan = planDay(inputs); } catch (e) { return fail(`the day planner failed: ${e instanceof Error ? e.message : String(e)}`); }
@@ -166,14 +172,17 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
       const src = sources.get(e.showId ?? ''); if (!src) { notes.push(`clip entry without a source: ${e.label}`); continue; }
       spoken(e, { ...src, tag: e.role === 'rush-on-this-day' ? 'ARCHIVE' : src.tag }, 0, src.durSec, e.role ?? 'clip');
     } else if (e.kind === 'station-id') {
+      if (!idItems.length) continue; // no ID of 6 s or less in the manifest: no station ID is played
       if (segs.length && segs[segs.length - 1].plannerKind === 'station-id') continue; // safety net: a station ID never follows a station ID
+      if (cursor - lastIdEndRef.ms < STATION_ID_MIN_GAP_MS) continue; // at most one station ID per minute, however the plan is cut
       const it = idFor(e, idN++);
       const seq = segs.length + 1;
       push({
         id: `seg-pln-${dateKey}-${seq}`, type: 'podcast', name: 'AJN Station ID', showName: 'AJN On Air', episodeTitle: 'Station ID', networkTag: '', publishedDate: dateLabel(e.startMs), editionTag: 'STATION ID',
-        musicStation: null, musicSource: null, durationMs: Math.round(it.seconds * 1000), src: `${ctx.stationIds.basePath}${it.file}`, programId: `stationid-${it.id}-${seq}`, guid: `${ctx.stationIds.basePath}${it.file}`, showId: 'ajn-station-id',
+        musicStation: null, musicSource: null, durationMs: Math.round(Math.min(it.seconds, STATION_ID_MAX_SEC) * 1000), endOffsetSec: STATION_ID_MAX_SEC, src: `${ctx.stationIds.basePath}${it.file}`, programId: `stationid-${it.id}-${seq}`, guid: `${ctx.stationIds.basePath}${it.file}`, showId: 'ajn-station-id',
         filler: true, why: 'station ID', plannerKind: 'station-id',
       });
+      lastIdEndRef.ms = cursor;
     }
   }
   if (!segs.length) return fail('the day planner produced no playable segments');
