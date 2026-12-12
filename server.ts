@@ -18,6 +18,7 @@ import { buildFillerPool, ajnFreshClips, type FillerPool } from './server/onairF
 import { fetchAjnFeed } from './ajnResourceService.js';
 import { createCityPhotoService } from './server/cityPhotos';
 import extraChannelsManifestJson from './src/data/extraChannelsManifest.json';
+import concertPoolsManifestJson from './src/data/concertPoolsManifest.json';
 import usgovLibraryJson from './src/data/usgovLibrary.json';
 import { buildOnThisDay, denverMMDD, type OnThisDayFeed } from './server/onairArchive';
 import { archiveApiFetch as archiveApiFetchOnAir } from './server/archiveLimiter';
@@ -299,7 +300,7 @@ app.get('/api/onair/filler',async(_req,res)=>{
   const audioChannels=await cachedSchedule('audio-podcasts').then((c)=>visibleScheduleChannels(c)).catch(()=>undefined);
   // Current Alex Jones shows (AJN feed): only files the AJN proxy can serve. A feed failure leaves the group empty; the archive covers the evening then.
   const ajnFresh=await fetchAjnFeed('Alex',AbortSignal.timeout(15000)).then((f)=>ajnFreshClips(f.items,new Date(),(u)=>{try{const t=new URL(u);return t.protocol==='https:'&&!t.port&&AJN_PROXY_HOSTS.has(t.hostname)?`/api/ajn/proxy?url=${encodeURIComponent(u)}`:null;}catch{return null;}})).catch(()=>[]);
-  const pool=buildFillerPool({scheduleChannels:visibleScheduleChannels(await cachedSchedule('cable-tv')),manifest:extraChannelsManifestJson as any,quashPrograms:quash?archivePrograms(quash,'audio-podcasts'):[],audioChannels,ajnFresh});
+  const pool=buildFillerPool({scheduleChannels:visibleScheduleChannels(await cachedSchedule('cable-tv')),manifest:extraChannelsManifestJson as any,quashPrograms:quash?archivePrograms(quash,'audio-podcasts'):[],audioChannels,ajnFresh,concertManifest:concertPoolsManifestJson as any});
   // Build 21: a pool with no news (a cold start before the cable-news guide was warm) is remembered for 30 s only, not 10 min, so it heals itself.
   if(pool.news.length+pool.long.length+pool.quash.length>0)onairFillerCache={at:Date.now(),pool,ttl:pool.news.length>0?10*60_000:30_000};
   return res.json(pool);

@@ -39,10 +39,9 @@ test('a manifest with only long IDs plays no station ID at all', () => {
   const b = buildPlannerDay({ ...mk([40, 52, 35, 61, 44, 38, 70, 30, 55, 48], 40, 40), stationIds: longOnly as never, dateKey: DATE } as never);
   if (b.ok) assert.equal(b.segments.filter((g) => g.plannerKind === 'station-id').length, 0);
 });
-test('the normal day really contains station IDs (the check is not empty)', () => {
+test('station IDs are switched off: a normal day has none, and none are in the manifest', () => {
   const b = buildPlannerDay({ ...mk([40, 52, 35, 61, 44, 38, 70, 30, 55, 48], 40, 40), stationIds: stationIds as never, dateKey: DATE } as never);
   assert.ok(b.ok, b.reason);
-  const ids = b.segments.filter((g) => g.plannerKind === 'station-id');
-  console.log('station IDs in a normal day:', ids.length, 'longest ms:', Math.max(...ids.map((g) => g.durationMs)));
-  assert.ok(ids.length >= 10);
+  assert.equal(b.segments.filter((g) => g.plannerKind === 'station-id').length, 0);
+  assert.equal((stationIds as { items: { kind: string }[] }).items.filter((i) => i.kind === 'station-id').length, 0);
 });

@@ -16,6 +16,15 @@ export interface FillClip {
   /** YYYY-MM-DD of the recording when known (never today's date by default). */
   clipDate: string | null;
 }
+/** One concert as a single indivisible unit: every track, in order, with its real length. It is only ever played whole. */
+export interface ConcertFill {
+  id: string; title: string; date: string; artUrl: string | null;
+  /** Stable key for the day-to-day rotation (rotation.ts sorts on it). Not a playable address. */
+  src: string;
+  /** Sum of the track lengths in seconds (the tracks played back to back, before any song-to-song blend). */
+  durSec: number;
+  tracks: { src: string; title: string; durMs: number }[];
+}
 export interface FillerPool {
   schemaVersion: 1; builtAt: string; news: FillClip[]; long: FillClip[]; quash: FillClip[];
   /** Talk archive reels (Coast to Coast, Long John Nebel, New World Order 1969): long shows played on the programming clock. */
@@ -28,6 +37,8 @@ export interface FillerPool {
   rush?: FillClip[];
   /** Current Alex Jones shows from the AJN feed (last few days, newest first). The evening plays these; days and afternoons play the archive. */
   ajfresh?: FillClip[];
+  /** Full-length live concerts (every track in order, indivisible). Evening and overnight only: the planner never places one in the daytime. */
+  concerts?: ConcertFill[];
   /** Plain-words problems: a wanted channel with no clips, an empty group. */
   missing: string[];
 }
@@ -188,8 +199,43 @@ export function ajnFreshClips(items: readonly AjnFeedItemLike[], now: Date, prox
   return out.sort((a, b) => (b.clipDate ?? '').localeCompare(a.clipDate ?? '') || b.title.localeCompare(a.title));
 }
 
-export function buildFillerPool(input: { scheduleChannels: readonly ScheduleChannel[]; manifest: { channels: { id: string; name: string; rows: ManifestRow[] }[] }; quashPrograms: readonly Program[]; audioChannels?: readonly ScheduleChannel[]; ajnFresh?: readonly FillClip[]; now?: Date; newsMaxAgeDays?: number }): FillerPool {
+/** Concerts shorter or longer than this are left out: a unit has to fit an evening or overnight gap whole. */
+export const CONCERT_MIN_SEC = 30 * 60;
+export const CONCERT_MAX_SEC = 150 * 60;
+/** How many concerts one day's pool carries (the next day starts this many further along, so the whole library comes round before any repeat). */
+export const CONCERT_PER_DAY_WINDOW = 40;
+/** A concert whose last track is shorter than this is left out (the engine's block-length window needs a real final track). */
+const CONCERT_MIN_LAST_TRACK_SEC = 10;
+const fnv = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const encSegs = (path: string): string => path.split('/').map(encodeURIComponent).join('/');
+
+/** The day's concert window from the concert library manifest. Only concerts whose EVERY track has a real length and whose total fits CONCERT_MIN..MAX are eligible
+ *  (a concert is played whole or not at all, never a part). Fixed hash order, then a window that moves CONCERT_PER_DAY_WINDOW places each UTC day. */
+export function concertClips(manifest: { pools: { concerts: { id: string; title: string; date: string; art: string | null; tracks: { f: string; t: string; d: number; n: number }[] }[] }[] } | null | undefined, now: Date): { clips: ConcertFill[]; missing: string[] } {
+  const seen = new Set<string>(); const all: ConcertFill[] = [];
+  for (const pool of manifest?.pools ?? []) for (const c of pool.concerts ?? []) {
+    if (seen.has(c.id) || !c.tracks?.length) continue;
+    if (c.tracks.some((t) => !(t.d > 0) || !t.f)) continue;
+    const tracks = [...c.tracks].sort((a, b) => a.n - b.n);
+    const dur = tracks.reduce((n, t) => n + t.d, 0);
+    if (dur < CONCERT_MIN_SEC || dur > CONCERT_MAX_SEC || tracks[tracks.length - 1].d < CONCERT_MIN_LAST_TRACK_SEC) continue;
+    seen.add(c.id);
+    all.push({
+      id: c.id, title: c.title, date: c.date ?? '', artUrl: c.art ? `/download/${encodeURIComponent(c.id)}/${encSegs(c.art)}` : null, src: `concert:${c.id}`, durSec: Math.round(dur),
+      tracks: tracks.map((t) => ({ src: `/download/${encodeURIComponent(c.id)}/${encSegs(t.f)}`, title: t.t, durMs: Math.round(t.d * 1000) })),
+    });
+  }
+  if (!all.length) return { clips: [], missing: ['concerts: no concert in the library has a known length for every track'] };
+  all.sort((a, b) => fnv(a.id) - fnv(b.id) || (a.id < b.id ? -1 : 1));
+  const epochDay = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86_400_000);
+  const n = Math.min(CONCERT_PER_DAY_WINDOW, all.length);
+  const start = (epochDay * n) % all.length;
+  return { clips: Array.from({ length: n }, (_, i) => all[(start + i) % all.length]), missing: [] };
+}
+
+export function buildFillerPool(input: { scheduleChannels: readonly ScheduleChannel[]; manifest: { channels: { id: string; name: string; rows: ManifestRow[] }[] }; quashPrograms: readonly Program[]; audioChannels?: readonly ScheduleChannel[]; ajnFresh?: readonly FillClip[]; concertManifest?: Parameters<typeof concertClips>[0]; now?: Date; newsMaxAgeDays?: number }): FillerPool {
   const n = newsClips(input.scheduleChannels, input.now ?? new Date(), input.newsMaxAgeDays ?? NEWS_MAX_AGE_DAYS), l = longClips(input.manifest), q = quashClips(input.quashPrograms);
   const a = audioClips(input.audioChannels ?? []);
-  return { schemaVersion: 1, builtAt: (input.now ?? new Date()).toISOString(), news: n.clips, long: l.clips, quash: q.clips, talk: a.talk, harvey: a.harvey, rush: a.rush, otr: a.otr, ajfresh: [...(input.ajnFresh ?? [])], missing: [...n.missing, ...l.missing, ...q.missing, ...(input.audioChannels ? a.missing : [])] };
+  const cc = input.concertManifest ? concertClips(input.concertManifest, input.now ?? new Date()) : { clips: [] as ConcertFill[], missing: [] as string[] };
+  return { schemaVersion: 1, builtAt: (input.now ?? new Date()).toISOString(), news: n.clips, long: l.clips, quash: q.clips, talk: a.talk, harvey: a.harvey, rush: a.rush, otr: a.otr, ajfresh: [...(input.ajnFresh ?? [])], concerts: cc.clips, missing: [...cc.missing, ...n.missing, ...l.missing, ...q.missing, ...(input.audioChannels ? a.missing : [])] };
 }
