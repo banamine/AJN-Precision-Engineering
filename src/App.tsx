@@ -180,12 +180,14 @@ export default function App() {
   const [radioTopOpen, setRadioTopOpen] = useState(false);
   const [initialView] = useState(getInitialView);
   const [destination, setDestination] = useState<Destination>(initialView.destination);
-  const [startGuideOpen, setStartGuideOpen] = useState<boolean>(() => typeof window !== 'undefined' && shouldAutoOpen(loadStartGuidePref(), Boolean(window.location.hash)));
-  const openStartGuide = useCallback(() => setStartGuideOpen(true), []);
-  const closeStartGuide = useCallback(() => setStartGuideOpen(false), []);
-  const [infoOpen, setInfoOpen] = useState(false);
-  const openInfo = useCallback(() => setInfoOpen(true), []);
-  const closeInfo = useCallback(() => setInfoOpen(false), []);
+  // One dialog at a time: opening the Start Guide closes the App status dialog and the other way round, so they can never stack.
+  const [activeModal, setActiveModal] = useState<'guide' | 'info' | null>(() => (typeof window !== 'undefined' && shouldAutoOpen(loadStartGuidePref(), Boolean(window.location.hash)) ? 'guide' : null));
+  const startGuideOpen = activeModal === 'guide';
+  const infoOpen = activeModal === 'info';
+  const openStartGuide = useCallback(() => setActiveModal('guide'), []);
+  const closeStartGuide = useCallback(() => setActiveModal((m) => (m === 'guide' ? null : m)), []);
+  const openInfo = useCallback(() => setActiveModal('info'), []);
+  const closeInfo = useCallback(() => setActiveModal((m) => (m === 'info' ? null : m)), []);
   const [hasVisitedTvGuide, setHasVisitedTvGuide] = useState(initialView.destination === 'tv-guide');
   // New page = start at the top. The TV Guide restores its own saved scroll position, so leave it alone.
   useEffect(() => {

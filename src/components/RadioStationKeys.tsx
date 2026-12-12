@@ -46,8 +46,8 @@ export function RadioStationKeys({ onPlay, onTuned, activeId }: Props): ReactEle
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {present.map((m) => (
                 <button key={m.id} type="button" data-testid="radio-station-key" aria-pressed={activeId === m.id} title={`Tune ${m.label}`} onClick={() => tune(items[m.id])}
-                  className={`ck-key ck-key--sm min-w-0 !justify-start truncate text-left text-[11px] ${activeId === m.id ? 'is-latched' : ''}`}>
-                  <span className="min-w-0 truncate">{m.label}</span>
+                  className={`ck-key ck-key--sm min-w-0 !justify-start text-left text-[11px] leading-tight ${activeId === m.id ? 'is-latched' : ''}`}>
+                  <span className="line-clamp-2 min-w-0 break-words">{m.label}</span>
                 </button>
               ))}
             </div>

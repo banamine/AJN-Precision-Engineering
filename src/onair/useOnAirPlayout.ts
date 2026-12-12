@@ -17,6 +17,7 @@ import { denverParts } from '../utils/listenDayparts';
 import type { LibAlbum } from './libraryTracks';
 import type { MeterState } from './OnAirSpectrum';
 import { MusicFailover } from './musicFailover';
+import { newGapState, gapStep, endedTooEarly, FILL_MIN_LEFT_SEC, type GapState } from './gapGuard';
 import { TRACK_MIX_MS, mixedLengthsMs, trackMixDecision, trackMixGains } from './trackMix';
 
 export type DeckId = 'A' | 'B';
@@ -25,6 +26,8 @@ export interface Machine {
   state: 'IDLE' | 'PLAYING' | 'PREBUFFERING' | 'CROSSFADING' | 'FAILOVER' | 'RETRYING';
   segmentId: string; transitions: number; gateUnlocked: boolean; activeDeck: DeckId; decks: Record<DeckId, DeckState>;
   musicSource: MusicSource; blockSourceOverride: MusicSource | null; fadeKind: string | null;
+  /** When the current fade began (engine.js sets and reads it); null when no fade is running. */
+  fadeStartMs: number | null;
   activeSegment: Segment | null; nextSegment: Segment | null; afterNextSegment: Segment | null; pendingSegment: Segment | null; pendingSegmentId: string | null;
   skipLoadStarted: boolean; standbyNotReadyBanner: boolean; musicUnavailableBanner: boolean; musicUnavailableUntilMs: number | null;
   slateOverlayUntilMs: number | null; musicExitMs: number | null; musicExitReason: string | null; lastMeasuredGapMs: number;
@@ -53,7 +56,7 @@ export interface DeckLevels { now: { gain: number | null; target: number | null 
 export interface NowTrack { title: string; artist: string }
 export interface OnAirPlayout {
   machine: Machine; ros: Segment[]; nowMs: number; logRing: LogEntry[]; started: boolean; blockTrack: NowTrack | null; blockTracks: LibTrack[];
-  startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; levels: DeckLevels; master: number; setMaster: (gain: number) => void; canSkipPodcast: boolean; skipPodcast: () => boolean; seekBy: (sec: number) => boolean; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean; extendRunOfShow: (build: (ros: Segment[], activeId: string | null) => Segment[] | null) => boolean;
+  startError: string | null; activeVideo: () => HTMLMediaElement | null; analyser: AnalyserNode | null; meterState: MeterState; start: () => void; stop: () => void; notifySongChange: () => void; notifyFeedStale: () => void; deadSince: number | null; levels: DeckLevels; master: number; setMaster: (gain: number) => void; canSkipPodcast: boolean; skipPodcast: () => boolean; seekBy: (sec: number) => boolean; replaceFromNextBlock: (build: (afterMs: number) => Segment[]) => boolean; extendRunOfShow: (build: (ros: Segment[], activeId: string | null) => Segment[] | null) => boolean;
   /** Planner mode: plain-words state of the library music (null while it is fine). Shown as a badge; never claims Library music while a backup plays. */
   musicBackup: { message: string; station: string | null } | null;
 }
@@ -94,6 +97,11 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   /** Not-advancing watchdog for the podcast on the active deck: currentTime must keep moving (see musicSilence.ts). */
   const podQuietRef = useRef<{ src: string; lastTime: number; lastAdvanceMs: number; kicked: boolean } | null>(null);
   const deadAirRef = useRef<DeadAirState | null>(null);
+  /** Never-silent guard for music blocks (gapGuard.ts) and the fill helper's hooks. */
+  const gapRef = useRef<GapState>(newGapState());
+  const gapTimeRef = useRef<{ key: string; lastTime: number; lastAdvanceMs: number } | null>(null);
+  const fillSeqRef = useRef(0);
+  const fillRef = useRef<(id: DeckId, why: string, forceLive: boolean) => boolean>(() => false);
   const deadAirSentRef = useRef<string | null>(null);
   const quietRef = useRef<{ src: string; lastTime: number; lastAdvanceMs: number; kicked: boolean } | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -176,6 +184,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
             if (act.action === 'skip-track') {
               pushLog(Date.now(), `library: ${act.reason}`);
               if (meta0.trackIdx + 1 < meta0.tracks.length) { meta0.trackIdx += 1; el.src = toPlayableSrc(meta0.tracks[meta0.trackIdx].src); el.load(); void el.play().catch(() => undefined); }
+              else if (m.activeSegment?.type === 'music' && m.state === 'PLAYING' && endedTooEarly(m.musicExitMs === null ? null : m.musicExitMs - Date.now()) && fillRef.current(id, 'last song failed with time left', false)) { /* filled */ }
               else eventsRef.current.push({ type: 'ENDED' });
               return;
             }
@@ -210,6 +219,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
           meta.trackIdx += 1; prepRef.current = null; el.src = toPlayableSrc(meta.tracks[meta.trackIdx].src); el.load(); void el.play().catch(() => undefined);
           return;
         }
+        // A block whose audio ran out long before its exit (a concert shorter than planned) is filled, never handed to a next show that is not loaded yet (that is what muted the deck).
+        if (m.activeSegment?.type === 'music' && m.state === 'PLAYING' && endedTooEarly(m.musicExitMs === null ? null : m.musicExitMs - Date.now()) && fillRef.current(id, 'block audio ended early', false)) return;
         eventsRef.current.push({ type: 'ENDED' });
       });
       const clearStall = (): void => { stallRef.current = null; };
@@ -220,6 +231,8 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
       el.addEventListener('waiting', () => { const m = machineRef.current; if (m && m.activeDeck === id && stallRef.current === null) stallRef.current = Date.now(); });
       el.addEventListener('loadedmetadata', () => {
         const meta = metaRef.current[id];
+        { const pl = meta.kind === 'library' && meta.planned ? meta.tracks[meta.trackIdx]?.durationMs : 0;
+          if (pl && Number.isFinite(el.duration) && Math.abs(el.duration * 1000 - pl) / pl > 0.15) pushLog(Date.now(), `library: real length ${Math.round(el.duration)} s differs from the planned ${Math.round(pl / 1000)} s for "${meta.tracks[meta.trackIdx]?.title ?? ''}"`); }
         if (meta.pendingSeek !== null) { try { el.currentTime = meta.pendingSeek; } catch { /* not seekable yet */ } meta.pendingSeek = null; }
       });
       return el;
@@ -299,6 +312,36 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     }
     metaRef.current[deckId] = emptyMeta();
   }, [ensureDecks, finishMix, dropPrep]);
+
+  /** Fill the rest of an on-air music block with other Library songs (or the visible Live 109 backup) so it never goes quiet; undo an engine failover that muted the deck. */
+  const fillBlock = useCallback((id: DeckId, why: string, forceLive: boolean): boolean => {
+    const m = machineRef.current, el = decksRef.current?.[id]; if (!m || !el || m.activeDeck !== id) return false;
+    const meta = metaRef.current[id], now = Date.now();
+    const left = m.musicExitMs !== null ? (m.musicExitMs - now) / 1000 : 0;
+    if (left < FILL_MIN_LEFT_SEC) return false;
+    fillSeqRef.current += 1;
+    const albums = albumsRef.current;
+    const tracks: LibTrack[] = !forceLive && albums?.length && !m.libraryUnreachable && failoverRef.current.breakStarts(now).source !== 'backup'
+      ? pickBlockTracks(albums, `fill-${meta.segmentId ?? 'x'}-${fillSeqRef.current}`, { musicMaxSec: Math.ceil(left) + 60 }) : [];
+    el.muted = false; el.crossOrigin = 'anonymous';
+    if (tracks.length) {
+      meta.kind = 'library'; meta.tracks = tracks; meta.trackIdx = 0; meta.planned = true; meta.backup = false; meta.station = null; prepRef.current = null; quietRef.current = null;
+      el.src = toPlayableSrc(tracks[0].src);
+      pushLog(now, `FILL: ${why}; ${Math.round(left)} s left, playing ${tracks.length} other Library songs`);
+    } else {
+      meta.kind = 'live'; meta.backup = true; meta.planned = true; meta.station = 'Classic Rock 109'; meta.tracks = []; quietRef.current = null;
+      el.src = LIVE_STATIONS['Classic Rock 109'].url;
+      pushLog(now, `FILL: ${why}; ${Math.round(left)} s left, playing Live 109 as backup`);
+    }
+    el.load(); void el.play().catch(() => undefined);
+    if (m.state === 'FAILOVER') {
+      // Undo the engine's mute: the deck is on air again; the next show keeps loading on the standby deck and takes over at the normal exit.
+      const d = m.decks[id]; d.playing = true; d.volume = d.ceiling; d.role = 'on-air';
+      m.state = 'PLAYING'; m.standbyNotReadyBanner = false; m.podcastSkipWaiting = false; m.fadeStartMs = null; m.fadeKind = null; m.lastMeasuredGapMs = 0;
+    }
+    return true;
+  }, [pushLog]);
+  fillRef.current = fillBlock;
 
   const applyActions = useCallback((actions: EngineAction[], m: Machine, ros: Segment[], nowMs: number): void => {
     const decks = ensureDecks();
@@ -440,6 +483,24 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
         else if (verdict === 'fail') { pushLog(nowMs, `podcast: stopped advancing (readyState=${el.readyState}, network=${el.networkState}, error=${el.error?.code ?? 'none'}), reporting a stall`); podQuietRef.current = null; stallRef.current = null; eventsRef.current.push({ type: 'STALL', deck: 'active' }); }
       }
     }
+    // Never-silent guard: the on-air music deck must be playing, advancing and audible. Kick play(), then fill with other songs, then the Live 109 backup.
+    {
+      const id = m.activeDeck, el = decksRef.current?.[id], seg = m.activeSegment;
+      const exitMs = m.musicExitMs ?? seg?.endMs ?? 0;
+      const expected = !!el && seg?.type === 'music' && (m.state === 'PLAYING' || m.state === 'FAILOVER') && !document.hidden && !el.seeking && !!el.getAttribute('src') && el.src !== SILENT_WAV
+        && exitMs - nowMs > 8000 && !!seg && nowMs - seg.startMs > 8000 && nowMs - metaRef.current[id].loadedAtMs > 3000;
+      if (!expected || !el) { gapTimeRef.current = null; gapRef.current = newGapState(); }
+      else {
+        const key = el.currentSrc || el.src;
+        if (!gapTimeRef.current || gapTimeRef.current.key !== key) gapTimeRef.current = { key, lastTime: el.currentTime, lastAdvanceMs: nowMs };
+        const g = gapTimeRef.current;
+        if (Math.abs(el.currentTime - g.lastTime) > 0.05) { g.lastTime = el.currentTime; g.lastAdvanceMs = nowMs; }
+        const muted = m.state === 'FAILOVER' && m.decks[id].volume <= 0.001;
+        const verdict = gapStep(gapRef.current, { expected, dead: muted || el.paused || el.ended || nowMs - g.lastAdvanceMs > 2500, failover: muted, nowMs });
+        if (verdict === 'kick') { pushLog(nowMs, 'no sound for 3 s: nudging play()'); void el.play().catch(() => undefined); }
+        else if (verdict === 'fill' || verdict === 'backup') { if (!fillBlock(id, verdict === 'backup' ? 'still silent after 20 s' : 'no sound', verdict === 'backup')) pushLog(nowMs, 'no sound, but too little of the block is left to fill'); }
+      }
+    }
     // The foreground deck changes at the end of a crossfade without a new "playing" event, and a deck may change source: (re)point the meter, at most once every 2 s per attempt.
     {
       if (!analyserRef.current) ensureMeter();
@@ -525,7 +586,7 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
     for (const e of queued) runEngine(e, nowMs);
     runEngine(undefined, nowMs);
     setFrame((n) => n + 1);
-  }, [opts.albumsFailed, params.watchdogSec, runEngine, attachMeter, ensureMeter, finishMix, getSpare, pushLog]);
+  }, [opts.albumsFailed, params.watchdogSec, runEngine, attachMeter, ensureMeter, finishMix, getSpare, pushLog, fillBlock]);
 
   const startInner = useCallback((): void => {
     const decks = ensureDecks();
@@ -663,5 +724,5 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   const canSkipPodcast = !!machine && machine.state === 'PLAYING' && machine.activeSegment?.type === 'podcast' && machine.decks[machine.activeDeck === 'A' ? 'B' : 'A'].readyState >= 3;
   const fo = failoverRef.current.status(Date.now());
   const musicBackup = fo.state === 'archive-ok' ? null : { message: fo.message, station: fo.backupStation };
-  return { extendRunOfShow, musicBackup, levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
+  return { deadSince: gapRef.current.since, extendRunOfShow, musicBackup, levels, master: masterRef.current, setMaster, canSkipPodcast, skipPodcast, seekBy, startError, activeVideo, analyser: analyserRef.current, meterState, machine: machine as Machine, ros: rosRef.current, nowMs: Date.now(), logRing: logRef.current, started, blockTrack, blockTracks, start, stop, notifySongChange, notifyFeedStale, replaceFromNextBlock };
 }

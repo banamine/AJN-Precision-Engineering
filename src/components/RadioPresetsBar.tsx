@@ -418,7 +418,7 @@ export function RadioPresetsBar({ station, info, live, onPlay, onNavigate, onLis
                 <span className={`text-lg font-semibold leading-none ${latched ? 'text-[#F9A56D]' : empty ? 'text-neutral-500' : 'text-white'}`}>{num}</span>
                 <span className={`font-mono text-[9px] leading-none ${latched ? 'text-amber-400' : 'text-slate-600'}`}>{latched ? 'LATCH' : empty ? 'EMPTY' : 'READY'}</span>
               </span>
-              <span aria-hidden="true" className="w-full truncate text-left text-[10px] leading-none text-neutral-300">{title}</span>
+              <span aria-hidden="true" className="line-clamp-2 w-full break-words text-left text-[10px] leading-[1.15] text-neutral-300">{title}</span>
             </>
           );
           const selectSource = (src: AudioSourceType) => {
@@ -451,7 +451,7 @@ export function RadioPresetsBar({ station, info, live, onPlay, onNavigate, onLis
                   style={{ background: 'linear-gradient(180deg, rgba(15,17,23,0.55), rgba(15,17,23,0.35))', border: '1px solid rgba(255,255,255,0.18)', boxShadow: 'inset 0 2px 10px rgba(0,0,0,0.45), 0 1px 1px rgba(255,255,255,0.12)' }}>
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
                     <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-widest text-neutral-300">
-                      <span className="min-w-0 truncate">AJN-1 · {listenBack ? 'Listen Back · hourly archives' : mode === 'live' ? (bank === 'presets' ? 'My presets' : 'Recent') : browse ? `${bankLabel} · browse` : `${bankLabel} · my keys`}</span>
+                      <span className="min-w-0 truncate"><span className="hidden sm:inline">AJN-1 · </span>{listenBack ? 'Listen Back · hourly archives' : mode === 'live' ? (bank === 'presets' ? 'My presets' : 'Recent') : browse ? `${bankLabel} · browse` : `${bankLabel} · my keys`}</span>
                       <span data-testid="radio-head-unit-lamp" className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-black tracking-wider ${lampOn ? 'border-red-400/70 bg-red-500/15 text-red-200' : 'border-white/20 bg-white/5 text-neutral-300'}`} style={lampOn ? { boxShadow: '0 0 14px rgba(239,68,68,0.55)' } : undefined}>
                         <span aria-hidden="true" className={`h-2 w-2 rounded-full ${lampOn ? 'bg-red-400 animate-pulse motion-reduce:animate-none' : 'bg-neutral-500'}`} />{mode === 'live' ? (live ? 'ON AIR' : (playingNow && nowPlaying?.title ? 'PLAYING' : 'OFF AIR')) : (lampOn ? 'PLAYING' : 'STOPPED')}
                       </span>
@@ -499,7 +499,7 @@ export function RadioPresetsBar({ station, info, live, onPlay, onNavigate, onLis
                 </div>
                 <div className="flex flex-col items-stretch gap-2 sm:flex-row">
                   {mode !== 'live' && !browse ? (
-                  <div className="grid flex-1 grid-cols-5 gap-2">
+                  <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-5">
                     {AUDIO_SLOTS.map((slot) => {
                       const ap = audioBank ? audioPresets[audioBank][slot] : undefined;
                       const act = Boolean(ap && nowPlaying?.programId?.startsWith(`${ap.itemId}::`));
@@ -517,7 +517,7 @@ export function RadioPresetsBar({ station, info, live, onPlay, onNavigate, onLis
                     })}
                   </div>
                   ) : mode !== 'live' ? (
-                  <div className="grid flex-1 grid-cols-5 gap-2">
+                  <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-5">
                     {RADIO_PRESET_SLOTS.map((slot) => {
                       const it = modeItems[listPage * 5 + slot - 1];
                       const act = Boolean(it && playingItem(it));
@@ -531,7 +531,7 @@ export function RadioPresetsBar({ station, info, live, onPlay, onNavigate, onLis
                     })}
                   </div>
                   ) : (
-                  <div className="grid flex-1 grid-cols-5 gap-2">
+                  <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-5">
                     {RADIO_PRESET_SLOTS.map((slot) => {
                       const p = bank === 'presets' ? presets[slot] : undefined;
                       const r = bank === 'recent' ? recents[slot - 1] : undefined;

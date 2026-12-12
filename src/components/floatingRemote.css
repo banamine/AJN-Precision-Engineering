@@ -8,6 +8,11 @@
 .fr-pill kbd { font: inherit; font-size: .7rem; padding: 1px 6px; border-radius: 5px; background: #0d1018; border: 1px solid #4a5068; color: var(--fr-gold); }
 .fr-pill__dot { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
 .fr-pill:hover { filter: brightness(1.15); }
+/* Phones: sit just above the bottom bar (and its safe area), smaller, and drop the keyboard hint. The Start On Air bar stacks above this. */
+@media (max-width: 767.98px) {
+  .fr-pill { right: 12px; bottom: calc(var(--ajn-bottom-nav-h, 3.5rem) + env(safe-area-inset-bottom, 0px) + .75rem); padding: 0 14px; }
+  .fr-pill kbd { display: none; }
+}
 .fr-pill:focus-visible, .fr button:focus-visible { outline: 3px solid var(--fr-gold); outline-offset: 2px; }
 
 .fr {
@@ -150,3 +155,8 @@
 
 /* the page shows where the remote is pointing */
 html[data-ajn-remote-nav] :focus:not([data-ajn-remote] *) { outline: 4px solid #f3c15a !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px #0b0e18, 0 0 18px rgba(243,193,90,.6) !important; }
+
+/* Short landscape phones: icon-only REMOTE button parked at the right edge just above the slim bottom bar. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 767.98px) {
+  .fr-pill { font-size: 0; min-width: 44px; padding: 0 12px; justify-content: center; right: 8px; bottom: calc(var(--ajn-bottom-nav-h, 2.75rem) + env(safe-area-inset-bottom, 0px) + .5rem); }
+}

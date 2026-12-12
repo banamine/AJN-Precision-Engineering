@@ -48,10 +48,6 @@ test('segmentsAfter keeps order and starts at the cut point', () => {
   for (let i = 1; i < part.length; i++) assert.equal(part[i].startMs, part[i - 1].endMs);
 });
 
-test('every station ID in a built day is the shortest manifest ID (5.85 s), never the long daypart cuts', () => {
-  const items = (stationIds as { items: { kind: string; seconds: number; file: string }[] }).items.filter((i) => i.kind === 'station-id');
-  const shortest = items.reduce((a, b) => (b.seconds < a.seconds ? b : a));
-  const ids = build().segments.filter((x) => x.plannerKind === 'station-id');
-  assert.ok(ids.length > 0);
-  for (const g of ids) { assert.equal(g.src, `/audio/station-ids/${shortest.file}`); assert.equal(g.durationMs, Math.round(shortest.seconds * 1000)); }
+test('station IDs are switched off: a built day has none', () => {
+  assert.equal(build().segments.filter((x) => x.plannerKind === 'station-id').length, 0);
 });

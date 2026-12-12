@@ -1,6 +1,6 @@
 /* Declassified Desk: story cards and scan cards from real government scans on Archive.org.
  * No links to Archive.org anywhere on this page: only image addresses are used. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDesk, type DeskItem } from './useDesk';
 import { StoryWindow, Pill } from './StoryWindow';
 import { isSaved, loadSaved, saveSaved, toggleSaved } from './savedStories';
@@ -52,6 +52,10 @@ export default function DeskView() {
   const [saved, setSaved] = useState<DeskItem[]>(() => loadSaved());
   const toggle = (item: DeskItem) => setSaved((list) => { const next = toggleSaved(list, item); saveSaved(next); return next; });
   const items = useMemo(() => (beat === 'saved' ? saved : feed ? feed.items.filter((i) => beat === 'all' || i.beat === beat) : []), [feed, beat, saved]);
+  // The desk can hold thousands of cards; drawing them all made the page enormous on phones. Show a page at a time.
+  const PAGE = 24;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [beat]);
   const activeBeat = beat === 'saved' ? undefined : feed?.beats.find((b) => b.id === beat);
 
   return (
@@ -86,9 +90,10 @@ export default function DeskView() {
       {feed && !(activeBeat && !activeBeat.enabled) && items.length === 0 ? <div className="dk-empty">{beat === 'saved' ? 'No saved stories yet. Open a story and press Save.' : 'No documents passed the checks for this beat today.'}</div> : null}
       {items.length > 0 ? (
         <div className="dk-grid">
-          {items.map((it, i) => <Card key={it.id} item={it} label={feed?.beats.find((b) => b.id === it.beat)?.label ?? ''} lead={i === 0 && beat === 'all' && it.cardType === 'story'} onOpen={(item, btn) => setOpen({ item, btn })} />)}
+          {items.slice(0, shown).map((it, i) => <Card key={it.id} item={it} label={feed?.beats.find((b) => b.id === it.beat)?.label ?? ''} lead={i === 0 && beat === 'all' && it.cardType === 'story'} onOpen={(item, btn) => setOpen({ item, btn })} />)}
         </div>
       ) : null}
+      {items.length > shown ? <div className="dk-more"><button type="button" className="dk-more-btn" data-testid="desk-show-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, items.length - shown)} more <small>({shown} of {items.length})</small></button></div> : null}
       <footer className="dk-foot">Government documents scanned and published in the library. OCR text is machine-read and can contain errors.</footer>
       {open ? <StoryWindow item={open.item} returnFocus={open.btn} onClose={() => setOpen(null)} saved={isSaved(saved, open.item.id)} onToggleSave={() => toggle(open.item)} /> : null}
     </section>

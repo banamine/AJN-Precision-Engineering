@@ -70,6 +70,17 @@ export default function FloatingRemote(): ReactElement | null {
   const hiddenCount = work.filter((b) => b.hidden).length;
 
   useEffect(() => trackPages(), []);
+  // The small REMOTE button hides while a modal dialog is open (same test LeanBackLayer uses), so it never sits on top of a dialog or its buttons.
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const check = () => { raf = 0; setCovered(Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'))); };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(check); };
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal', 'role'] });
+    check();
+    return () => { mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, []);
   const clamp = useCallback((p: Pos): Pos => {
     const r = rootRef.current?.getBoundingClientRect();
     const w = r?.width ?? 340, h = r?.height ?? 600;
@@ -364,7 +375,7 @@ export default function FloatingRemote(): ReactElement | null {
 
   if (mode === 'off') return <p className="sr-only" role="status" aria-live="polite" data-ajn-remote>{readout}</p>;
   if (mode === 'min') return (
-    <button ref={pillRef} type="button" className="fr-pill" data-ajn-remote data-testid="remote-toggle" aria-label="Open the remote control, key R" aria-expanded={false} onClick={() => setMode('open')}>
+    <button ref={pillRef} type="button" className="fr-pill" style={covered ? { display: 'none' } : undefined} data-ajn-remote data-testid="remote-toggle" aria-label="Open the remote control, key R" aria-expanded={false} onClick={() => setMode('open')}>
       <span className="fr-pill__dot" aria-hidden /> REMOTE <kbd>R</kbd>
     </button>
   );

@@ -85,13 +85,15 @@ test('Denver-day boundary: a load at 03:00 plans the day that is still on air, n
   assert.ok(wrong.segments[0].startMs > now);
 });
 
+// Station IDs are switched off, so the "break" a newer edition can arrive at is the end of any spoken clip (Paul Harvey, news, old-time radio, Rush).
+const isCut = (g: { plannerKind?: string }): boolean => ['paul-harvey', 'news', 'otr', 'rush-on-this-day'].includes(g.plannerKind ?? '');
 test('a newer edition arriving at any music break never replays an episode, never leaves a gap, and keeps later shows on their Denver times', () => {
   const A = plan(mkEdition(D1, 'eA'));
   const B = plan(mkEdition(D1, 'eB', '', [slot(20, 40, 'new'), slot(21, 25, 'new')]));
   assert.ok(A.ok && B.ok);
   let cuts = 0;
   A.segments.forEach((m, k) => {
-    if (m.plannerKind !== 'station-id') return;
+    if (!isCut(m)) return;
     cuts++;
     const after = m.endMs; const played = A.segments.slice(0, k + 1);
     const merged = [...played, ...mergeNewPlan(played, segmentsAfter(B, after), after, pool)];
@@ -105,7 +107,7 @@ test('a newer edition arriving at any music break never replays an episode, neve
 
 test('a newer edition that changes nothing still to come is a no-op (nothing is replaced)', () => {
   const A = plan(mkEdition(D1, 'eA')); const B = plan(mkEdition(D1, 'eB'));
-  const k = A.segments.findIndex((g) => g.plannerKind === 'station-id' && g.startMs > denverMs(D1, 9));
+  const k = A.segments.findIndex((g) => isCut(g) && g.startMs > denverMs(D1, 9));
   const after = A.segments[k].endMs;
   assert.ok(sameSchedule(segmentsAfter(B, after), A.segments.filter((g) => g.startMs >= after - 60_000)));
 });
