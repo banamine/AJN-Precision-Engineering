@@ -28,7 +28,10 @@ const schedule = await getScheduleForGuide(MOVIES_CLASSICS_GUIDE_ID, new Date('2
 const vaultIndex = schedule.findIndex((c) => c.id === MOVIES_CLASSICS_CHANNEL_ID);
 assert.equal(schedule[0].id, 'classic-movies', 'compiled Classic Movies network is listed first');
 assert.ok(schedule.slice(1, vaultIndex).length === 3 && schedule.slice(1, vaultIndex).every((c) => c.id.startsWith('ajn247-movies-')), 'the three ajn247-movies-* genre channels sit between the network and the Vault');
-assert.ok(schedule.slice(vaultIndex + 1).every((c) => c.id.startsWith('mx-')), 'only the extra mx-* user channels follow the Vault');
+const afterVault = schedule.slice(vaultIndex + 1).map((c) => c.id);
+const firstMx = afterVault.findIndex((id) => id.startsWith('mx-'));
+const jimboPart = firstMx === -1 ? afterVault : afterVault.slice(0, firstMx), mxPart = firstMx === -1 ? [] : afterVault.slice(firstMx);
+assert.ok(jimboPart.every((id) => id.startsWith('jimbo-')) && mxPart.every((id) => id.startsWith('mx-')), 'the Vault is followed by the jimbo-* genre film channels, then only the extra mx-* user channels');
 const vault = schedule[vaultIndex];
 assert.equal(vault.guideId, MOVIES_CLASSICS_GUIDE_ID);
 assert.equal(vault.programs.length, 15, 'Movies Classics rotates only the films that start within this UTC day');

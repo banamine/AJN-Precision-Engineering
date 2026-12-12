@@ -15,11 +15,13 @@ console.log('listen-back ok');
 import { ScheduleDeck, GENRE_KEYS_MAX } from './src/components/ScheduleDeck';
 const deck = renderToStaticMarkup(<ScheduleDeck bank="music" onPlayProgram={noop} />);
 const keys = (deck.match(/data-testid="schedule-genre-key"/g) ?? []).length;
-assert.ok(keys > 1 && keys <= GENRE_KEYS_MAX, `genre keys from real pools: ${keys}`);
+assert.ok(keys > 1, `genre keys from real pools: ${keys}`); // music shows every genre as a key
+const fmKeys = (renderToStaticMarkup(<ScheduleDeck bank="fm" onPlayProgram={noop} />).match(/data-testid="schedule-genre-key"/g) ?? []).length;
+assert.ok(fmKeys <= GENRE_KEYS_MAX, `other banks keep their first few keys: ${fmKeys}`);
 console.log('genre keys ok');
 import { SourcePrism3D } from './src/components/SourcePrism3D';
 const prism = renderToStaticMarkup(<SourcePrism3D activeSource="listenback" onSelectSource={noop} />);
-assert.match(prism, /data-testid="radio-mode-listenback"/); assert.match(prism, /4\. LISTEN BACK/); assert.match(prism, /rotateY\(270deg\)/);
+assert.match(prism, /data-testid="radio-mode-listenback"/); assert.match(prism, /LISTEN BACK/); assert.match(prism, /rotateY\(270deg\)/);
 assert.equal((prism.match(/role="tabpanel"/g) ?? []).length, 4);
 console.log('prism 4 faces ok');
 import { clampPipPos, readPipPos, PIP_POS_KEY } from './src/utils/avSyncPip';
