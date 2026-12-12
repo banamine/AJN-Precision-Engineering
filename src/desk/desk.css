@@ -77,3 +77,7 @@
 .dk-more summary{cursor:pointer;color:var(--dk-gold);font-size:.85rem}
 .dk-more p{font-family:Georgia,'Times New Roman',serif;font-size:1rem;line-height:1.6;color:#cfd5df;margin:.6rem 0 0}
 .dk-prov{margin:.4rem 0 0;padding-top:.7rem;border-top:1px solid var(--dk-line);font-size:.75rem;line-height:1.5;color:var(--dk-dim)}
+.dk-more{display:flex;justify-content:center;padding:16px 0}
+.dk-more-btn{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--dk-gold);background:transparent;color:var(--dk-gold);font:inherit;font-weight:600;cursor:pointer}
+.dk-more-btn small{opacity:.7;margin-left:6px}
+.dk-more-btn:hover{background:color-mix(in srgb,var(--dk-gold) 14%,transparent)}

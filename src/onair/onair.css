@@ -1204,3 +1204,14 @@
 .onair-root .screen-frame[data-compact="yes"] .frame-panel-big .arch-story:not(.compact) .arch-story-head { -webkit-line-clamp: 2; }
 .onair-root .screen-frame[data-compact="yes"] .frame-panel-big .arch-story:not(.compact) .arch-story-lead { -webkit-line-clamp: 2; }
 .onair-root .screen-frame[data-compact="yes"] .frame-panel-big .arch-story:not(.compact) .arch-story-text { min-height: 0; overflow: hidden; }
+
+/* Zip 4: On Air music panel on short phone screens. When the stage is short (~450px tall frame) the panel is only ~100px, which squeezed the cover and title into a dark sliver.
+   Tighten the padding, drop the "plays next" ticket and the cover, and let the title use the full row. */
+.onair-root .screen-frame[data-compact="yes"] .stage-main { padding: calc(8 * var(--u)) calc(10 * var(--u)) !important; }
+@container (max-height: 600px) {
+  .onair-root .screen-frame[data-compact="yes"] .stage-bottom .plays-next-ticket { display: none; }
+  .onair-root .screen-frame[data-compact="yes"] .hero-stack .cover-box { display: none !important; }
+  .onair-root .screen-frame[data-compact="yes"] .hero-stack .meta-col { width: 100%; max-height: none; }
+  .onair-root .screen-frame[data-compact="yes"] .hero-stack .btn-row,
+  .onair-root .screen-frame[data-compact="yes"] .hero-stack .meta-subline { display: none; }
+}
