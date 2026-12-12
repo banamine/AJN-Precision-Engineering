@@ -254,6 +254,7 @@ assert.deepEqual([...handlers.keys()], [
   "/api/youtube/channels",
   "/api/youtube/channel-latest",
   "/api/youtube/playlist-resolve",
+  "/api/news-desk",
   "/api/rumble",
   "/api/rumble/baseline",
   "/api/rumble/channels",

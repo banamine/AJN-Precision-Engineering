@@ -1215,3 +1215,9 @@
   .onair-root .screen-frame[data-compact="yes"] .hero-stack .btn-row,
   .onair-root .screen-frame[data-compact="yes"] .hero-stack .meta-subline { display: none; }
 }
+
+/* Old-time radio episode synopsis under the stage title (CBS Radio Mystery Theater catalog). */
+.onair-root .otr-desc { font-size: calc(20 * var(--u)); line-height: 1.35; color: var(--muted); max-width: 60ch; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.onair-root .otr-desc .otr-adapted { font-style: italic; }
+.onair-root .otr-genre-chip { border-color: #a78bfa; color: #ddd6fe; }
+.onair-root .hero-stack .otr-desc { -webkit-line-clamp: 2; font-size: calc(16 * var(--u)); }
