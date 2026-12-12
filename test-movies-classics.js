@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import moviesClassicsManifest from './src/data/moviesClassicsManifest.json' with { type: 'json' };
 import { buildMoviesClassicsPrograms, MOVIES_CLASSICS_CHANNEL_ID, MOVIES_CLASSICS_GUIDE_ID } from './src/services/producers/moviesClassicsProducer.ts';
 import { getCanonicalPrograms, getAllGuides, getScheduleForGuide } from './guideRegistry.ts';
+import { JIMBO_CHANNELS } from './server/jimboMovies.ts';
 import { getCuratedLibraryProjection } from './src/services/libraryService.ts';
 
 const programs = buildMoviesClassicsPrograms(moviesClassicsManifest);
@@ -28,7 +29,10 @@ const schedule = await getScheduleForGuide(MOVIES_CLASSICS_GUIDE_ID, new Date('2
 const vaultIndex = schedule.findIndex((c) => c.id === MOVIES_CLASSICS_CHANNEL_ID);
 assert.equal(schedule[0].id, 'classic-movies', 'compiled Classic Movies network is listed first');
 assert.ok(schedule.slice(1, vaultIndex).length === 3 && schedule.slice(1, vaultIndex).every((c) => c.id.startsWith('ajn247-movies-')), 'the three ajn247-movies-* genre channels sit between the network and the Vault');
-assert.ok(schedule.slice(vaultIndex + 1).every((c) => c.id.startsWith('mx-')), 'only the extra mx-* user channels follow the Vault');
+// After the Vault: the @jimbo_s_filmcans genre channels (server/jimboMovies.ts) in their defined order, then only the extra mx-* user channels.
+const jimboIds = JIMBO_CHANNELS.map((c) => c.id);
+assert.deepEqual(schedule.slice(vaultIndex + 1, vaultIndex + 1 + jimboIds.length).map((c) => c.id), jimboIds, 'the jimbo-* film channels follow the Vault in their defined order');
+assert.ok(schedule.slice(vaultIndex + 1 + jimboIds.length).every((c) => c.id.startsWith('mx-')), 'only the extra mx-* user channels follow the jimbo-* channels');
 const vault = schedule[vaultIndex];
 assert.equal(vault.guideId, MOVIES_CLASSICS_GUIDE_ID);
 assert.equal(vault.programs.length, 15, 'Movies Classics rotates only the films that start within this UTC day');
