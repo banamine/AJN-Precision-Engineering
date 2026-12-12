@@ -1546,8 +1546,8 @@ export default function EpgGuide({ guideId = "cable-tv", onSelectProgram, active
         </p>
       )}
       <div className="space-y-2 border-b border-neutral-800 bg-neutral-900/40 px-3 py-2.5" data-epg-filters>
-        <div className="flex items-center gap-2">
-          <label className="relative min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-0 basis-full flex-1 sm:basis-0">
             <span className="sr-only">Search channels and shows</span>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
             <input

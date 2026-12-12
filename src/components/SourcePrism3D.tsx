@@ -186,10 +186,10 @@ export const SourcePrism3D: React.FC<SourcePrism3DProps> = ({
                     aria-pressed={isActive}
                     aria-current={isActive ? 'true' : undefined}
                     onClick={() => onPlayStation?.(st.channelId)}
-                    className={`ck-key !min-h-[42px] lg:!min-h-[38px] !min-w-0 w-full !justify-start gap-1 !px-1 !py-1 text-left${isActive ? ' is-latched' : ''}`}
+                    className={`ck-key !min-h-[48px] lg:!min-h-[38px] !min-w-0 w-full !justify-start gap-1 !px-1 !py-1 text-left${isActive ? ' is-latched' : ''}`}
                   >
                     <span className="hidden shrink-0 rounded border border-[#E06D3B]/30 bg-black/40 px-1 font-mono text-[9px] font-bold text-[#E06D3B] min-[420px]:inline">{st.presetNumber}</span>
-                    <span className="line-clamp-2 break-words text-left text-[10px] font-bold leading-[1.1]">{st.name}</span>
+                    <span className="line-clamp-3 break-words text-left text-[10px] font-bold leading-[1.1]">{st.name}</span>
                   </button>
                 );
               })}

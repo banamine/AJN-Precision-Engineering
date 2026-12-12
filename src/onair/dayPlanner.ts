@@ -50,10 +50,14 @@ export interface DayInputs {
   news: readonly Clip[];
   /** Old-time radio episodes in today's rotated order. Main families first choice; 'backup' only when the main three are used up. */
   otr: readonly OtrClip[];
+  /** Whole live concerts, in today's rotated order. `durationSec` is the full planned length of the concert (all tracks). Only ever placed in evening or overnight gaps, and never cut. */
+  concerts?: readonly Clip[];
   /** Station ID length in seconds (default 10). The adapter picks the real file. */
   stationIdSec?: number;
 }
 
+/** Concerts are allowed only in these phases: never in the morning loop or the daytime. */
+export const CONCERT_PHASES: readonly Phase[] = ['evening', 'overnight'];
 export type EntryKind = 'talk' | 'clip' | 'station-id';
 export interface DayEntry {
   startMs: number; endMs: number; phase: Phase; kind: EntryKind; label: string;
@@ -275,14 +279,35 @@ export function planDay(inp: DayInputs): DayPlan {
     }
     return null;
   };
+  // --- concerts: a whole concert is one unit chosen by length like old-time radio; evening and overnight gaps only; never two in a row -----------
+  const usedConcert = new Set<string>();
+  let lastFillWasConcert = false;
+  const pickConcert = (gapSec: number, earlySec: number): Clip | null => {
+    if (!CONCERT_PHASES.includes(phase) || lastFillWasConcert) return null;
+    const free = (inp.concerts ?? []).filter((c) => !usedConcert.has(c.id) && c.durationSec > 0);
+    if (!free.length) return null;
+    const remOf = (c: Clip): number => gapSec - c.durationSec;
+    const finals = free.filter((c) => { const r = remOf(c); return r <= earlySec && r >= -lateOkSec; });
+    if (finals.length) return finals.reduce((m, c) => (Math.abs(remOf(c)) < Math.abs(remOf(m)) ? c : m));
+    // Not a final fit: only if the rest of the gap can still be filled with a real old-time radio unit (a concert never leaves a hole nothing can fill).
+    const otrMin = inp.otr.filter((o) => !usedOtr.has(o.id) && o.durationSec > 0).reduce((m, o) => Math.min(m, o.durationSec), Infinity) + trailerEstSec;
+    return free.find((c) => Number.isFinite(otrMin) && remOf(c) - earlySec >= otrMin) ?? null;
+  };
   /** Fill from t until the pin's early edge: old-time radio when one fits, otherwise a short Paul Harvey / news / ID sequence. */
   const fillGap = (pinMs: number, why: string, earlySec: number): void => {
     for (let guard = 0; guard < 200; guard++) {
       const gapSec = (pinMs - t) / 1000;
       if (t >= pinMs - earlySec * 1000) return;
       if (gapSec - earlySec < 30) { t = pinMs - earlySec * 1000; return; } // a hole under 30 s is not worth another clip
+      const cn = pickConcert(gapSec, earlySec);
+      if (cn) {
+        usedConcert.add(cn.id); lastFillWasConcert = true;
+        clipEntry(cn, 'concert', `Concert: ${cn.name}`);
+        continue;
+      }
       const c = pickOtr(gapSec, earlySec);
       if (c) {
+        lastFillWasConcert = false;
         usedOtr.add(c.id);
         clipEntry(c, 'otr', `Old-time radio: ${c.name}`, c.family);
         add({ startMs: t, endMs: t + idSec * 1000, kind: 'station-id', label: 'Station ID' });
@@ -293,6 +318,7 @@ export function planDay(inp: DayInputs): DayPlan {
       // Nothing fits as old-time radio: a short sequence (Paul Harvey, news, station ID) that lands on the window.
       // A clip too long for the hole is skipped (and kept for later), never thrown away. If no clip fits, nothing is planned there: a station ID is
       // only added after a clip, so the same ID can never repeat back to back to fill time (that was the 1-3 minute repeating ID).
+      lastFillWasConcert = false;
       const room = (): number => (pinMs - t) / 1000 + 60; // a unit may run at most 60 s past the pin
       let added = false;
       const fp = takeFit(phList, phIdx, room());
@@ -350,7 +376,7 @@ export function formatDayPlan(plan: DayPlan): string {
 }
 
 export interface DaySummary {
-  totalMin: number; talkMin: number; otrMin: number; clipMin: number; idCount: number; paulHarveyCount: number; newsCount: number; otrCount: number;
+  totalMin: number; talkMin: number; otrMin: number; clipMin: number; concertMin: number; concertCount: number; idCount: number; paulHarveyCount: number; newsCount: number; otrCount: number;
   firstStart: string; lastEnd: string;
 }
 export function summarizeDay(plan: DayPlan): DaySummary {
@@ -359,7 +385,7 @@ export function summarizeDay(plan: DayPlan): DaySummary {
   const first = plan.entries[0]; const last = plan.entries[plan.entries.length - 1];
   return {
     totalMin: Math.round(((last?.endMs ?? plan.startMs) - plan.startMs) / 60000),
-    talkMin: dur((e) => e.kind === 'talk'), otrMin: dur((e) => e.role === 'otr'), clipMin: dur((e) => e.kind === 'clip' && e.role !== 'otr'),
+    talkMin: dur((e) => e.kind === 'talk'), otrMin: dur((e) => e.role === 'otr'), clipMin: dur((e) => e.kind === 'clip' && e.role !== 'otr' && e.role !== 'concert'), concertMin: dur((e) => e.role === 'concert'), concertCount: cnt((e) => e.role === 'concert'),
     idCount: cnt((e) => e.kind === 'station-id'), paulHarveyCount: cnt((e) => e.role === 'paul-harvey'), newsCount: cnt((e) => e.role === 'news'), otrCount: cnt((e) => e.role === 'otr'),
     firstStart: first ? hhmm(first.startMs) : '-', lastEnd: last ? hhmm(last.endMs) : '-',
   };

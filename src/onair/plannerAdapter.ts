@@ -1,6 +1,6 @@
 // AJN On Air Phase 5: turns the 24-hour day planner's schedule into the run of show the playout engine plays.
 // Pure TypeScript: no React, no audio, no network, no wall clock. Everything comes in through PlannerCtx.
-// No music. Real data only: talk is today's fresh edition plus the real filler pool (Paul Harvey, news, old-time radio); station IDs are the files in public/audio/station-ids. When something needed is missing
+// No music in the daytime. Real data only: talk is today's fresh edition plus the real filler pool (Paul Harvey, news, old-time radio); station IDs are the files in public/audio/station-ids. When something needed is missing
 // the build says so in `reason` and the page keeps the classic run of show: nothing is invented to fill a gap.
 import type { Edition, EditionSlot } from '../utils/dailyEdition';
 import type { FillClip, FillerPool, OtrFamily } from '../../server/onairFiller';
@@ -10,6 +10,20 @@ import { tidyShowName, type Segment } from './runOfShow';
 import { denverParts, denverMs } from './denverClock';
 import type { SpecialtyKey } from './weekdayRotation';
 import { fillerArtFor } from './fillerArt';
+import { mixedLengthsMs } from './trackMix';
+import type { LibTrack } from './libraryTracks';
+import type { ConcertFill } from '../../server/onairFiller';
+
+/** A station ID is a 6-second bumper: never longer, never more than one a minute. */
+export const STATION_ID_MAX_SEC = 6;
+/** Station IDs are switched off: they repeated on air. Nothing plays as a station ID until this is turned back on on purpose. */
+export const STATION_IDS_ENABLED = false;
+export const STATION_ID_MIN_GAP_MS = 60_000;
+/** A concert block's length window in the engine is [musicSec-60, musicSec+60]. Planned length + this puts the window's floor 5 s under the real end, so the engine can only
+ *  leave the block after the LAST track (never at an earlier track boundary), i.e. a concert is played whole. */
+export const CONCERT_EXIT_PAD_SEC = 55;
+/** The planned length of a concert: its tracks as the player will actually play them (each song except the last starts under the tail of the one before). */
+export const concertPlannedMs = (c: Pick<ConcertFill, 'tracks'>): number => mixedLengthsMs(c.tracks.map((t) => t.durMs)).reduce((a, b) => a + b, 0);
 
 export interface StationIdItem { id: string; file: string; kind: string; dayparts: string[]; seconds: number }
 export interface StationIdManifest { basePath: string; items: StationIdItem[] }
@@ -34,7 +48,7 @@ export interface PlannerBuild {
 }
 
 /** Clips set aside per day in each rotating pool: the next day starts this many places further on, so nothing comes round again until the pool is used up. */
-export const PER_DAY = { harvey: 30, news: 12, otr: 14 } as const;
+export const PER_DAY = { harvey: 30, news: 12, otr: 14, concert: 4 } as const;
 const SPECIALTY_CLIPS = 4;
 const WAR_ROOM_TAG = "REAL AMERICA'S VOICE";
 const hash32 = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -121,11 +135,21 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
   }
   if (!otr.length) notes.push('no old-time radio episodes in the pool: gaps are filled with Paul Harvey and news clips only');
 
-  // Every break uses the shortest station ID in the manifest (the 5.85 s one), never the long daypart cuts: an ID is a 5-second bumper.
+  // Concerts: whole, in today's rotated order (same date-seeded no-repeat rotation as the old-time radio pools). Each one is a single unit with all its tracks.
+  const concertById = new Map<string, ConcertFill>();
+  const concerts: Clip[] = [];
+  for (const cf of rotatedPool((pool.concerts ?? []).filter((c) => c.tracks.length > 0 && c.tracks.every((t) => t.durMs > 0)), 'concert', dateKey, PER_DAY.concert)) {
+    const id = `concert:${concerts.length}`; concertById.set(id, cf);
+    concerts.push({ id, name: cf.date ? `${cf.title} (${cf.date})` : cf.title, durationSec: Math.round(concertPlannedMs(cf) / 1000) });
+  }
+  if (!concerts.length) notes.push('no concerts in the pool: evening and overnight gaps use old-time radio only');
+  // Every break uses the shortest station ID in the manifest (the 5.85 s one), never the long daypart cuts: an ID is a 6-second bumper.
   const allIds = ctx.stationIds.items.filter((x) => x.kind === 'station-id');
   const shortest = allIds.length ? Math.min(...allIds.map((x) => x.seconds)) : 0;
-  const idItems = allIds.filter((x) => x.seconds === shortest);
-  const inputs: DayInputs = { dateKey, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news, otr, stationIdSec: idItems.length ? Math.max(1, Math.round(shortest)) : undefined };
+  const lastIdEndRef = { ms: -Infinity };
+  // HARD RULE: a station ID never plays longer than 6 s. Only manifest IDs of 6 s or less are eligible; if there are none, station IDs are left out (never a long one).
+  const idItems = !STATION_IDS_ENABLED ? [] : allIds.filter((x) => x.seconds === shortest && x.seconds <= STATION_ID_MAX_SEC);
+  const inputs: DayInputs = { dateKey, morningLoop, eveningShows, specialty, rushSlots, paulHarvey, news, otr, concerts, stationIdSec: idItems.length ? Math.max(1, Math.round(shortest)) : 0 };
   let plan: DayPlan;
   try { plan = planDay(inputs); } catch (e) { return fail(`the day planner failed: ${e instanceof Error ? e.message : String(e)}`); }
 
@@ -162,18 +186,30 @@ export function buildPlannerDay(ctx: PlannerCtx): PlannerBuild {
     if (e.kind === 'talk') {
       const src = sources.get(e.showId ?? ''); if (!src) { notes.push(`talk entry without a source: ${e.label}`); continue; }
       spoken(e, src, e.fromSec ?? 0, e.toSec ?? src.durSec, 'talk');
+    } else if (e.kind === 'clip' && e.role === 'concert') {
+      const cf = concertById.get(e.showId ?? ''); if (!cf) { notes.push(`concert entry without a source: ${e.label}`); continue; }
+      const tracks: LibTrack[] = cf.tracks.map((t) => ({ src: t.src, title: t.title, artist: cf.title, album: cf.title, durationMs: t.durMs, estimated: false }));
+      const durMs = concertPlannedMs(cf); const seq = segs.length + 1;
+      push({
+        id: `seg-pln-${dateKey}-${seq}`, type: 'music', name: cf.title, showName: 'Live Concert', episodeTitle: cf.title, networkTag: '', publishedDate: cf.date || dateLabel(e.startMs), editionTag: 'CONCERT',
+        musicStation: null, musicSource: 'Library', plannedSource: 'Library', plannedTracks: tracks, durationMs: durMs, musicSec: Math.round(durMs / 1000) + CONCERT_EXIT_PAD_SEC,
+        ...(cf.artUrl ? { artUrl: cf.artUrl } : {}), filler: true, why: 'live concert, played whole', plannerKind: 'concert',
+      });
     } else if (e.kind === 'clip') {
       const src = sources.get(e.showId ?? ''); if (!src) { notes.push(`clip entry without a source: ${e.label}`); continue; }
       spoken(e, { ...src, tag: e.role === 'rush-on-this-day' ? 'ARCHIVE' : src.tag }, 0, src.durSec, e.role ?? 'clip');
     } else if (e.kind === 'station-id') {
+      if (!idItems.length) continue; // no ID of 6 s or less in the manifest: no station ID is played
       if (segs.length && segs[segs.length - 1].plannerKind === 'station-id') continue; // safety net: a station ID never follows a station ID
+      if (cursor - lastIdEndRef.ms < STATION_ID_MIN_GAP_MS) continue; // at most one station ID per minute, however the plan is cut
       const it = idFor(e, idN++);
       const seq = segs.length + 1;
       push({
         id: `seg-pln-${dateKey}-${seq}`, type: 'podcast', name: 'AJN Station ID', showName: 'AJN On Air', episodeTitle: 'Station ID', networkTag: '', publishedDate: dateLabel(e.startMs), editionTag: 'STATION ID',
-        musicStation: null, musicSource: null, durationMs: Math.round(it.seconds * 1000), src: `${ctx.stationIds.basePath}${it.file}`, programId: `stationid-${it.id}-${seq}`, guid: `${ctx.stationIds.basePath}${it.file}`, showId: 'ajn-station-id',
+        musicStation: null, musicSource: null, durationMs: Math.round(Math.min(it.seconds, STATION_ID_MAX_SEC) * 1000), endOffsetSec: STATION_ID_MAX_SEC, src: `${ctx.stationIds.basePath}${it.file}`, programId: `stationid-${it.id}-${seq}`, guid: `${ctx.stationIds.basePath}${it.file}`, showId: 'ajn-station-id',
         filler: true, why: 'station ID', plannerKind: 'station-id',
       });
+      lastIdEndRef.ms = cursor;
     }
   }
   if (!segs.length) return fail('the day planner produced no playable segments');
