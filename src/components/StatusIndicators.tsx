@@ -94,6 +94,16 @@ export function StatusIndicatorsView({ indicators, newsSnapshot, onPlayProgram, 
     };
   }, [openId, close]);
 
+  // Tooltips must be dismissible (Escape, tap elsewhere) so one reopened by focus coming back from a closing dialog cannot stay stuck on screen.
+  useEffect(() => {
+    if (!tipId) return;
+    const clear = () => setTipId(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') clear(); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', clear);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', clear); };
+  }, [tipId]);
+
   // One polite live region for the whole row; first render is silent.
   const [announcement, setAnnouncement] = useState('');
   const lastLabels = useRef<Map<ServiceId, string> | null>(null);
@@ -156,7 +166,7 @@ export function StatusIndicatorsView({ indicators, newsSnapshot, onPlayProgram, 
               <div
                 id={tipDomId}
                 role="tooltip"
-                className="pointer-events-none absolute right-0 top-full z-50 mt-1.5 w-max max-w-[15rem] rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] leading-snug text-neutral-200 shadow-lg"
+                className="pointer-events-none fixed left-2 right-2 top-[3.75rem] z-50 w-auto max-w-none sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-1.5 sm:w-max sm:max-w-[15rem] rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] leading-snug text-neutral-200 shadow-lg"
               >
                 <span className="font-semibold">{ind.label}.</span> {ind.tooltip}
               </div>

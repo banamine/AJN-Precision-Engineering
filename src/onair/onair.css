@@ -1133,7 +1133,7 @@
 .onair-root .screen-frame[data-orient="portrait"] .gate-banner {
   position: fixed;
   top: auto;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem);
+  bottom: calc(var(--ajn-bottom-nav-h, 3.5rem) + env(safe-area-inset-bottom, 0px) + 4.75rem); /* above the bottom bar and the REMOTE button (both set in index.css / floatingRemote.css) */
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100vw - 1.5rem);
@@ -1189,5 +1189,18 @@
 .onair-root .screen-frame[data-compact="yes"] .gate-banner .role-tag { display: none !important; }
 .onair-root .screen-frame[data-compact="yes"] .hdr-brand { letter-spacing: 0.02em; font-size: calc(22 * var(--u)); }
 .onair-root .screen-frame[data-compact="yes"] .lt-pills > .lt-pill:nth-of-type(n+3) { display: none; }
-/* The floating REMOTE button (bottom 96 px, right) covered the Start On Air button on phones, so nobody could start audio. In a small box the Start bar sits above REMOTE. */
-.onair-root .screen-frame[data-compact="yes"] .gate-banner { bottom: calc(env(safe-area-inset-bottom, 0px) + 9.75rem); }
+/* The floating REMOTE button covered the Start On Air button on phones, so nobody could start audio. In a small box the Start bar sits above REMOTE; both stack on the shared bottom-bar offset. */
+.onair-root .screen-frame[data-compact="yes"] .gate-banner { bottom: calc(var(--ajn-bottom-nav-h, 3.5rem) + env(safe-area-inset-bottom, 0px) + 4.75rem); }
+/* Small box, Now Playing: the hero slot is only ~90px tall, so the fixed 300-unit square cover was cut in half and the title column squeezed to nothing. Size the cover to its row instead and drop the spectrum meter here (it needs the room). */
+.onair-root .screen-frame[data-compact="yes"] .hero-stack .onair-spectrum { display: none; }
+.onair-root .screen-frame[data-compact="yes"] .hero-stack .cover-row { align-items: stretch; gap: calc(14 * var(--u)); }
+.onair-root .screen-frame[data-compact="yes"] .hero-stack .cover-box { width: auto !important; height: 100% !important; max-height: 100%; aspect-ratio: 1 / 1 !important; }
+
+/* Library "On This Day" card on phones (Zip 2). The counter is pinned top-right and used to sit on the dateline; the lead was cut mid-line; the "changes in N s" pill was cut off the header. */
+.onair-root .arch-story-dateline { padding-right: 4.5em; }
+.onair-root .arch-story .arch-count { z-index: 1; }
+.onair-root .screen-frame[data-compact="yes"] .panel-hdr { flex-wrap: wrap; row-gap: calc(2 * var(--u)); }
+.onair-root .screen-frame[data-compact="yes"] .panel-hdr .panel-countdown { flex-shrink: 0; margin-left: auto; }
+.onair-root .screen-frame[data-compact="yes"] .frame-panel-big .arch-story:not(.compact) .arch-story-head { -webkit-line-clamp: 2; }
+.onair-root .screen-frame[data-compact="yes"] .frame-panel-big .arch-story:not(.compact) .arch-story-lead { -webkit-line-clamp: 2; }
+.onair-root .screen-frame[data-compact="yes"] .frame-panel-big .arch-story:not(.compact) .arch-story-text { min-height: 0; overflow: hidden; }

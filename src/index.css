@@ -260,6 +260,12 @@
   .ajn-status-pulse { animation: none; opacity: 0; }
 }
 
+/* Shared fixed-layer offsets. Navigation.tsx draws the phone bottom bar at h-14 (56px) below 640px and h-16 (64px) from 640px to 767px; it is hidden from 768px.
+   Anything pinned to the bottom of the screen (REMOTE button, Start On Air bar) stacks above it with this value so they never overlap each other. Keep in step with Navigation.tsx. */
+:root { --ajn-bottom-nav-h: 3.5rem; }
+@media (min-width: 640px) { :root { --ajn-bottom-nav-h: 4rem; } }
+@media (min-width: 768px) { :root { --ajn-bottom-nav-h: 0px; } }
+
 /* Fixed-height queue lists: every list keeps the same footprint (0, 1 or 50 rows). */
 :root {
   --ajn-queue-row: 44px;
@@ -385,3 +391,13 @@
 .mini-player-dock [data-testid="idle-dock-play"] { background: #E06D3B !important; color: #000 !important; border-color: transparent !important; border-radius: 9999px; }
 .mini-player-dock #mini-player-toggle-btn:not([aria-label^="Retry"]):hover { background: #f08350 !important; }
 .mini-player-dock .font-mono { color: #f3c15a; }
+
+/* Short landscape phones (about 300-400px tall, Zip 3): the bottom bar was 56px of a ~300px window. Make it a slim icon-only bar (still 44px tall for taps)
+   and make the REMOTE button icon-only so neither covers the page. --ajn-bottom-nav-h feeds REMOTE and the Start On Air bar. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 767.98px) {
+  :root { --ajn-bottom-nav-h: 2.75rem; }
+  #mobile-bottom-nav { height: 2.75rem !important; }
+  #mobile-bottom-nav button { min-height: 0 !important; }
+  #mobile-bottom-nav button span.whitespace-nowrap { display: none; }
+  #mobile-bottom-nav button svg { height: 20px; width: 20px; }
+}

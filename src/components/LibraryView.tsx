@@ -61,6 +61,7 @@ export function LibraryView({ onPlayProgram }: LibraryViewProps) {
   const [retryTick, setRetryTick] = useState(0);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => loadFavorites());
   const [showFavorites, setShowFavorites] = useState(false);
+  const [catsOpen, setCatsOpen] = useState(false); // phones: the category chips live in a drawer; md+ always shows them
   const [sort, setSort] = useState<'' | 'name' | 'added' | 'genre'>(() => { try { const v = localStorage.getItem('ajn.library.sort'); return v === 'name' || v === 'added' || v === 'genre' ? v : ''; } catch { return ''; } });
   const [openSeries, setOpenSeries] = useState<Set<string>>(() => new Set());
   const [openTracks, setOpenTracks] = useState<Set<string>>(() => new Set());
@@ -204,19 +205,25 @@ export function LibraryView({ onPlayProgram }: LibraryViewProps) {
 
       {heatError && <p role="alert" className="text-xs text-red-400">Library index unavailable ({heatError}).</p>}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" id="lib-cat-btn-all" onClick={() => { setCategory(''); setShowId(''); setDecade(null); setShowFavorites(false); }}
+      <button type="button" aria-expanded={catsOpen} aria-controls="lib-cat-drawer" onClick={() => setCatsOpen((v) => !v)} data-testid="lib-cat-toggle"
+        className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-neutral-800 bg-neutral-900/60 px-4 text-xs font-medium text-neutral-200 md:hidden">
+        <span className="min-w-0 truncate">Category: {showFavorites ? 'Favorites' : cat ? cat.label : 'All'}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${catsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+
+      <div id="lib-cat-drawer" className={`${catsOpen ? 'flex' : 'hidden'} flex-wrap items-center gap-2 md:flex`}>
+        <button type="button" id="lib-cat-btn-all" onClick={() => { setCategory(''); setShowId(''); setDecade(null); setShowFavorites(false); setCatsOpen(false); }}
           className={`rounded-full px-4 py-1.5 text-xs font-medium ${!category && !showFavorites ? 'bg-emerald-500 text-neutral-950 font-semibold' : 'border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-neutral-200'}`}>
-          All {heat ? `(${allTotal})` : ''}
+          All {heat ? `(${allTotal.toLocaleString('en-US')})` : ''}
         </button>
         {heat?.map((c) => (
           <button key={c.categoryId} type="button" id={`lib-cat-btn-${c.categoryId}`} disabled={c.total === 0}
-            onClick={() => { setCategory(c.categoryId); setShowId(''); setDecade(null); setShowFavorites(false); }}
+            onClick={() => { setCategory(c.categoryId); setShowId(''); setDecade(null); setShowFavorites(false); setCatsOpen(false); }}
             className={`rounded-full px-4 py-1.5 text-xs font-medium disabled:opacity-60 ${category === c.categoryId && !showFavorites ? 'bg-emerald-500 text-neutral-950 font-semibold' : 'border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-neutral-200'}`}>
-            {c.categoryId === 'soaps' && <Tv className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}{c.label} ({c.total})
+            {c.categoryId === 'soaps' && <Tv className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}{c.label} ({c.total.toLocaleString('en-US')})
           </button>
         ))}
-        <button type="button" id="lib-favorites-btn" aria-pressed={showFavorites} onClick={() => setShowFavorites((v) => !v)}
+        <button type="button" id="lib-favorites-btn" aria-pressed={showFavorites} onClick={() => { setShowFavorites((v) => !v); setCatsOpen(false); }}
           className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium ${showFavorites ? 'bg-amber-400 text-neutral-950 font-semibold' : 'border border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:text-neutral-200'}`}>
           <Star className={`h-3.5 w-3.5 ${showFavorites ? 'fill-current' : ''}`} aria-hidden="true" /> Favorites ({favoriteIds.size})
         </button>
@@ -250,9 +257,9 @@ export function LibraryView({ onPlayProgram }: LibraryViewProps) {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-[11px] text-neutral-500">
-        <span aria-live="polite">{loading ? 'Loading…' : data ? `${data.totalItems} ${data.totalItems === 1 ? 'item' : 'items'}` : ''}</span>
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[11px] text-neutral-500">
+        <span aria-live="polite">{loading ? 'Loading…' : data ? `${data.totalItems.toLocaleString('en-US')} ${data.totalItems === 1 ? 'item' : 'items'}` : ''}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <label className="flex items-center gap-1.5">
             <span>Sort by</span>
             <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort library items" data-testid="library-sort"
@@ -484,10 +491,10 @@ function AllMyChildrenSeries({
 
 function Pager({ page, total, onPage }: { page: number; total: number; onPage: (p: number) => void }) {
   return (
-    <nav aria-label="Library pages" className="flex items-center gap-2 text-xs text-neutral-400">
-      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page" className="rounded border border-neutral-800 p-1 disabled:opacity-30 hover:border-neutral-600"><ChevronLeft className="h-3.5 w-3.5" /></button>
+    <nav aria-label="Library pages" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-neutral-400">
+      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page" className="flex h-11 w-11 items-center justify-center rounded border border-neutral-800 disabled:opacity-30 hover:border-neutral-600 md:h-7 md:w-7"><ChevronLeft className="h-3.5 w-3.5" /></button>
       <span>Page {page} of {total}</span>
-      <button type="button" disabled={page >= total} onClick={() => onPage(page + 1)} aria-label="Next page" className="rounded border border-neutral-800 p-1 disabled:opacity-30 hover:border-neutral-600"><ChevronRight className="h-3.5 w-3.5" /></button>
+      <button type="button" disabled={page >= total} onClick={() => onPage(page + 1)} aria-label="Next page" className="flex h-11 w-11 items-center justify-center rounded border border-neutral-800 disabled:opacity-30 hover:border-neutral-600 md:h-7 md:w-7"><ChevronRight className="h-3.5 w-3.5" /></button>
     </nav>
   );
 }
