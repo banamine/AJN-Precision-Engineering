@@ -7,7 +7,7 @@ const BARS = 48;
 const NO_SIGNAL_AFTER_MS = 5000;
 export type MeterState = 'idle' | 'reading' | 'unavailable';
 
-export default function OnAirSpectrum({ analyser, state, playing }: { analyser: AnalyserNode | null; state: MeterState; playing: boolean }) {
+export default function OnAirSpectrum({ analyser, state, playing, deadSec = null }: { analyser: AnalyserNode | null; state: MeterState; playing: boolean; deadSec?: number | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [silent, setSilent] = useState(false);
 
@@ -49,11 +49,12 @@ export default function OnAirSpectrum({ analyser, state, playing }: { analyser: 
     return () => { window.cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); };
   }, [analyser, state, playing]);
 
-  const note = state === 'unavailable' ? 'Meter unavailable for this source' : state === 'idle' ? (playing ? 'Meter not connected yet' : '') : (playing && silent ? 'No signal from this source' : '');
+  const alarm = deadSec !== null && deadSec >= 2;
+  const note = alarm ? `NO AUDIO for ${deadSec} s: recovering` : state === 'unavailable' ? 'Meter unavailable for this source' : state === 'idle' ? (playing ? 'Meter not connected yet' : '') : (playing && silent ? 'No signal from this source' : '');
   return (
     <div className="onair-spectrum" data-testid="on-air-spectrum" data-meter={state}>
       <canvas ref={canvasRef} aria-hidden="true" />
-      <div className="onair-spectrum-note" role="status">{note}</div>
+      <div className={alarm ? 'onair-spectrum-note onair-spectrum-alarm' : 'onair-spectrum-note'} role="status">{note}</div>
     </div>
   );
 }

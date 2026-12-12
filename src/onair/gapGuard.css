@@ -1,0 +1,3 @@
+/* Never-silent guard (gapGuard.ts): red bar and red note while the on-air music deck is not producing sound. Kept out of onair.css so it drops in beside any version of it. */
+.onair-root .progress-fill.no-audio-bar { background: linear-gradient(90deg, #b3202a, #ff4d5a); }
+.onair-root .onair-spectrum-note.onair-spectrum-alarm { color: #ff4d5a; font-weight: 700; }
