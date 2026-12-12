@@ -41,9 +41,7 @@ import { useCaptionTrack } from '../news/captions/useCaptionTrack';
 import { buildPlannerDay, dayKeyAt, mergeNewPlan, rolloverAction, sameSchedule, segmentsAfter, segmentsFrom, type PlannerBuild } from './plannerAdapter';
 import TodaysLineup from './TodaysLineup';
 import { buildLineup, rowsOfDay } from './lineupView';
-import songsData from '../data/onAirSongs.json';
 import stationIdsData from '../data/stationIds.json';
-import type { MusicTrack } from './musicLibrary';
 import './onair.css';
 import './gapGuard.css';
 
@@ -58,9 +56,6 @@ const classicParams = DEFAULT_PARAMS;
 /** Day-planner mode: the planner chooses the songs, so the music source is the Library (backup stretches say Live 109 on their own segments). */
 const plannerParams = { ...DEFAULT_PARAMS, musicSource: 'Library' as const };
 const PLANNER_KEY = 'ajn.onAirPlanner.v1';
-const SONGS = songsData as unknown as MusicTrack[];
-const SONG_GENRES: ReadonlySet<string> = new Set(SONGS.map((t) => t.genre));
-const BACKUP_STATIONS = Object.keys(LIVE_STATIONS);
 /** Default ON. Turn off with ?planner=0 (or the chip in the header); the choice is remembered on this device. */
 function plannerWanted(): boolean {
   try {
@@ -109,7 +104,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   useEffect(() => { const id = window.setInterval(() => { if (!startedRef.current) setDayNow(dayKeyAt(Date.now())); }, 30_000); return () => window.clearInterval(id); }, []);
   const plannerBuild = useMemo<PlannerBuild | null>(() => {
     if (!wantPlanner) return null;
-    try { return buildPlannerDay({ edition: ed, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS, dateKey: dayNow }); }
+    try { return buildPlannerDay({ edition: ed, pool: filler.pool, stationIds: stationIdsData as never, dateKey: dayNow }); }
     catch (e) { return { ok: false, reason: `the day planner failed: ${e instanceof Error ? e.message : String(e)}`, plan: null, segments: [], summary: null, notes: [] }; }
   }, [rosKey, wantPlanner, dayNow]); // eslint-disable-line react-hooks/exhaustive-deps
   // Once the player has started, the mode never flips under it.
@@ -150,7 +145,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
   }, [ed, built.edId]);
   const lastRollCheck = useRef(0);
   useEffect(() => {
-    const planFor = (e: NonNullable<typeof ed>, dateKey: string): PlannerBuild => buildPlannerDay({ edition: e, pool: filler.pool, songs: SONGS, genres: SONG_GENRES, stationIds: stationIdsData as never, backupStations: BACKUP_STATIONS, dateKey });
+    const planFor = (e: NonNullable<typeof ed>, dateKey: string): PlannerBuild => buildPlannerDay({ edition: e, pool: filler.pool, stationIds: stationIdsData as never, dateKey });
     const id = window.setInterval(() => {
       if (!playout.started) return;
       // 1. A newer edition for the broadcast day that is on air: replace only what is still to come, after the music block that is playing.
@@ -165,7 +160,7 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
             const cut = segmentsAfter(b, after);
             if (sameSchedule(cut, playout.ros.filter((x) => x.startMs >= after - 60_000))) { adopted.current = p.editionId; pendingEd.current = null; return []; } // nothing still to come changes
             // Audio that already played is never played again; a gap keeps the new plan on its Denver times (stand-in music).
-            return mergeNewPlan(playout.ros.filter((x) => x.endMs <= after + 1000), cut, after, BACKUP_STATIONS[0] ?? 'Classic Rock 109');
+            return mergeNewPlan(playout.ros.filter((x) => x.endMs <= after + 1000), cut, after, filler.pool);
           }
           // Classic mode: the same clock-anchored list the page started from, cut at `after`. Never a fresh loop from the first show (that replayed Red Eye).
           const H = 48 * 3600 * 1000;
@@ -176,9 +171,9 @@ export default function OnAirPage({ stopExistingPlayback, active = true }: { sto
       // 2. Day roll-over (planner mode): the list never runs out and wraps to an old day's first show. The next day's plan is added when its edition exists; a live-station stand-in covers a late edition.
       if (plannerActive && Date.now() - lastRollCheck.current >= 5000) {
         lastRollCheck.current = Date.now();
-        const act = rolloverAction(playout.ros, Date.now(), ed, planFor, playout.machine?.segmentId ?? null, BACKUP_STATIONS[0] ?? 'Classic Rock 109');
+        const act = rolloverAction(playout.ros, Date.now(), ed, planFor, playout.machine?.segmentId ?? null, filler.pool);
         if (act.kind === 'next-day') { if (playout.extendRunOfShow(() => act.segments) && ed) { adopted.current = ed.editionId; if (pendingEd.current?.dateKey === act.dayKey) pendingEd.current = null; } }
-        else if (act.kind === 'bridge') playout.extendRunOfShow((ros) => [...ros, act.segment]);
+        else if (act.kind === 'bridge') playout.extendRunOfShow((ros) => [...ros, ...act.segments]);
       }
     }, 1000);
     return () => window.clearInterval(id);

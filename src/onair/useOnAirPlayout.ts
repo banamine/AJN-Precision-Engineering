@@ -24,6 +24,8 @@ export interface Machine {
   state: 'IDLE' | 'PLAYING' | 'PREBUFFERING' | 'CROSSFADING' | 'FAILOVER' | 'RETRYING';
   segmentId: string; transitions: number; gateUnlocked: boolean; activeDeck: DeckId; decks: Record<DeckId, DeckState>;
   musicSource: MusicSource; blockSourceOverride: MusicSource | null; fadeKind: string | null;
+  /** When the current fade began (engine.js sets and reads it); null when no fade is running. */
+  fadeStartMs: number | null;
   activeSegment: Segment | null; nextSegment: Segment | null; afterNextSegment: Segment | null; pendingSegment: Segment | null; pendingSegmentId: string | null;
   skipLoadStarted: boolean; standbyNotReadyBanner: boolean; musicUnavailableBanner: boolean; musicUnavailableUntilMs: number | null;
   slateOverlayUntilMs: number | null; musicExitMs: number | null; musicExitReason: string | null; lastMeasuredGapMs: number;
