@@ -2,6 +2,8 @@
  * The engine decides (what plays, when to blend, what the deck volumes are); this hook only does what the engine says and reports what
  * the audio elements really did. Readiness of the standby deck is the element's real readyState, never the engine's simulated load timer. */
 import { loadOnAirMaster, saveOnAirMaster, clampMaster, deckOutput, AUTO_LEVEL } from './onAirVolume';
+/** Same level morning to night (the old late-night trim made evenings quieter). Talk starts at its remembered level instead of rising into it. */
+const EVEN_LEVEL_ALL_DAY = true;
 import { defaultLevelDb, LevelEstimator, MIN_TRIM, MUSIC_CREEP_DB_PER_SEC, MUSIC_SLEW_DB_PER_SEC, MUSIC_START_BELOW_DB, isMusicKey, musicCreepNext, musicTrimNext, levelKey, outputDb, relativeTrim, rmsDb, slewTrim, trimFor } from './loudness';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AJN_PLAYOUT as E } from './engine.js';
@@ -371,12 +373,12 @@ export function useOnAirPlayout(opts: { ros: Segment[]; albums: LibAlbum[] | nul
   /** After every engine step: put the engine's volumes on the elements and report real readiness back to the engine. */
   const syncAudio = useCallback((m: Machine): void => {
     const decks = ensureDecks();
-    const trimNow = daypartTrim(daypartForHour(denverParts(Date.now()).hour));
+    const trimNow = EVEN_LEVEL_ALL_DAY ? 1 : daypartTrim(daypartForHour(denverParts(Date.now()).hour));
     (['A', 'B'] as DeckId[]).forEach((id) => {
       const el = decks[id], d = m.decks[id], meta = metaRef.current[id];
       // Build 19: same fade shape as the engine (volume / ceiling), but scaled to the source's learned level instead of a fixed per-kind ceiling.
       const lv = levelRef.current[id]; const key = levelKey(meta.kind, d.loadedItem); const nowT = Date.now();
-      if (lv.key !== key || lv.seg !== meta.segmentId) { lv.key = key; lv.seg = meta.segmentId; lv.settled = false; lv.measured = false; lv.est = new LevelEstimator(); const mem = key ? (levelMemRef.current[key] ?? defaultLevelDb(key)) : undefined; const ref = podcastOutDbRef.current; lv.target = typeof mem === 'number' ? (isMusicKey(key) && ref !== null ? relativeTrim(mem, ref) : trimFor(mem)) : null; lv.applied = lv.target !== null ? Math.max(MIN_TRIM, lv.target * Math.pow(10, -MUSIC_START_BELOW_DB / 20)) : (lv.target ?? d.ceiling); lv.at = nowT; }
+      if (lv.key !== key || lv.seg !== meta.segmentId) { lv.key = key; lv.seg = meta.segmentId; lv.settled = false; lv.measured = false; lv.est = new LevelEstimator(); const mem = key ? (levelMemRef.current[key] ?? defaultLevelDb(key)) : undefined; const ref = podcastOutDbRef.current; lv.target = typeof mem === 'number' ? (isMusicKey(key) && ref !== null ? relativeTrim(mem, ref) : trimFor(mem)) : null; lv.applied = lv.target !== null ? (isMusicKey(key) ? Math.max(MIN_TRIM, lv.target * Math.pow(10, -MUSIC_START_BELOW_DB / 20)) : lv.target) : (lv.target ?? d.ceiling); lv.at = nowT; }
       if (lv.target !== null) {
         const dtS = Math.min(0.5, Math.max(0, (nowT - lv.at) / 1000));
         if (isMusicKey(lv.key)) {

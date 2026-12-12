@@ -19,8 +19,9 @@ export interface OnAirParams {
 }
 /** The locked defaults from the approved mock-up. */
 export const DEFAULT_PARAMS: OnAirParams = {
-  prebufferSec: 60, watchdogSec: 20, musicInSec: 30, musicBedPct: 25, bedFadeInSec: 12, riseSec: 15, podcastFadeOutSec: 15,
-  musicMinSec: 330, musicTargetSec: 420, musicMaxSec: 570, musicFadeOutSec: 10,
+  // Talk/podcast timing: the next file starts only in the last 3 s (short blend), no early bed under the outgoing file.
+  prebufferSec: 60, watchdogSec: 20, musicInSec: 20, musicBedPct: 0, bedFadeInSec: 12, riseSec: 3, podcastFadeOutSec: 3,
+  musicMinSec: 330, musicTargetSec: 420, musicMaxSec: 570, musicFadeOutSec: 3,
   ceilingPodcast: 1.0, ceilingLive109: 0.72, ceilingLibrary: 0.85, nearEndSkipSec: 15, panelDwellSec: 60, headlineMaxAgeHours: 12,
   tickMs: 100, standbyLoadSec: 6, libraryLoadSec: 2, podcastRetries: 3, retryWaitSec: 5, horizonHours: 24, musicSource: 'Live 109',
   bedCurve: 'ease-in', podcastInStartPct: 3,

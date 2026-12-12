@@ -696,7 +696,8 @@
       }
 
       // Bed fade-in from T-20s to T-8s (over bedFadeInSec, default 3s) — skip if music is being skipped
-      if ((m.state === "PREBUFFERING" || m.state === "FAILOVER") && !m.skipLoadStarted && nowMs >= bp.musicInAtMs && nowMs < bp.riseAtMs) {
+      // musicBedPct 0 = no bed: the next deck stays loaded and paused until the crossfade, so its opening is never played silently.
+      if ((m.state === "PREBUFFERING" || m.state === "FAILOVER") && !m.skipLoadStarted && params.musicBedPct > 0 && nowMs >= bp.musicInAtMs && nowMs < bp.riseAtMs) {
         if (sbDeck && sbDeck.readyState >= 3) {
           sbDeck.playing = true;
           if (m.volumeMode === "hard-cut") {
